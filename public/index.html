@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nova Browser</title>
+  <link rel="icon" href="/favicon.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/scram/scramjet.all.js"></script>
+  <script src="/baremux/index.js"></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <!-- Retro title bar (only shown in the Retro 98 theme) -->
+  <div id="titlebar">
+    <img src="/favicon.svg" alt="" class="tb-ico">
+    <span id="titletext">Nova Navigator</span>
+    <div class="winbtns">
+      <button class="winbtn" data-act="fullscreen" title="Full screen"><svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="1" width="8" height="2" fill="currentColor"/></svg></button>
+      <button class="winbtn" data-act="close-tab" title="Close tab"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.8"/></svg></button>
+    </div>
+  </div>
+
+  <div id="tabstrip">
+    <div id="tabs"></div>
+    <button id="newtab" title="New tab (Alt+T)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <div class="strip-fill"></div>
+  </div>
+
+  <div id="toolbar">
+    <button class="tb" id="b-back" title="Back (Alt+←)"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tb-label">Back</span></button>
+    <button class="tb" id="b-fwd" title="Forward (Alt+→)"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="tb-label">Forward</span></button>
+    <button class="tb" id="b-reload" title="Reload (F5)"><svg class="i-reload" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95M19 4v4h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="i-stop" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg><span class="tb-label">Reload</span></button>
+    <button class="tb" id="b-home" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h4.5v-6h3v6H18V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="tb-label">Home</span></button>
+    <div id="addr-wrap">
+      <span class="addr-label">Address</span>
+      <div id="omni">
+        <span id="omni-ico"></span>
+        <input id="addr" type="text" spellcheck="false" autocomplete="off" placeholder="Search or type a web address">
+      </div>
+    </div>
+    <div id="throbber" title="Nova Navigator"><div class="orb"><span>N</span></div></div>
+    <button class="tb" id="b-menu" title="Menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/></svg><span class="tb-label">Menu</span></button>
+  </div>
+  <div id="progress"><div></div></div>
+
+  <div id="views"></div>
+
+  <div id="statusbar"><span id="status-text">Done</span><span class="sb-cell" id="status-zone">🌐 Internet</span></div>
+
+  <div id="menu" hidden>
+    <button data-act="new-tab">New tab<kbd>Alt+T</kbd></button>
+    <button data-act="dup-tab">Duplicate tab</button>
+    <hr>
+    <button data-act="fullscreen">Full screen<kbd>F11</kbd></button>
+    <button data-act="theme">Switch theme</button>
+    <hr>
+    <button data-act="settings">Settings</button>
+    <button data-act="about">About Nova</button>
+  </div>
+  <div id="toasts"></div>
+</div>
+</body>
+</html>

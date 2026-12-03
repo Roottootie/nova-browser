@@ -1,0 +1,89 @@
+// Nova Browser server: serves the browser page and runs the "wisp" connection
+// that actually fetches websites for the in-page browser.
+import { createServer } from "node:http";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { server as wisp, logging } from "@mercuryworkshop/wisp-js/server";
+import Fastify from "fastify";
+import fastifyStatic from "@fastify/static";
+import { scramjetPath } from "@mercuryworkshop/scramjet/path";
+import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
+import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
+
+const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
+
+// ---- Optional password lock -------------------------------------------------
+// Set ACCESS_PASSWORD on your host (Railway/Render "Variables") to lock the site.
+const PASSWORD = process.env.ACCESS_PASSWORD || "";
+const TOKEN = PASSWORD ? createHash("sha256").update("nova:" + PASSWORD).digest("hex") : "";
+const COOKIE = "nova_auth";
+function hasAuth(cookieHeader) {
+  if (!PASSWORD) return true;
+  const m = (cookieHeader || "").match(new RegExp("(?:^|;\\s*)" + COOKIE + "=([a-f0-9]{64})"));
+  if (!m) return false;
+  const a = Buffer.from(m[1]), b = Buffer.from(TOKEN);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+const OPEN_PATHS = new Set(["/login.html", "/login", "/favicon.svg", "/healthz"]);
+
+// ---- Wisp (the part that connects to websites) -----------------------------
+logging.set_level(logging.NONE);
+Object.assign(wisp.options, {
+  allow_udp_streams: false,
+  // Only used for local testing. Never turn on in production.
+  allow_loopback_ips: process.env.NOVA_ALLOW_LOOPBACK === "1",
+  allow_private_ips: process.env.NOVA_ALLOW_LOOPBACK === "1",
+  dns_servers: (process.env.DNS_SERVERS || "1.1.1.1,1.0.0.1").split(","),
+});
+
+const fastify = Fastify({
+  serverFactory: (handler) =>
+    createServer()
+      .on("request", (req, res) => {
+        res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+        res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+        handler(req, res);
+      })
+      .on("upgrade", (req, socket, head) => {
+        if (req.url.endsWith("/wisp/") && hasAuth(req.headers.cookie)) wisp.routeRequest(req, socket, head);
+        else socket.end();
+      }),
+});
+
+fastify.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (req, body, done) => done(null, Object.fromEntries(new URLSearchParams(body))));
+
+fastify.addHook("onRequest", async (req, reply) => {
+  const path = req.url.split("?")[0];
+  if (OPEN_PATHS.has(path) || hasAuth(req.headers.cookie)) return;
+  if (req.method === "GET" && (path === "/" || path.endsWith(".html"))) return reply.redirect("/login.html");
+  return reply.code(401).send("Locked");
+});
+
+fastify.get("/healthz", async () => ({ ok: true }));
+
+fastify.post("/login", async (req, reply) => {
+  const pw = String((req.body && req.body.password) || "");
+  const a = createHash("sha256").update("nova:" + pw).digest("hex");
+  if (PASSWORD && a === TOKEN) {
+    const secure = (req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
+    reply.header("Set-Cookie", `${COOKIE}=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`);
+    return reply.redirect("/");
+  }
+  return reply.redirect("/login.html?wrong=1");
+});
+
+fastify.register(fastifyStatic, { root: publicPath, decorateReply: true });
+fastify.register(fastifyStatic, { root: scramjetPath, prefix: "/scram/", decorateReply: false });
+fastify.register(fastifyStatic, { root: libcurlPath, prefix: "/libcurl/", decorateReply: false });
+fastify.register(fastifyStatic, { root: baremuxPath, prefix: "/baremux/", decorateReply: false });
+fastify.setNotFoundHandler((req, reply) => reply.code(404).type("text/plain").send("Not found"));
+
+const shutdown = () => { fastify.close(); process.exit(0); };
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
+
+let port = parseInt(process.env.PORT || "", 10);
+if (isNaN(port)) port = 8080;
+fastify.listen({ port, host: "0.0.0.0" }).then(() => {
+  console.log(`Nova Browser running on http://localhost:${port}` + (PASSWORD ? " (password locked)" : ""));
+});
