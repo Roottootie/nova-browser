@@ -554,6 +554,10 @@
     return () => clearTimeout(t);
   } };
 
+  // shared with os-more.js and the terminal
+  N.weather = weather; N.wxText = (c) => WXC(c)[1]; N.wxIcon = (c, d) => WXC(c, d)[0];
+  N.music = { audio, player, playIdx, trackName };
+
   // show widgets now if the desktop is already up (e.g. this file loaded after sign-in)
   if (N.widgets) N.renderWidgets();
 })();

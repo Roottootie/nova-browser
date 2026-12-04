@@ -11,13 +11,15 @@
     set(k, v) { try { localStorage.setItem("novaos:" + k, JSON.stringify(v)); return true; } catch { return false; } },
   };
   const OS = $("#os");
-  const DEFAULTS = { theme: "modern", wallpaper: "auto", user: "User", pass: "", avatar: "🦊", skipBoot: false, use24: false, volume: 70, bright: 100, night: false, dnd: false, sounds: true };
+  const DEFAULTS = { theme: "modern", wallpaper: "auto", user: "User", pass: "", avatar: "🦊", skipBoot: false, use24: false, volume: 70, bright: 100, night: false, dnd: false, sounds: true, accent: null, ssType: "none", ssMin: 5, pet: false, petType: "🐈", iconSize: "m", autoArrange: true, desk: 0, desks: 1, pins: ["browser", "files", "games", "chat", "music"], startupApps: [], slideMin: 0, live: true };
   const S = Object.assign({}, DEFAULTS, store.get("settings", {}));
   const save = () => store.set("settings", S);
   const isXP = () => S.theme === "xp";
   const classic = () => S.theme === "xp" || S.theme === "retro";
-  const THEMES = [["modern", "Modern Light"], ["modern-dark", "Modern Dark"], ["xp", "Windows XP"], ["retro", "Retro 98"], ["neon", "Neon"]];
-  const DEFAULT_WP = { modern: "bloom", "modern-dark": "night", xp: "hill", retro: "teal", neon: "neongrid" };
+  const THEMES = [["modern", "Modern Light"], ["modern-dark", "Modern Dark"], ["win10", "Windows 10"], ["xp", "Windows XP"], ["retro", "Retro 98"], ["neon", "Neon"]];
+  const DEFAULT_WP = { modern: "bloom", "modern-dark": "night", xp: "hill", retro: "teal", neon: "neongrid", win10: "beams" };
+  const isW10 = () => S.theme === "win10";
+  const ACCENTS = ["#2f6bff", "#0078d7", "#8e44ff", "#e8336d", "#e8710a", "#10a37f", "#00b7c3", "#ca5010", "#6b69d6", "#2d7d9a"];
   const browserTheme = () => ({ xp: "xp", retro: "retro", "modern-dark": "dark", neon: "dark" })[S.theme] || "light";
   const timeStr = (d, sec) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: !S.use24 });
   const fmtSize = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
@@ -41,6 +43,7 @@
     image: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/><circle cx="20" cy="22" r="3" fill="#ffc83d"/><path d="M13 40l8-9 5 5 4-3 7 7z" fill="#34a853"/></svg>',
     file: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/></svg>',
     audio: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/><path d="M28 18v13.5a3.5 3.5 0 1 1-2-3.2V21l-7 2v10.5a3.5 3.5 0 1 1-2-3.2V20z" fill="#e8336d"/></svg>',
+    video: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/><rect x="15" y="22" width="18" height="13" rx="2" fill="#7a5cff"/><path d="M22 25.5v6l5-3z" fill="#fff"/></svg>',
     recycle: '<svg viewBox="0 0 48 48"><path d="M12 14h24l-2.5 28a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#d7e3f4" stroke="#6b84a8" stroke-width="1.6"/><rect x="9" y="9" width="30" height="5" rx="2" fill="#a9bcd8" stroke="#6b84a8" stroke-width="1.4"/><path d="M19 20v18M24 20v18M29 20v18" stroke="#6b84a8" stroke-width="1.6" stroke-linecap="round"/></svg>',
     recycleFull: '<svg viewBox="0 0 48 48"><path d="M12 14h24l-2.5 28a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#d7e3f4" stroke="#6b84a8" stroke-width="1.6"/><path d="M14 13l6-7 4 4 5-5 5 8z" fill="#fff" stroke="#9aa7b8" stroke-width="1.2"/><path d="M15 12l4-3 6 3" fill="#ffd970"/><rect x="9" y="11" width="30" height="5" rx="2" fill="#a9bcd8" stroke="#6b84a8" stroke-width="1.4" transform="rotate(-8 24 13)"/><path d="M19 20v18M24 20v18M29 20v18" stroke="#6b84a8" stroke-width="1.6" stroke-linecap="round"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
@@ -68,6 +71,11 @@
     synth: { name: "Synthwave", css: "linear-gradient(transparent 0 calc(100% - 1px),rgba(255,0,200,.35) 0) 0 0/40px 40px,linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(0,240,255,.3) 0) 0 0/40px 40px,linear-gradient(180deg,#0d0221 0%,#2b0a4a 60%,#ff2bd6 140%)" },
     teal: { name: "Classic Teal", css: "#008080" },
     slate: { name: "Slate", css: "linear-gradient(135deg,#3a4152,#1f2430)" },
+    beams: { name: "Light Beams", css: "linear-gradient(115deg, transparent 38%, rgba(140,200,255,.55) 45%, rgba(255,255,255,.9) 47%, rgba(140,200,255,.5) 49%, transparent 56%), linear-gradient(64deg, transparent 40%, rgba(80,160,255,.35) 47%, rgba(200,230,255,.6) 49%, transparent 55%), radial-gradient(ellipse 30% 40% at 47% 52%, rgba(160,210,255,.8), transparent 70%), linear-gradient(180deg, #0a1a3d 0%, #0d3b8c 55%, #0a2a66 100%)" },
+    lagoon: { name: "Lagoon", css: "radial-gradient(ellipse at 20% 80%, #3ee8c4 0%, transparent 50%), radial-gradient(ellipse at 80% 20%, #3ea6ff 0%, transparent 55%), linear-gradient(135deg, #0b6e8a, #0a3d62)" },
+    lavender: { name: "Lavender", css: "radial-gradient(ellipse at 30% 30%, #ffd6f5 0%, transparent 55%), radial-gradient(ellipse at 75% 70%, #b9a7ff 0%, transparent 60%), linear-gradient(160deg, #e9d8ff, #9d8cf0)" },
+    city: { name: "Night City", css: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMax slice'%3E%3Crect width='1600' height='900' fill='%230b0b2a'/%3E%3Ccircle cx='1250' cy='180' r='60' fill='%23fff6d5'/%3E%3Cg fill='%2315153f'%3E%3Crect x='0' y='520' width='120' height='380'/%3E%3Crect x='130' y='430' width='90' height='470'/%3E%3Crect x='230' y='560' width='140' height='340'/%3E%3Crect x='380' y='380' width='110' height='520'/%3E%3Crect x='500' y='600' width='160' height='300'/%3E%3Crect x='670' y='450' width='100' height='450'/%3E%3Crect x='780' y='330' width='130' height='570'/%3E%3Crect x='920' y='540' width='120' height='360'/%3E%3Crect x='1050' y='420' width='150' height='480'/%3E%3Crect x='1210' y='580' width='110' height='320'/%3E%3Crect x='1330' y='470' width='140' height='430'/%3E%3Crect x='1480' y='560' width='120' height='340'/%3E%3C/g%3E%3Cg fill='%23ffd76a' opacity='.8'%3E%3Crect x='150' y='460' width='10' height='14'/%3E%3Crect x='175' y='500' width='10' height='14'/%3E%3Crect x='400' y='420' width='10' height='14'/%3E%3Crect x='430' y='470' width='10' height='14'/%3E%3Crect x='800' y='370' width='10' height='14'/%3E%3Crect x='850' y='430' width='10' height='14'/%3E%3Crect x='830' y='520' width='10' height='14'/%3E%3Crect x='1080' y='460' width='10' height='14'/%3E%3Crect x='1130' y='520' width='10' height='14'/%3E%3Crect x='1360' y='510' width='10' height='14'/%3E%3Crect x='1400' y='570' width='10' height='14'/%3E%3Crect x='700' y='490' width='10' height='14'/%3E%3C/g%3E%3C/svg%3E\") center bottom/cover" },
+    coral: { name: "Coral", css: "linear-gradient(160deg, #ff9a8b 0%, #ff6a88 45%, #ff99ac 100%)" },
     neongrid: { name: "Neon Grid", css: "radial-gradient(ellipse 60% 40% at 50% 100%, rgba(255,43,214,.45), transparent 70%), radial-gradient(ellipse 50% 35% at 50% 0%, rgba(0,243,255,.25), transparent 70%), linear-gradient(transparent 0 calc(100% - 1px), rgba(0,243,255,.18) 0) 0 0/48px 48px, linear-gradient(90deg, transparent 0 calc(100% - 1px), rgba(255,43,214,.14) 0) 0 0/48px 48px, linear-gradient(180deg, #07021a 0%, #120533 60%, #1d0640 100%)" },
   };
   function wallpaperCss() {
@@ -75,8 +83,12 @@
     const key = S.wallpaper === "auto" || !WP[S.wallpaper] ? DEFAULT_WP[S.theme] || "bloom" : S.wallpaper;
     return WP[key].css;
   }
+  function applyAccent() {
+    if (S.accent && !classic()) OS.style.setProperty("--accent", S.accent); else OS.style.removeProperty("--accent");
+  }
   function applyTheme() {
     OS.dataset.theme = S.theme;
+    applyAccent();
     applyScreen();
     $("#wallpaper").style.background = wallpaperCss();
     renderTaskbar(); renderIcons();
@@ -155,8 +167,8 @@
     async function emptyTrash() { await remove("/.Trash"); emit("fs", "/.Trash"); }
     async function usage() { const a = await all(); return a.reduce((s, x) => s + (x.size || 0), 0); }
     async function seed() {
-      if (await get("/Desktop")) return;
-      for (const d of ["/Desktop", "/Documents", "/Pictures", "/Downloads", "/Music"]) await mkdir(d);
+      if (await get("/Desktop")) { if (!(await get("/Videos"))) await mkdir("/Videos"); return; }
+      for (const d of ["/Desktop", "/Documents", "/Pictures", "/Downloads", "/Music", "/Videos"]) await mkdir(d);
       await write("/Desktop/Welcome.txt", `Welcome to Nova OS! 🚀\n\nThings to try:\n• Double-click Nova Browser to surf the web (it loads sites through your Nova server).\n• Open Neon Mini Games to play all your games.\n• Files lets you make folders, write notes and upload your own files.\n• Terminal: type "help" to see what it can do.\n• Right-click the desktop to make new files or change the wallpaper.\n• Settings lets you switch between the Modern and Windows XP looks.\n\nEverything you save stays in this browser on this computer.\n`);
       await write("/Documents/Ideas.txt", "My ideas:\n- \n");
     }
@@ -165,9 +177,10 @@
   const extOf = (n) => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
   const TEXT_EXT = ["txt", "md", "js", "json", "html", "htm", "css", "csv", "log", "py", "xml", "ini", "cfg", "bat", "sh", "ts"];
   const IMG_EXT = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif"];
+  const VIDEO_EXT = ["mp4", "webm", "mov", "m4v", "ogv", "mkv"];
   const AUDIO_EXT = ["mp3", "wav", "ogg", "oga", "m4a", "aac", "flac", "opus", "weba"];
-  const kindOf = (node) => node.type === "dir" ? "dir" : AUDIO_EXT.includes(extOf(node.name)) || /^audio\//.test(node.mime || "") ? "audio" : IMG_EXT.includes(extOf(node.name)) || /^image\//.test(node.mime || "") ? "image" : TEXT_EXT.includes(extOf(node.name)) || /^text\//.test(node.mime || "") ? "text" : "file";
-  const iconFor = (node) => ({ dir: I.folder, image: I.image, text: I.txt, file: I.file, audio: I.audio })[kindOf(node)];
+  const kindOf = (node) => node.type === "dir" ? "dir" : VIDEO_EXT.includes(extOf(node.name)) || /^video\//.test(node.mime || "") ? "video" : AUDIO_EXT.includes(extOf(node.name)) || /^audio\//.test(node.mime || "") ? "audio" : IMG_EXT.includes(extOf(node.name)) || /^image\//.test(node.mime || "") ? "image" : TEXT_EXT.includes(extOf(node.name)) || /^text\//.test(node.mime || "") ? "text" : "file";
+  const iconFor = (node) => ({ dir: I.folder, image: I.image, text: I.txt, file: I.file, audio: I.audio, video: I.video })[kindOf(node)];
   async function downloadNode(node) {
     const blob = typeof node.data === "string" ? new Blob([node.data], { type: node.mime || "text/plain" }) : node.data;
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = node.name; document.body.appendChild(a); a.click(); a.remove();
@@ -178,9 +191,13 @@
     for (const f of fileList) { const p = await FS.unique(dir, f.name); try { await FS.write(p, f, f.type); n++; } catch { toast("Couldn't save " + f.name + " (out of space?)"); } }
     if (n) toast(`Saved ${n} file${n > 1 ? "s" : ""} to ${FS.nameOf(dir) === "/" ? "This PC" : FS.nameOf(dir)}`);
   }
+  let recent = store.get("recent", []);
+  function addRecent(path) { if (!path || path.startsWith("/.")) return; recent = [path, ...recent.filter((p) => p !== path)].slice(0, 12); store.set("recent", recent); }
   async function openPath(path) {
     const node = await FS.get(path); if (!node) { toast("That file doesn't exist anymore"); return; }
     const k = kindOf(node);
+    if (k !== "dir") addRecent(path);
+    if (k === "video" && APPS.video) return launch("video", path);
     if (k === "dir") launch("files", path);
     else if (k === "text") launch("notepad", path);
     else if (k === "image") launch("viewer", path);
@@ -324,6 +341,7 @@
       setTitle(t) { this.title = t; node.querySelector(".win-t").textContent = t; renderTaskbar(); },
       focus() { focusWin(this); }, close: (force) => closeWin(win, force),
     };
+    win.desk = S.desk || 0;
     wins.push(win);
     const tb = node.querySelector(".win-title");
     tb.addEventListener("pointerdown", (e) => { if (e.target.closest(".wb") || e.button !== 0) return; startMove(win, e); });
@@ -339,13 +357,14 @@
   }
   function focusWin(win) {
     if (!win) { focused = null; wins.forEach((w) => w.el.classList.remove("active")); renderTaskbar(); return; }
+    if (win.desk !== (S.desk || 0)) { setDesk(win.desk, true); }
     if (win.min) { win.min = false; win.el.classList.remove("min"); }
     if (focused !== win || +win.el.style.zIndex !== zTop) win.el.style.zIndex = ++zTop;
     focused = win; wins.forEach((w) => w.el.classList.toggle("active", w === win));
     if (win.onFocus) win.onFocus();
     renderTaskbar(); hideStart();
   }
-  function minimize(win) { win.min = true; win.el.classList.add("min"); if (focused === win) { const next = wins.filter((w) => !w.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; focused = null; if (next) focusWin(next); else focusWin(null); } renderTaskbar(); }
+  function minimize(win) { win.min = true; win.el.classList.add("min"); if (focused === win) { const next = wins.filter((w) => !w.min && w.desk === (S.desk || 0)).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; focused = null; if (next) focusWin(next); else focusWin(null); } renderTaskbar(); }
   function toggleMax(win) {
     if (!win.max && win.snap) unsnap(win);
     win.max = !win.max; win.el.classList.toggle("max", win.max);
@@ -357,8 +376,37 @@
     win.el.classList.add("closing");
     setTimeout(() => win.el.remove(), 120);
     wins.splice(wins.indexOf(win), 1);
-    if (focused === win) { focused = null; const next = wins.filter((w) => !w.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; if (next) focusWin(next); }
+    if (focused === win) { focused = null; const next = wins.filter((w) => !w.min && w.desk === (S.desk || 0)).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; if (next) focusWin(next); }
     renderTaskbar();
+  }
+  function setDesk(i, quiet) {
+    S.desk = Math.max(0, Math.min((S.desks || 1) - 1, i)); save();
+    wins.forEach((w) => w.el.classList.toggle("offdesk", w.desk !== S.desk));
+    if (!quiet) { const top = wins.filter((w) => w.desk === S.desk && !w.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; focused = null; if (top) focusWin(top); else focusWin(null); toast(`Desktop ${S.desk + 1}`); }
+    renderTaskbar();
+  }
+  /* Task View: every window on this desktop as a card, plus the list of desktops */
+  function taskView() {
+    hideStart(); hideMenu(); hideAction();
+    let tv = $("#taskview"); if (tv) { tv.remove(); return; }
+    tv = el("div", ""); tv.id = "taskview"; OS.appendChild(tv);
+    const draw = () => {
+      const mine = wins.filter((w) => w.desk === S.desk);
+      tv.innerHTML = `<div class="tv-cards">${mine.length ? mine.map((w) => `<div class="tv-card ${focused === w ? "on" : ""}" data-id="${w.id}"><div class="tv-h">${w.icon}<span>${esc(w.title)}</span><button class="tv-x" title="Close">${I.close}</button></div><div class="tv-prev">${w.icon}</div></div>`).join("") : '<div class="tv-none">No windows open on this desktop</div>'}</div>
+        <div class="tv-desks">${Array.from({ length: S.desks || 1 }, (_, i) => `<button class="tv-desk ${i === S.desk ? "on" : ""}" data-d="${i}"><div class="tv-mini">${wins.filter((w) => w.desk === i).slice(0, 6).map((w) => w.icon).join("")}</div><span>Desktop ${i + 1}</span></button>`).join("")}${(S.desks || 1) < 4 ? '<button class="tv-desk tv-new"><div class="tv-mini">＋</div><span>New desktop</span></button>' : ""}</div><div class="tv-hint">Right-click a window to move it to another desktop · Esc to close</div>`;
+      $$(".tv-card", tv).forEach((c) => {
+        const w = wins.find((x) => x.id === c.dataset.id);
+        c.addEventListener("click", (e) => { if (e.target.closest(".tv-x")) { closeWin(w).then(draw); return; } tv.remove(); focusWin(w); });
+        c.addEventListener("contextmenu", (e) => { e.preventDefault(); menu([...Array.from({ length: S.desks || 1 }, (_, i) => i).filter((i) => i !== w.desk).map((i) => ({ label: "Move to Desktop " + (i + 1), act: () => { w.desk = i; w.el.classList.toggle("offdesk", w.desk !== S.desk); if (focused === w) focused = null; renderTaskbar(); draw(); } })), ...(S.desks < 4 ? [{ label: "Move to a new desktop", act: () => { S.desks++; save(); w.desk = S.desks - 1; w.el.classList.add("offdesk"); renderTaskbar(); draw(); } }] : []), "-", { label: "Close", act: () => closeWin(w).then(draw) }], e.clientX, e.clientY); });
+      });
+      $$(".tv-desk[data-d]", tv).forEach((d) => {
+        d.addEventListener("click", () => { tv.remove(); setDesk(+d.dataset.d); });
+        d.addEventListener("contextmenu", (e) => { e.preventDefault(); if ((S.desks || 1) < 2) return; const i = +d.dataset.d; menu([{ label: "Remove Desktop " + (i + 1), act: () => { wins.forEach((w) => { if (w.desk === i) w.desk = 0; else if (w.desk > i) w.desk--; }); S.desks--; if (S.desk >= S.desks) S.desk = S.desks - 1; save(); setDesk(S.desk, true); draw(); } }], e.clientX, e.clientY); });
+      });
+      tv.querySelector(".tv-new")?.addEventListener("click", () => { S.desks = (S.desks || 1) + 1; save(); draw(); });
+    };
+    tv.addEventListener("click", (e) => { if (e.target === tv || e.target.classList.contains("tv-cards")) tv.remove(); });
+    draw();
   }
   /* snapping: drag a window to an edge (or Ctrl+Alt+arrows) to fill half / a quarter / the whole screen */
   const snapEl = $("#snap");
@@ -441,6 +489,20 @@
   }, 0));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { hideMenu(); hideStart(); hideAction(); }
+    if (e.ctrlKey && e.altKey && $("#login").hidden && $("#boot").hidden) {
+      const k = e.key.toLowerCase(); let did = true;
+      if (k === "v") taskView();
+      else if (k === "[" || k === "{") setDesk((S.desk || 0) - 1);
+      else if (k === "]" || k === "}") { if ((S.desk || 0) >= (S.desks || 1) - 1) { S.desks = (S.desks || 1) + 1; save(); } setDesk((S.desk || 0) + 1); }
+      else if (k === "r" && APPS.run) launch("run");
+      else if (k === "l") showLogin(true);
+      else if (k === "e") launch("files");
+      else if (k === "s") toggleStart();
+      else if (k === "k" && APPS.shortcuts) launch("shortcuts");
+      else if (k === "m") { wins.filter((w) => w.desk === (S.desk || 0)).forEach((w) => minimize(w)); }
+      else did = false;
+      if (did) { e.preventDefault(); return; }
+    }
     if (e.ctrlKey && e.altKey && focused && !focused.min && focused.el.querySelector(".wb-max") && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
       e.preventDefault(); const w = focused, z = w.snap;
       if (e.key === "ArrowLeft") applySnap(w, z === "tr" ? "tl" : z === "br" ? "bl" : "left");
@@ -476,26 +538,76 @@
     return w;
   } };
 
+  /* file clipboard (cut / copy / paste between folders) */
+  let fileClip = null;
+  async function pasteInto(dir) {
+    if (!fileClip || !fileClip.paths.length) return toast("Nothing to paste. Copy or cut a file first.");
+    if (!dir || dir === "/") return toast("Open a folder to paste into");
+    let n = 0;
+    for (const p of fileClip.paths) {
+      if (!(await FS.get(p))) continue;
+      if (fileClip.mode === "cut") { if (FS.parentOf(p) !== dir && !dir.startsWith(p + "/")) { await moveInto(p, dir); n++; } }
+      else { if (dir.startsWith(p + "/")) { toast("Can't copy a folder into itself"); continue; } await FS.copy(p, await FS.unique(dir, FS.nameOf(p))); n++; }
+    }
+    if (fileClip.mode === "cut") fileClip = null;
+    if (n) toast(`Pasted ${n} item${n > 1 ? "s" : ""}`);
+  }
+  async function properties(path) {
+    const n = await FS.get(path); if (!n) return;
+    let size = n.size || 0, count = 0;
+    if (n.type === "dir") { const all = (await FS.all()).filter((x) => x.path.startsWith(path === "/" ? "/" : path + "/") && !x.path.startsWith("/.")); size = all.reduce((t, x) => t + (x.size || 0), 0); count = all.length; }
+    const kindName = { dir: "Folder", image: "Picture", text: "Text document", audio: "Song / sound", video: "Video", file: "File" }[kindOf(n)];
+    dialog({ title: n.name + " – Properties", icon: iconFor(n), message: `Name: ${n.name}\nType: ${kindName}${n.type === "file" && extOf(n.name) ? " (." + extOf(n.name) + ")" : ""}\nLocation: ${FS.parentOf(path) || "/"}\nSize: ${fmtSize(size)}${n.type === "dir" ? `\nContains: ${count} item${count === 1 ? "" : "s"}` : ""}\nModified: ${n.mtime ? new Date(n.mtime).toLocaleString() : "—"}`, buttons: [{ label: "OK", value: true, primary: true }] });
+  }
+
+  /* drag & drop moving + "Open with" */
+  async function moveInto(path, dir) {
+    if (!path || !dir || FS.parentOf(path) === dir || dir === path || dir.startsWith(path + "/")) return;
+    try { const dest = (await FS.get(FS.join(dir, FS.nameOf(path)))) ? await FS.unique(dir, FS.nameOf(path)) : FS.join(dir, FS.nameOf(path)); await FS.move(path, dest); toast(`Moved ${FS.nameOf(path)} to ${FS.nameOf(dir)}`); } catch (e) { toast(e.message); }
+  }
+  function dropTarget(node, dirFn) {
+    node.addEventListener("dragover", (e) => { if (!e.dataTransfer.types.includes("text/x-nova-path") || !dirFn()) return; e.preventDefault(); e.stopPropagation(); node.classList.add("droph"); });
+    node.addEventListener("dragleave", () => node.classList.remove("droph"));
+    node.addEventListener("drop", (e) => { const p = e.dataTransfer.getData("text/x-nova-path"); node.classList.remove("droph"); if (!p || !dirFn()) return; e.preventDefault(); e.stopPropagation(); moveInto(p, dirFn()); });
+  }
+  const OPEN_WITH = { text: ["notepad", "code"], image: ["viewer", "paint"], audio: ["music"], video: ["video"], file: ["notepad"] };
+  function openWithItems(it) {
+    if (it.type === "dir") return [];
+    const ids = OPEN_WITH[kindOf(it)] || [];
+    return ids.filter((id) => APPS[id]).map((id) => ({ label: "Open with: " + APPS[id].name, act: () => { addRecent(it.path); launch(id, it.path); } }));
+  }
+
   /* ---- Files ---- */
   APPS.files = { name: "Files", icon: I.files, open(start) {
     const w = openWindow({ app: "files", title: "Files", icon: I.files, w: 820, h: 520, minW: 420, minH: 280 });
     w.body.classList.add("files");
     w.body.innerHTML = `<div class="f-bar"><button class="tool f-back" title="Back">${I.back}</button><button class="tool f-up" title="Up one folder">${I.up}</button><div class="f-path"></div>
-        <div class="f-actions"><button class="tool txt f-newdir">📁 New folder</button><button class="tool txt f-newfile">📝 New file</button><button class="tool txt f-upload">⬆️ Upload</button></div></div>
+        <input class="txt f-search" placeholder="🔍 Search" spellcheck="false">
+        <div class="f-actions"><button class="tool txt f-newdir">📁 New folder</button><button class="tool txt f-newfile">📝 New file</button><button class="tool txt f-upload">⬆️ Upload</button><button class="tool txt f-viewbtn" title="View and sort">☰ View</button></div></div>
       <div class="f-main"><div class="f-side"></div><div class="f-grid" tabindex="0"></div></div><div class="f-status"></div><input type="file" multiple hidden class="f-file">`;
     const q = (s) => w.body.querySelector(s);
-    let cwd = "/Documents", back = [], sel = null;
+    let cwd = "/Documents", back = [], sel = null, view = store.get("fView", "grid"), sortBy = store.get("fSort", "name"), query = "";
     const side = q(".f-side");
-    for (const [p, n, ic] of [["/Desktop", "Desktop", I.folder], ["/Documents", "Documents", I.folder], ["/Pictures", "Pictures", I.folder], ["/Downloads", "Downloads", I.folder], ["/Music", "Music", I.folder], ["/", "This PC", I.pc]]) {
+    for (const [p, n, ic] of [["/Desktop", "Desktop", I.folder], ["/Documents", "Documents", I.folder], ["/Pictures", "Pictures", I.folder], ["/Downloads", "Downloads", I.folder], ["/Music", "Music", I.folder], ["/Videos", "Videos", I.folder], ["/", "This PC", I.pc]]) {
       const b = el("button", "", `${ic}<span>${n}</span>`); b.dataset.p = p; b.addEventListener("click", () => go(p)); side.appendChild(b);
+      dropTarget(b, () => p === "/" ? null : p);
     }
+    q(".f-search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); draw(); });
+    q(".f-viewbtn").addEventListener("click", (e) => { const r = e.currentTarget.getBoundingClientRect(); menu([
+      { label: (view === "grid" ? "✓ " : "") + "Large icons", act: () => { view = "grid"; store.set("fView", view); draw(); } },
+      { label: (view === "list" ? "✓ " : "") + "Details list", act: () => { view = "list"; store.set("fView", view); draw(); } }, "-",
+      ...[["name", "Name"], ["date", "Date modified"], ["size", "Size"], ["type", "Type"]].map(([k, n]) => ({ label: (sortBy === k ? "✓ " : "") + "Sort by " + n, act: () => { sortBy = k; store.set("fSort", k); draw(); } })),
+    ], r.left, r.bottom + 4); });
     async function go(p, noHist) {
       p = FS.norm(p); const node = await FS.get(p); if (!node || node.type !== "dir") { toast("That folder doesn't exist"); return; }
       if (!noHist && p !== cwd) back.push(cwd);
       cwd = p; sel = null; draw();
     }
     async function draw() {
-      const items = await FS.list(cwd);
+      let items = await FS.list(cwd);
+      if (query) items = query.length > 1 ? (await FS.all()).filter((x) => !x.path.startsWith("/.") && (cwd === "/" || x.path.startsWith(cwd + "/")) && x.name.toLowerCase().includes(query)) : items.filter((x) => x.name.toLowerCase().includes(query));
+      const cmp = { name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }), date: (a, b) => (b.mtime || 0) - (a.mtime || 0), size: (a, b) => (b.size || 0) - (a.size || 0), type: (a, b) => extOf(a.name).localeCompare(extOf(b.name)) || a.name.localeCompare(b.name) }[sortBy];
+      items.sort((a, b) => (a.type === b.type ? cmp(a, b) : a.type === "dir" ? -1 : 1));
       const name = cwd === "/" ? "This PC" : FS.nameOf(cwd);
       w.setTitle(name + " – Files");
       $$("button", side).forEach((b) => b.classList.toggle("on", b.dataset.p === cwd));
@@ -503,10 +615,14 @@
       const parts = cwd === "/" ? [] : cwd.slice(1).split("/");
       const crumb = (label, p) => { const b = el("button", "", esc(label)); b.addEventListener("click", () => go(p)); path.appendChild(b); };
       crumb("This PC", "/"); let acc = ""; for (const pt of parts) { acc += "/" + pt; path.appendChild(el("span", "", "›")); crumb(pt, acc); }
-      const grid = q(".f-grid"); grid.textContent = "";
-      if (!items.length) grid.appendChild(el("div", "f-empty", cwd === "/" ? "" : "This folder is empty. Drag files here or use New file / Upload."));
+      const grid = q(".f-grid"); grid.textContent = ""; grid.classList.toggle("list", view === "list"); grid.dataset.cwd = cwd;
+      if (!items.length) grid.appendChild(el("div", "f-empty", query ? "No files match your search." : cwd === "/" ? "" : "This folder is empty. Drag files here or use New file / Upload."));
+      if (view === "list" && items.length) grid.appendChild(el("div", "f-lhead", "<span></span><span>Name</span><span>Date modified</span><span>Type</span><span>Size</span>"));
       for (const it of items) {
-        const b = el("button", "f-item", `<span class="ic">${iconFor(it)}</span><span class="nm">${esc(it.name)}</span>`);
+        const b = el("button", "f-item", `<span class="ic">${iconFor(it)}</span><span class="nm">${esc(it.name)}</span>` + (view === "list" ? `<span class="f-d">${new Date(it.mtime || Date.now()).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</span><span class="f-d">${it.type === "dir" ? "Folder" : (extOf(it.name) || "file").toUpperCase() + " file"}</span><span class="f-d">${it.type === "dir" ? "" : fmtSize(it.size || 0)}</span>` : ""));
+        b.draggable = true;
+        b.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/x-nova-path", it.path); e.dataTransfer.effectAllowed = "move"; });
+        if (it.type === "dir") dropTarget(b, () => it.path);
         b.title = it.name + (it.type === "file" ? "\n" + fmtSize(it.size || 0) + " · " + new Date(it.mtime).toLocaleString() : "");
         b.addEventListener("click", () => { $$(".f-item.sel", grid).forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); sel = it; status(); });
         b.addEventListener("dblclick", () => it.type === "dir" ? go(it.path) : openPath(it.path));
@@ -527,12 +643,18 @@
     function itemMenu(it, x, y) {
       menu([
         { label: "Open", act: () => it.type === "dir" ? go(it.path) : openPath(it.path) },
-        ...(kindOf(it) === "text" ? [{ label: "Edit in Notepad", act: () => launch("notepad", it.path) }] : []),
+        ...openWithItems(it),
+        "-",
+        { label: "Cut", act: () => { fileClip = { mode: "cut", paths: [it.path] }; toast(`Cut "${it.name}". Open a folder and paste.`); } },
+        { label: "Copy", act: () => { fileClip = { mode: "copy", paths: [it.path] }; toast(`Copied "${it.name}"`); } },
+        ...(it.type === "dir" && fileClip ? [{ label: "Paste into this folder", act: () => pasteInto(it.path) }] : []),
         "-",
         { label: "Rename", act: () => rename(it) },
         { label: "Make a copy", act: () => dup(it) },
         { label: "Delete", act: () => del(it) },
-        ...(it.type === "file" ? ["-", { label: "Download to my computer", act: async () => downloadNode(await FS.read(it.path)) }] : []),
+        ...(it.type === "file" ? [{ label: "Download to my computer", act: async () => downloadNode(await FS.read(it.path)) }] : []),
+        "-",
+        { label: "Properties", act: () => properties(it.path) },
       ], x, y);
     }
     async function newDir() { if (cwd === "/") return toast("Open a folder first, like Documents"); const n = await ask("Folder name:", "New folder", "New folder"); if (n) { const p = await FS.unique(cwd, n.replace(/[\\/]/g, "-")); await FS.mkdir(p); } }
@@ -546,14 +668,21 @@
     fileIn.addEventListener("change", () => { uploadFiles(fileIn.files, cwd); fileIn.value = ""; });
     const grid = q(".f-grid");
     grid.addEventListener("click", (e) => { if (e.target === grid) { sel = null; $$(".f-item.sel", grid).forEach((x) => x.classList.remove("sel")); status(); } });
-    grid.addEventListener("contextmenu", (e) => { if (e.target.closest(".f-item")) return; e.preventDefault(); if (cwd === "/") return; menu([{ label: "New folder", act: newDir }, { label: "New text file", act: newFile }, { label: "Upload files…", act: () => fileIn.click() }, "-", { label: "Refresh", act: draw }], e.clientX, e.clientY); });
+    grid.addEventListener("contextmenu", (e) => { if (e.target.closest(".f-item")) return; e.preventDefault(); if (cwd === "/") return; menu([{ label: "New folder", act: newDir }, { label: "New text file", act: newFile }, { label: "Upload files…", act: () => fileIn.click() }, "-", { label: "Paste" + (fileClip ? ` (${fileClip.paths.length})` : ""), disabled: !fileClip, act: () => pasteInto(cwd) }, { label: "Refresh", act: draw }, { label: "Folder properties", act: () => properties(cwd) }], e.clientX, e.clientY); });
     grid.addEventListener("dragover", (e) => { e.preventDefault(); grid.classList.add("drop"); });
     grid.addEventListener("dragleave", () => grid.classList.remove("drop"));
-    grid.addEventListener("drop", (e) => { e.preventDefault(); grid.classList.remove("drop"); if (cwd === "/") return toast("Open a folder first"); if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files, cwd); });
+    grid.addEventListener("drop", (e) => { e.preventDefault(); grid.classList.remove("drop"); if (cwd === "/") return toast("Open a folder first"); const np = e.dataTransfer.getData("text/x-nova-path"); if (np) { if (FS.parentOf(np) !== cwd) moveInto(np, cwd); return; } if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files, cwd); });
     const onFs = () => { if (w.el.isConnected) draw(); };
     bus.addEventListener("fs", onFs);
     w.onClose = () => { bus.removeEventListener("fs", onFs); return true; };
-    w.onKey = (e) => { if (e.key === "Backspace" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); const p = back.pop(); if (p) go(p, true); } };
+    w.onKey = (e) => {
+      if (document.activeElement.tagName === "INPUT") return;
+      if (e.key === "Backspace") { e.preventDefault(); const p = back.pop(); if (p) go(p, true); }
+      const k = e.key.toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && (k === "c" || k === "x") && sel) { e.preventDefault(); fileClip = { mode: k === "x" ? "cut" : "copy", paths: [sel.path] }; toast(`${k === "x" ? "Cut" : "Copied"} "${sel.name}"`); }
+      if ((e.ctrlKey || e.metaKey) && k === "v") { e.preventDefault(); pasteInto(cwd); }
+      if (e.altKey && e.key === "Enter" && sel) { e.preventDefault(); properties(sel.path); }
+    };
     go(start || "/Documents", true);
     return w;
   } };
@@ -563,7 +692,8 @@
     const w = openWindow({ app: "notepad", title: "Untitled – Notepad", icon: I.notepad, w: 700, h: 480, minW: 340, minH: 220 });
     w.body.classList.add("notepad");
     w.body.innerHTML = `<div class="np-bar"><button class="tool txt" data-a="new">New</button><button class="tool txt" data-a="open">Open…</button><button class="tool txt" data-a="save">Save</button><button class="tool txt" data-a="saveas">Save as…</button><span class="sep"></span>
-      <button class="tool txt" data-a="wrap">Word wrap ✓</button><button class="tool txt" data-a="smaller" title="Smaller text">A−</button><button class="tool txt" data-a="bigger" title="Bigger text">A+</button></div>
+      <button class="tool txt" data-a="find" title="Find and replace (Ctrl+F)">🔍 Find</button><button class="tool txt" data-a="wrap">Word wrap ✓</button><button class="tool txt" data-a="smaller" title="Smaller text">A−</button><button class="tool txt" data-a="bigger" title="Bigger text">A+</button><button class="tool txt" data-a="time" title="Insert time and date (F5)">🕒</button></div>
+      <div class="np-find" hidden><input class="txt np-f" placeholder="Find" spellcheck="false"><input class="txt np-r" placeholder="Replace with" spellcheck="false"><label><input type="checkbox" class="np-case"> Match case</label><button class="tool txt" data-f="next">Next</button><button class="tool txt" data-f="prev">Previous</button><button class="tool txt" data-f="rep">Replace</button><button class="tool txt" data-f="all">Replace all</button><span class="np-fc"></span><button class="tool" data-f="close" title="Close">✕</button></div>
       <textarea class="np-text" spellcheck="false"></textarea><div class="np-status"><span class="np-pos">Ln 1, Col 1</span><span class="np-count">0 characters</span></div>`;
     const ta = w.body.querySelector("textarea"), q = (s) => w.body.querySelector(s);
     let file = null, dirty = false, size = store.get("npSize", 15), wrap = store.get("npWrap", true);
@@ -585,11 +715,35 @@
       else if (act === "wrap") { wrap = !wrap; store.set("npWrap", wrap); style(); }
       else if (act === "smaller") { size = Math.max(10, size - 1); store.set("npSize", size); style(); }
       else if (act === "bigger") { size = Math.min(36, size + 1); store.set("npSize", size); style(); }
+      else if (act === "find") openFind();
+      else if (act === "time") insertTime();
     });
+    const fbar = q(".np-find"), fIn = q(".np-f"), rIn = q(".np-r"), fCase = q(".np-case"), fCount = q(".np-fc");
+    function openFind() { fbar.hidden = false; const selTxt = ta.value.slice(ta.selectionStart, ta.selectionEnd); if (selTxt && !selTxt.includes("\n")) fIn.value = selTxt; fIn.focus(); fIn.select(); countHits(); }
+    const norm = (t) => fCase.checked ? t : t.toLowerCase();
+    function countHits() { const f = fIn.value; if (!f) { fCount.textContent = ""; return; } let n = 0, i = -1; const hay = norm(ta.value), nd = norm(f); while ((i = hay.indexOf(nd, i + 1)) >= 0) n++; fCount.textContent = n ? `${n} found` : "Not found"; }
+    function findNext(back) {
+      const f = fIn.value; if (!f) return false; const hay = norm(ta.value), nd = norm(f);
+      let i = back ? hay.lastIndexOf(nd, Math.max(0, ta.selectionStart - 1)) : hay.indexOf(nd, ta.selectionEnd);
+      if (i < 0) i = back ? hay.lastIndexOf(nd) : hay.indexOf(nd);
+      if (i < 0) { fCount.textContent = "Not found"; return false; }
+      ta.focus(); ta.setSelectionRange(i, i + f.length);
+      const line = ta.value.slice(0, i).split("\n").length; ta.scrollTop = Math.max(0, (line - 4) * size * 1.5); upd(); return true;
+    }
+    function replaceOne() { const f = fIn.value; if (!f) return; const cur = ta.value.slice(ta.selectionStart, ta.selectionEnd); if (norm(cur) === norm(f) && cur.length) { ta.setRangeText(rIn.value, ta.selectionStart, ta.selectionEnd, "end"); dirty = true; upd(); } findNext(); countHits(); }
+    function replaceAll() { const f = fIn.value; if (!f) return; const re = new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), fCase.checked ? "g" : "gi"); const n = (ta.value.match(re) || []).length; if (!n) return toast("Nothing to replace"); ta.value = ta.value.replace(re, () => rIn.value); dirty = true; upd(); countHits(); toast(`Replaced ${n} time${n > 1 ? "s" : ""}`); }
+    function insertTime() { ta.focus(); ta.setRangeText(new Date().toLocaleString(), ta.selectionStart, ta.selectionEnd, "end"); dirty = true; upd(); }
+    fbar.addEventListener("click", (e) => { const b = e.target.closest("[data-f]"); if (!b) return; const f = b.dataset.f; if (f === "next") findNext(); if (f === "prev") findNext(true); if (f === "rep") replaceOne(); if (f === "all") replaceAll(); if (f === "close") { fbar.hidden = true; ta.focus(); } });
+    fIn.addEventListener("input", countHits); fCase.addEventListener("change", countHits);
+    fIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); findNext(e.shiftKey); } if (e.key === "Escape") { fbar.hidden = true; ta.focus(); } });
+    rIn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); replaceOne(); } if (e.key === "Escape") { fbar.hidden = true; ta.focus(); } });
     ta.addEventListener("input", () => { if (!dirty) { dirty = true; } upd(); });
     ta.addEventListener("keyup", upd); ta.addEventListener("click", upd);
     ta.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); if (e.shiftKey) saveAs(); else saveFile(); }
+      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "f" || e.key.toLowerCase() === "h")) { e.preventDefault(); openFind(); if (e.key.toLowerCase() === "h") setTimeout(() => rIn.focus(), 0); }
+      if (e.key === "F3") { e.preventDefault(); findNext(e.shiftKey); }
+      if (e.key === "F5") { e.preventDefault(); insertTime(); }
       if (e.key === "Tab") { e.preventDefault(); const s = ta.selectionStart; ta.setRangeText("    ", s, ta.selectionEnd, "end"); dirty = true; upd(); }
     });
     w.onClose = askSave;
@@ -603,14 +757,17 @@
   APPS.viewer = { name: "Pictures", icon: I.viewer, hidden: true, open(path) {
     const w = openWindow({ app: "viewer", title: "Pictures", icon: I.viewer, w: 760, h: 540, minW: 320, minH: 240 });
     w.body.classList.add("viewer");
-    w.body.innerHTML = `<div class="v-stage"><img alt=""></div><div class="v-bar"><button class="tool" data-a="prev" title="Previous">◀</button><span class="v-name"></span><button class="tool" data-a="next" title="Next">▶</button><span class="sep"></span><button class="tool txt" data-a="fit">Fit</button><button class="tool txt" data-a="full">100%</button><button class="tool txt" data-a="wall">Set as wallpaper</button><button class="tool txt" data-a="dl">Download</button></div>`;
-    const img = w.body.querySelector("img"); let url = null, cur = path, list = [];
+    w.body.innerHTML = `<div class="v-stage"><img alt=""></div><div class="v-bar"><button class="tool" data-a="prev" title="Previous">◀</button><span class="v-name"></span><button class="tool" data-a="next" title="Next">▶</button><span class="sep"></span><button class="tool txt" data-a="fit">Fit</button><button class="tool txt" data-a="full">100%</button><span class="sep"></span><button class="tool" data-a="rotl" title="Rotate left">⟲</button><button class="tool" data-a="rotr" title="Rotate right">⟳</button><button class="tool" data-a="flip" title="Flip">⇋</button><select class="txt v-filter" title="Filter"><option value="">No filter</option><option value="grayscale(1)">Black & white</option><option value="sepia(1)">Sepia</option><option value="brightness(1.3)">Brighter</option><option value="contrast(1.5)">More contrast</option><option value="saturate(2)">Vivid</option><option value="invert(1)">Invert</option><option value="hue-rotate(180deg)">Color swap</option><option value="blur(3px)">Blur</option></select><button class="tool txt" data-a="savecopy">💾 Save copy</button><span class="sep"></span><button class="tool txt" data-a="wall">Set as wallpaper</button><button class="tool txt" data-a="dl">Download</button></div>`;
+    const img = w.body.querySelector("img"); let url = null, cur = path, list = [], rot = 0, flip = 1;
+    const filt = w.body.querySelector(".v-filter");
+    const applyFx = () => { img.style.transform = `rotate(${rot}deg) scaleX(${flip})`; img.style.filter = filt.value; };
+    filt.addEventListener("change", applyFx);
     async function show(p) {
       const n = await FS.read(p); if (!n) return; cur = p;
       if (url) URL.revokeObjectURL(url);
       const blob = typeof n.data === "string" ? new Blob([n.data], { type: n.mime || "image/svg+xml" }) : n.data;
       url = URL.createObjectURL(blob); img.src = url;
-      w.setTitle(n.name + " – Pictures"); w.body.querySelector(".v-name").textContent = n.name;
+      w.setTitle(n.name + " – Pictures"); w.body.querySelector(".v-name").textContent = n.name; rot = 0; flip = 1; filt.value = ""; applyFx(); addRecent(p);
       list = (await FS.list(FS.parentOf(p))).filter((x) => kindOf(x) === "image").map((x) => x.path);
     }
     w.body.querySelector(".v-bar").addEventListener("click", async (e) => {
@@ -620,6 +777,17 @@
       if (a.dataset.a === "fit") img.classList.remove("full");
       if (a.dataset.a === "full") img.classList.add("full");
       if (a.dataset.a === "dl") downloadNode(await FS.read(cur));
+      if (a.dataset.a === "rotl") { rot -= 90; applyFx(); }
+      if (a.dataset.a === "rotr") { rot += 90; applyFx(); }
+      if (a.dataset.a === "flip") { flip *= -1; applyFx(); }
+      if (a.dataset.a === "savecopy") {
+        const iw = img.naturalWidth, ih = img.naturalHeight; if (!iw) return;
+        const side = Math.abs(rot % 180) === 90, c = document.createElement("canvas"); c.width = side ? ih : iw; c.height = side ? iw : ih;
+        const g = c.getContext("2d"); g.filter = filt.value || "none"; g.translate(c.width / 2, c.height / 2); g.rotate(rot * Math.PI / 180); g.scale(flip, 1); g.drawImage(img, -iw / 2, -ih / 2);
+        const blob = await new Promise((r) => c.toBlob(r, "image/png"));
+        const np = await FS.unique(FS.parentOf(cur), FS.nameOf(cur).replace(/\.[^.]+$/, "") + " (edited).png");
+        await FS.write(np, blob, "image/png"); toast("Saved " + FS.nameOf(np)); show(np);
+      }
       if (a.dataset.a === "wall") { const n = await FS.read(cur); setCustomWallpaper(typeof n.data === "string" ? new Blob([n.data], { type: "image/svg+xml" }) : n.data); }
     });
     w.onKey = (e) => { if (e.key === "ArrowLeft") w.body.querySelector('[data-a="prev"]').click(); if (e.key === "ArrowRight") w.body.querySelector('[data-a="next"]').click(); };
@@ -633,17 +801,26 @@
     const w = openWindow({ app: "calculator", title: "Calculator", icon: I.calculator, w: 330, h: 500, resizable: false });
     w.body.classList.add("calc");
     const keys = [["%", "pct"], ["CE", "ce"], ["C", "c"], ["⌫", "bs"], ["¹⁄ₓ", "inv"], ["x²", "sq"], ["√x", "sqrt"], ["÷", "/"], ["7"], ["8"], ["9"], ["×", "*"], ["4"], ["5"], ["6"], ["−", "-"], ["1"], ["2"], ["3"], ["+", "+"], ["±", "neg"], ["0"], ["."], ["=", "="]];
-    w.body.innerHTML = `<div class="c-disp"><div class="c-hist"></div><div class="c-val">0</div></div><div class="c-keys">${keys.map(([l, k]) => `<button class="c-k ${/^\d$/.test(l) || l === "." ? "num" : ""} ${k === "=" ? "eq" : ""}" data-k="${k || l}">${l}</button>`).join("")}</div>`;
+    const sciKeys = [["sin", "sin"], ["cos", "cos"], ["tan", "tan"], ["xʸ", "^"], ["ln", "ln"], ["log", "log"], ["n!", "fact"], ["|x|", "abs"], ["π", "pi"], ["e", "e"], ["10ˣ", "pow10"], ["x³", "cube"]];
+    w.body.innerHTML = `<div class="c-mode"><button class="tool txt c-sci-t">🧪 Scientific</button><span class="c-deg">DEG</span></div><div class="c-disp"><div class="c-hist"></div><div class="c-val">0</div></div><div class="c-sci" hidden>${sciKeys.map(([l, k]) => `<button class="c-k" data-k="${k}">${l}</button>`).join("")}</div><div class="c-keys">${keys.map(([l, k]) => `<button class="c-k ${/^\d$/.test(l) || l === "." ? "num" : ""} ${k === "=" ? "eq" : ""}" data-k="${k || l}">${l}</button>`).join("")}</div>`;
     let cur = "0", acc = null, op = null, fresh = true, histTxt = "";
-    const sym = { "/": "÷", "*": "×", "-": "−", "+": "+" };
+    const sym = { "/": "÷", "*": "×", "-": "−", "+": "+", "^": "^" };
+    const rad = (x) => x * Math.PI / 180;
+    const fact = (n) => { if (n < 0 || n !== Math.floor(n) || n > 170) return NaN; let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; };
+    w.body.querySelector(".c-sci-t").addEventListener("click", () => { const sc = w.body.querySelector(".c-sci"); sc.hidden = !sc.hidden; w.body.querySelector(".c-sci-t").classList.toggle("on", !sc.hidden); w.el.style.height = (w.el.offsetHeight + (sc.hidden ? -150 : 150)) + "px"; });
     const fmt = (n) => { if (!isFinite(n)) return "Can't divide by zero"; const s = String(+n.toPrecision(14)); return s.length > 16 ? n.toExponential(8) : s; };
     const show = () => { const v = w.body.querySelector(".c-val"); v.textContent = cur; v.style.fontSize = cur.length > 12 ? "26px" : cur.length > 9 ? "34px" : ""; w.body.querySelector(".c-hist").textContent = histTxt; };
-    const calc = (a, b, o) => o === "+" ? a + b : o === "-" ? a - b : o === "*" ? a * b : o === "/" ? a / b : b;
+    const calc = (a, b, o) => o === "+" ? a + b : o === "-" ? a - b : o === "*" ? a * b : o === "/" ? a / b : o === "^" ? Math.pow(a, b) : b;
     function press(k) {
       if (isNaN(+cur)) { cur = "0"; fresh = true; acc = null; op = null; histTxt = ""; }
       if (/^\d$/.test(k)) { cur = fresh || cur === "0" ? k : cur.length < 16 ? cur + k : cur; fresh = false; }
       else if (k === ".") { if (fresh) { cur = "0."; fresh = false; } else if (!cur.includes(".")) cur += "."; }
-      else if ("+-*/".includes(k)) { if (op && !fresh) { acc = calc(acc, +cur, op); cur = fmt(acc); } else if (acc === null || !op || !fresh) acc = +cur; op = k; fresh = true; histTxt = fmt(acc) + " " + sym[k]; }
+      else if (["sin", "cos", "tan", "ln", "log", "fact", "abs", "pow10", "cube"].includes(k)) {
+        const x = +cur, f = { sin: () => Math.sin(rad(x)), cos: () => Math.cos(rad(x)), tan: () => Math.abs(Math.cos(rad(x))) < 1e-12 ? NaN : Math.tan(rad(x)), ln: () => x <= 0 ? NaN : Math.log(x), log: () => x <= 0 ? NaN : Math.log10(x), fact: () => fact(x), abs: () => Math.abs(x), pow10: () => Math.pow(10, x), cube: () => x ** 3 }[k]();
+        histTxt = `${k === "fact" ? cur + "!" : k === "cube" ? "cube(" + cur + ")" : k === "pow10" ? "10^" + cur : k + "(" + cur + ")"}`; cur = isNaN(f) ? "Invalid input" : fmt(Math.abs(f) < 1e-14 ? 0 : f); fresh = true;
+      }
+      else if (k === "pi" || k === "e") { cur = fmt(k === "pi" ? Math.PI : Math.E); fresh = true; }
+      else if ("+-*/^".includes(k)) { if (op && !fresh) { acc = calc(acc, +cur, op); cur = fmt(acc); } else if (acc === null || !op || !fresh) acc = +cur; op = k; fresh = true; histTxt = fmt(acc) + " " + sym[k]; }
       else if (k === "=") { if (op) { const b = +cur; histTxt = fmt(acc) + " " + sym[op] + " " + fmt(b) + " ="; acc = calc(acc, b, op); cur = fmt(acc); op = null; acc = null; fresh = true; } }
       else if (k === "c") { cur = "0"; acc = null; op = null; fresh = true; histTxt = ""; }
       else if (k === "ce") { cur = "0"; fresh = true; }
@@ -655,9 +832,9 @@
       else if (k === "sqrt") { histTxt = `√(${cur})`; cur = +cur < 0 ? "Invalid input" : fmt(Math.sqrt(+cur)); fresh = true; }
       show();
     }
-    w.body.querySelector(".c-keys").addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); });
+    w.body.addEventListener("click", (e) => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); });
     w.onKey = (e) => {
-      const map = { Enter: "=", "=": "=", Backspace: "bs", Escape: "c", Delete: "ce", "%": "pct", "*": "*", x: "*", "/": "/", "+": "+", "-": "-", ".": ".", ",": "." };
+      const map = { Enter: "=", "=": "=", Backspace: "bs", Escape: "c", Delete: "ce", "%": "pct", "*": "*", x: "*", "/": "/", "+": "+", "-": "-", ".": ".", ",": ".", "^": "^", "!": "fact", p: "pi" };
       const k = /^\d$/.test(e.key) ? e.key : map[e.key];
       if (k) { e.preventDefault(); press(k); const b = w.body.querySelector(`[data-k="${CSS.escape(k)}"]`); if (b) { b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 100); } }
     };
@@ -689,7 +866,11 @@
   cp <from> <to>     copy                  open <app|file>  open an app or file
   browse <website>   open Nova Browser     calc <math>      do math, e.g. calc 12*(3+4)
   theme <modern|dark|xp|retro|neon>        date, whoami, neofetch, history, clear, exit
-  fun: cowsay <text>, fortune, matrix, flip`),
+  tree [folder]      folder tree           find <name>      search all files
+  grep <text> <file> lines containing text wc <file>        count lines/words
+  head <file> [n]    first lines           weather          weather for your city
+  color <green|amber|white|blue|pink>      history -c       clear history
+  fun: cowsay <text>, fortune, joke, rps <rock|paper|scissors>, matrix, flip, roll`),
       clear: () => { out.textContent = ""; },
       cls: () => { out.textContent = ""; },
       pwd: () => print(cwd),
@@ -732,13 +913,13 @@
       browse: (args) => { launch("browser", args.join(" ") || undefined); print("Opening Nova Browser…", "dim"); },
       calc: (args) => { const ex = args.join("").replace(/x/gi, "*").replace(/\^/g, "**"); if (!/^[\d+\-*/().%\s*]+$/.test(ex)) return print("calc: only numbers and + - * / ^ ( ) please", "err"); try { const v = Function(`"use strict";return (${ex})`)(); print(String(+(+v).toPrecision(14))); } catch { print("calc: that math doesn't make sense", "err"); } },
       theme: (args) => { const m = { modern: "modern", light: "modern", dark: "modern-dark", xp: "xp", retro: "retro", "98": "retro", neon: "neon" }[(args[0] || "").toLowerCase()]; if (!m) return print("usage: theme <modern|dark|xp|retro|neon>", "err"); S.theme = m; save(); applyTheme(); print("Theme changed.", "dim"); },
-      history: () => print(hist.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join("\n") || "(no history)"),
+      history: (args) => { if (args[0] === "-c") { hist = []; hi = 0; store.set("termHist", hist); return print("history cleared", "dim"); } print(hist.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join("\n") || "(no history)"); },
       exit: () => w.close(),
       neofetch: async () => {
         const used = await FS.usage();
         printHtml(`<pre class="t-neo"><span class="t-a">    ▄▄▄▄   ▄▄▄▄ </span>   <b>${esc(user())}@nova</b>
 <span class="t-a">    ████   ████ </span>   ---------------
-<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.1
+<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.2
 <span class="t-b">               </span>   <span class="t-a">Theme:</span> ${esc((THEMES.find((x) => x[0] === S.theme) || [0, ""])[1])}
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Browser:</span> Nova Browser (Scramjet)
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Shell:</span> novash
@@ -747,6 +928,21 @@
                     <span class="t-a">Windows open:</span> ${wins.length}</pre>`);
       },
       cowsay: (args) => { const t = args.join(" ") || "Moo!"; const line = "-".repeat(t.length + 2); print(` ${line.replace(/-/g, "_")}\n< ${t} >\n ${line}\n        \\   ^__^\n         \\  (oo)\\_______\n            (__)\\       )\\/\\\n                ||----w |\n                ||     ||`); },
+      tree: async (args) => {
+        const root = resolve(args[0] || cwd); const n = await FS.get(root); if (!n || n.type !== "dir") return print("tree: no such folder", "err");
+        const lines = [root === "/" ? "~" : FS.nameOf(root) + "/"]; let count = 0;
+        const walk = async (p, pre) => { const items = await FS.list(p); for (let i = 0; i < items.length && count < 300; i++) { const it = items[i], last = i === items.length - 1; count++; lines.push(pre + (last ? "└── " : "├── ") + it.name + (it.type === "dir" ? "/" : "")); if (it.type === "dir") await walk(it.path, pre + (last ? "    " : "│   ")); } };
+        await walk(root, ""); print(lines.join("\n"));
+      },
+      find: async (args) => { if (!args[0]) return print("usage: find <name>", "err"); const q = args.join(" ").toLowerCase(); const hits = (await FS.all()).filter((f) => !f.path.startsWith("/.") && f.name.toLowerCase().includes(q)); print(hits.length ? hits.map((f) => f.path + (f.type === "dir" ? "/" : "")).join("\n") : "nothing found", hits.length ? "" : "dim"); },
+      grep: async (args) => { if (args.length < 2) return print("usage: grep <text> <file>", "err"); const t = await FS.readText(resolve(args[args.length - 1])); if (t == null) return print("grep: no such file", "err"); const needle = args.slice(0, -1).join(" ").toLowerCase(); const lines = t.split("\n").map((l, i) => [i + 1, l]).filter(([, l]) => l.toLowerCase().includes(needle)); print(lines.length ? lines.map(([i, l]) => `${i}: ${l}`).join("\n") : "(no matches)", lines.length ? "" : "dim"); },
+      wc: async (args) => { const t = await FS.readText(resolve(args[0] || "")); if (t == null) return print("usage: wc <file>", "err"); print(`${t.split("\n").length} lines, ${(t.match(/\S+/g) || []).length} words, ${t.length} characters`); },
+      head: async (args) => { const t = await FS.readText(resolve(args[0] || "")); if (t == null) return print("usage: head <file> [lines]", "err"); print(t.split("\n").slice(0, +args[1] || 10).join("\n")); },
+      weather: async () => { if (!NOS.weather) return print("weather: not available", "err"); if (!S.wx) return print("Set your city in the Weather app first.", "dim"); const d = await NOS.weather(); if (!d) return print("weather: couldn't reach the weather service", "err"); const deg = S.units === "c" ? "°C" : "°F"; print(`${S.wx.name}: ${Math.round(d.current.temperature_2m)}${deg}, ${NOS.wxText(d.current.weather_code)} · high ${Math.round(d.daily.temperature_2m_max[0])}°, low ${Math.round(d.daily.temperature_2m_min[0])}°`); },
+      color: (args) => { const c = (args[0] || "").toLowerCase(); const ok = ["green", "amber", "white", "blue", "pink"]; if (!ok.includes(c)) return print("usage: color <" + ok.join("|") + ">", "err"); ok.forEach((k) => w.body.classList.remove("tc-" + k)); w.body.classList.add("tc-" + c); store.set("termColor", c); },
+      joke: () => print(["Why did the computer go to the doctor? It had a virus! 🤒", "Why was the math book sad? It had too many problems.", "What do you call a computer that sings? A Dell. 🎤", "Why did the robot go on vacation? To recharge its batteries. 🔋", "How does a computer get drunk? It takes screenshots.", "Why don't keyboards sleep? Because they have two shifts.", "What's a computer's favorite snack? Microchips! 🍟", "Why did the PowerPoint presentation cross the road? To get to the other slide."][Math.floor(Math.random() * 8)]),
+      rps: (args) => { const opts = ["rock", "paper", "scissors"], me = (args[0] || "").toLowerCase(); if (!opts.includes(me)) return print("usage: rps <rock|paper|scissors>", "err"); const cpu = opts[Math.floor(Math.random() * 3)], em = { rock: "🪨", paper: "📄", scissors: "✂️" }; const res = me === cpu ? "It's a tie!" : (opts.indexOf(me) - opts.indexOf(cpu) + 3) % 3 === 1 ? "You win! 🎉" : "I win! 😎"; print(`You: ${em[me]}  Me: ${em[cpu]}  →  ${res}`); },
+      roll: (args) => { const n = Math.max(2, Math.min(1000, +args[0] || 6)); print(`🎲 You rolled ${1 + Math.floor(Math.random() * n)} (1–${n})`); },
       fortune: () => print(["You will find a bug. Then you will fix it. 🐛", "Today is a great day to make something new.", "The best way to predict the future is to build it.", "A clean desktop is a happy desktop.", "Error 404: fortune not found. Just kidding.", "Have you tried turning it off and on again?", "Somewhere, a semicolon is missing."][Math.floor(Math.random() * 7)]),
       flip: () => print(Math.random() < 0.5 ? "🪙 Heads!" : "🪙 Tails!"),
       matrix: () => new Promise((res) => {
@@ -783,6 +979,7 @@
     });
     w.body.addEventListener("mouseup", () => { if (!window.getSelection().toString()) inp.focus(); });
     w.onFocus = () => setTimeout(() => { if (focused === w) inp.focus({ preventScroll: true }); }, 0);
+    if (store.get("termColor", null)) w.body.classList.add("tc-" + store.get("termColor"));
     print(`Nova OS terminal — type "help" to see what you can do.`, "dim");
     setPrompt(); setTimeout(() => inp.focus(), 50);
     return w;
@@ -916,24 +1113,33 @@
   APPS.settings = { name: "Settings", icon: I.settings, single: true, open(section) {
     const w = openWindow({ app: "settings", title: "Settings", icon: I.settings, w: 860, h: 580, minW: 480, minH: 360 });
     w.body.classList.add("settings");
-    const sections = [["personal", "🎨", "Personalize"], ["account", "👤", "Account"], ["system", "💻", "System"], ["about", "ℹ️", "About"]];
+    const sections = [["personal", "🎨", "Personalize"], ["account", "👤", "Account"], ["system", "💻", "System"], ...NOS.settingsSections.map((x) => [x.key, x.icon, x.name]), ["about", "ℹ️", "About"]];
     w.body.innerHTML = `<div class="st-side">${sections.map(([k, ic, n]) => `<button data-s="${k}"><span>${ic}</span>${n}</button>`).join("")}</div><div class="st-main"></div>`;
     const main = w.body.querySelector(".st-main");
     async function show(sec) {
       $$(".st-side button", w.body).forEach((b) => b.classList.toggle("on", b.dataset.s === sec));
       main.textContent = ""; main.scrollTop = 0;
+      const extra = NOS.settingsSections.find((x) => x.key === sec);
+      if (extra) { extra.render(main, () => show(sec)); return; }
       if (sec === "personal") {
         const custom = store.get("wpimg", null);
         main.innerHTML = `<h2>Personalize</h2><h3>Theme</h3><div class="st-themes">${THEMES.map(([k, n]) => `<button class="st-theme ${S.theme === k ? "on" : ""}" data-theme="${k}"><div class="pv pv-${k}"><i></i><b></b></div><span>${n}</span></button>`).join("")}</div>
           <h3>Wallpaper</h3><div class="st-wps"><button class="st-wp ${S.wallpaper === "auto" ? "on" : ""}" data-wp="auto" style="background:${esc(WP[DEFAULT_WP[S.theme] || "bloom"].css)}"><span>Theme default</span></button>${Object.entries(WP).map(([k, v]) => `<button class="st-wp ${S.wallpaper === k ? "on" : ""}" data-wp="${k}" style="background:${esc(v.css)}"><span>${esc(v.name)}</span></button>`).join("")}
           <button class="st-wp ${S.wallpaper === "custom" ? "on" : ""} ${custom ? "" : "up"}" data-wp="custom" style="${custom ? `background:url('${custom}') center/cover` : ""}"><span>${custom ? "My picture" : "＋ Upload picture"}</span></button></div>
           <div class="st-row"><span>Use your own picture</span><button class="btn" id="st-up">Choose picture…</button></div><input type="file" accept="image/*" hidden id="st-file">
-          <div class="st-row"><span>24-hour clock</span><label class="switch"><input type="checkbox" id="st-24" ${S.use24 ? "checked" : ""}><span></span></label></div>`;
+          <div class="st-row"><span>24-hour clock</span><label class="switch"><input type="checkbox" id="st-24" ${S.use24 ? "checked" : ""}><span></span></label></div>
+          <h3>Accent color</h3><div class="st-accents ${classic() ? "off" : ""}"><button class="${!S.accent ? "on" : ""}" data-ac="" title="Theme default">✨</button>${ACCENTS.map((c) => `<button style="background:${c}" class="${S.accent === c ? "on" : ""}" data-ac="${c}" title="${c}"></button>`).join("")}<label title="Pick any color"><input type="color" value="${S.accent || "#2f6bff"}" id="st-acpick"></label></div>${classic() ? '<p class="st-note">Accent colors are for the Modern, Windows 10 and Neon looks.</p>' : ""}
+          <h3>Screensaver</h3><div class="st-row"><span>Screensaver<small>Shows after you stop using Nova OS for a while. Move the mouse to come back.</small></span><span style="display:flex;gap:6px"><select class="txt" id="st-ss">${[["none", "None"], ["stars", "Starfield"], ["bubbles", "Bubbles"], ["matrix", "Matrix"], ["clock", "Floating clock"]].map(([k, n]) => `<option value="${k}" ${S.ssType === k ? "selected" : ""}>${n}</option>`).join("")}</select><select class="txt" id="st-ssmin">${[1, 2, 5, 10, 15, 30].map((m) => `<option value="${m}" ${S.ssMin === m ? "selected" : ""}>${m} min</option>`).join("")}</select><button class="btn" id="st-sstry">Preview</button></span></div>`;
         $$("[data-theme]", main).forEach((b) => b.addEventListener("click", () => { S.theme = b.dataset.theme; save(); applyTheme(); show("personal"); }));
         $$("[data-wp]", main).forEach((b) => b.addEventListener("click", () => { if (b.dataset.wp === "custom" && !store.get("wpimg", null)) return main.querySelector("#st-file").click(); S.wallpaper = b.dataset.wp; save(); applyTheme(); show("personal"); }));
         main.querySelector("#st-up").addEventListener("click", () => main.querySelector("#st-file").click());
         main.querySelector("#st-file").addEventListener("change", (e) => { const f = e.target.files[0]; if (f) { setCustomWallpaper(f); setTimeout(() => show("personal"), 600); } });
         main.querySelector("#st-24").addEventListener("change", (e) => { S.use24 = e.target.checked; save(); renderTaskbar(); });
+        $$("[data-ac]", main).forEach((b) => b.addEventListener("click", () => { S.accent = b.dataset.ac || null; save(); applyAccent(); show("personal"); }));
+        main.querySelector("#st-acpick").addEventListener("change", (e) => { S.accent = e.target.value; save(); applyAccent(); show("personal"); });
+        main.querySelector("#st-ss").addEventListener("change", (e) => { S.ssType = e.target.value; save(); });
+        main.querySelector("#st-ssmin").addEventListener("change", (e) => { S.ssMin = +e.target.value; save(); });
+        main.querySelector("#st-sstry").addEventListener("click", () => startSaver(true));
       } else if (sec === "account") {
         main.innerHTML = `<h2>Account</h2><div class="st-user"><div class="avatar big">${esc(S.avatar)}</div><div><b>${esc(S.user)}</b><small>Local account on this computer</small></div></div>
           <div class="st-row"><span>Your name</span><form id="st-name"><input class="txt" maxlength="24" value="${esc(S.user)}"><button class="btn">Save</button></form></div>
@@ -948,13 +1154,24 @@
         const used = await FS.usage();
         let quota = ""; try { const est = await navigator.storage.estimate(); quota = ` of about ${fmtSize(est.quota)} available`; } catch { /* no estimate */ }
         main.innerHTML = `<h2>System</h2>
+          <div class="st-row"><span>Startup apps<small>Apps that open by themselves when you sign in</small></span><span class="st-chips">${Object.entries(APPS).filter(([, a]) => !a.hidden).map(([id, a]) => `<label class="chip"><input type="checkbox" data-sa="${id}" ${(S.startupApps || []).includes(id) ? "checked" : ""}>${esc(a.name)}</label>`).join("")}</span></div>
           <div class="st-row"><span>System sounds<small>Startup chime, notification and recycle sounds</small></span><label class="switch"><input type="checkbox" id="st-snd" ${S.sounds ? "checked" : ""}><span></span></label></div>
+          <div class="st-row"><span>Desktop pet<small>A little friend that walks along your taskbar. Click it to pet it!</small></span><span style="display:flex;gap:8px;align-items:center"><select class="txt" id="st-pettype">${["🐈", "🐕", "🐇", "🦆", "🐢", "🦖"].map((p) => `<option ${S.petType === p ? "selected" : ""}>${p}</option>`).join("")}</select><label class="switch"><input type="checkbox" id="st-pet" ${S.pet ? "checked" : ""}><span></span></label></span></div>
           <div class="st-row"><span>Skip the startup animation</span><label class="switch"><input type="checkbox" id="st-skip" ${S.skipBoot ? "checked" : ""}><span></span></label></div>
           <div class="st-row"><span>Files stored<small>${fmtSize(used)} used${quota}</small></span><button class="btn" id="st-files">Open Files</button></div>
           <div class="st-row"><span>Open Nova Browser full screen<small>Use the browser on its own, outside Nova OS</small></span><a class="btn" href="/" target="_top">Go to Nova Browser</a></div>
+          <h3>System info</h3><div class="st-info">
+            <div><small>Nova OS</small><b>Version 1.2</b></div><div><small>Browser</small><b>${esc((navigator.userAgentData && navigator.userAgentData.brands ? navigator.userAgentData.brands.filter((b) => !/Not|Chromium/.test(b.brand)).map((b) => b.brand + " " + b.version).join(", ") : "") || navigator.userAgent.match(/(Firefox|Edg|Chrome|Safari)\/[\d.]+/)?.[0] || "Unknown")}</b></div>
+            <div><small>Screen</small><b>${screen.width} × ${screen.height}</b></div><div><small>Window</small><b>${innerWidth} × ${innerHeight}</b></div>
+            <div><small>CPU threads</small><b>${navigator.hardwareConcurrency || "?"}</b></div><div><small>Device memory</small><b>${navigator.deviceMemory ? "≈" + navigator.deviceMemory + " GB" : "not shared"}</b></div>
+            <div><small>Language</small><b>${esc(navigator.language)}</b></div><div><small>Time zone</small><b>${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}</b></div>
+            <div><small>Online</small><b>${navigator.onLine ? "Yes" : "No"}</b></div><div><small>Up time</small><b>${Math.floor(performance.now() / 60000)} min</b></div></div>
           <h3>Reset</h3><div class="st-row"><span>Reset Nova OS<small>Deletes all your files, settings and wallpaper in Nova OS</small></span><button class="btn danger" id="st-reset">Reset…</button></div>`;
         main.querySelector("#st-skip").addEventListener("change", (e) => { S.skipBoot = e.target.checked; save(); });
         main.querySelector("#st-snd").addEventListener("change", (e) => { S.sounds = e.target.checked; save(); });
+        $$("[data-sa]", main).forEach((c) => c.addEventListener("change", () => { const id = c.dataset.sa; S.startupApps = c.checked ? [...new Set([...(S.startupApps || []), id])] : (S.startupApps || []).filter((x) => x !== id); save(); }));
+        main.querySelector("#st-pet").addEventListener("change", (e) => { S.pet = e.target.checked; save(); emit("pet"); });
+        main.querySelector("#st-pettype").addEventListener("change", (e) => { S.petType = e.target.value; save(); emit("pet"); });
         main.querySelector("#st-files").addEventListener("click", () => launch("files", "/"));
         main.querySelector("#st-reset").addEventListener("click", async () => {
           const typed = await ask('This deletes ALL your Nova OS files and settings. Type RESET to confirm.', "", "Reset Nova OS");
@@ -963,7 +1180,7 @@
           indexedDB.deleteDatabase("novaos-fs"); setTimeout(() => location.reload(), 300);
         });
       } else {
-        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.1</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
+        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.2</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
       }
     }
     w.body.querySelector(".st-side").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) show(b.dataset.s); });
@@ -977,31 +1194,75 @@
 
   /* ---------------- desktop icons ---------------- */
   const iconsEl = $("#icons");
-  const DESK_APPS = ["browser", "games", "files", "recycle", "chat", "paint", "music", "notepad", "weather", "calendar", "terminal", "calculator", "clock", "settings"];
-  let deskSel = null;
+  const DESK_APPS = ["browser", "games", "arcade", "files", "recycle", "chat", "paint", "music", "notepad", "code", "weather", "calendar", "terminal", "calculator", "clock", "settings"];
+  let deskSel = null, iconPos = store.get("iconPos", {}), iconOrder = store.get("iconOrder", null);
+  const ICON_CELL = { s: [70, 70], m: [88, 92], l: [108, 116] };
   async function renderIcons() {
     const files = await FS.list("/Desktop").catch(() => []);
     const trashFull = (await FS.listTrash().catch(() => [])).length > 0;
-    const items = [...DESK_APPS.filter((id) => APPS[id]).map((id) => ({ kind: "app", id, name: APPS[id].name, icon: id === "recycle" && trashFull ? I.recycleFull : APPS[id].icon })), ...files.map((f) => ({ kind: "file", node: f, name: f.name, icon: iconFor(f) }))];
-    iconsEl.textContent = "";
-    const cellW = classic() ? 84 : 88, cellH = classic() ? 82 : 92, rows = Math.max(1, Math.floor((iconsEl.clientHeight - 8) / cellH));
-    items.forEach((it, i) => {
+    let items = [...DESK_APPS.filter((id) => APPS[id]).map((id) => ({ kind: "app", id, name: APPS[id].name, icon: id === "recycle" && trashFull ? I.recycleFull : APPS[id].icon, key: "app:" + id })), ...files.map((f) => ({ kind: "file", node: f, name: f.name, icon: iconFor(f), key: f.path }))];
+    if (iconOrder === "name") items.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
+    iconsEl.textContent = ""; iconsEl.className = "icons-" + (S.iconSize || "m");
+    const [cw, chh] = ICON_CELL[S.iconSize] || ICON_CELL.m, cellW = classic() ? cw - 4 : cw, cellH = classic() ? chh - 10 : chh;
+    const rows = Math.max(1, Math.floor((iconsEl.clientHeight - 8) / cellH));
+    const taken = new Set();
+    if (!S.autoArrange) items.forEach((it) => { const p = iconPos[it.key]; if (p) taken.add(p.c + "," + p.r); });
+    let auto = 0;
+    items.forEach((it) => {
       const b = el("button", "dicon", `<span class="ic">${it.icon}</span><span class="nm">${esc(it.name)}</span>`);
-      b.style.left = 6 + Math.floor(i / rows) * cellW + "px"; b.style.top = 6 + (i % rows) * cellH + "px";
-      const key = it.kind === "app" ? "app:" + it.id : it.node.path;
-      if (deskSel === key) b.classList.add("sel");
+      let c, r; const p = !S.autoArrange && iconPos[it.key];
+      if (p) { c = p.c; r = p.r; } else { while (true) { c = Math.floor(auto / rows); r = auto % rows; auto++; if (S.autoArrange || !taken.has(c + "," + r)) break; } taken.add(c + "," + r); }
+      b.style.left = 6 + c * cellW + "px"; b.style.top = 6 + r * cellH + "px"; b.dataset.key = it.key;
+      if (it.kind === "app" && it.id === "recycle") b.dataset.recycle = "1";
+      if (it.kind === "file" && it.node.type === "dir") b.dataset.dir = it.node.path;
+      if (deskSel === it.key) b.classList.add("sel");
       const open = () => it.kind === "app" ? launch(it.id) : openPath(it.node.path);
-      b.addEventListener("click", () => { deskSel = key; $$(".dicon.sel", iconsEl).forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); });
+      b.addEventListener("click", () => { deskSel = it.key; $$(".dicon.sel", iconsEl).forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); });
       b.addEventListener("dblclick", open);
       b.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); if (e.key === "Delete" && it.kind === "file") delDesk(it.node); });
+      b.addEventListener("pointerdown", (e) => startIconDrag(e, b, it, cellW, cellH));
+      // things dragged from a Files window can be dropped on the Recycle Bin or a folder icon
+      if (b.dataset.recycle || b.dataset.dir) {
+        b.addEventListener("dragover", (e) => { if (e.dataTransfer.types.includes("text/x-nova-path")) { e.preventDefault(); e.stopPropagation(); b.classList.add("droph"); } });
+        b.addEventListener("dragleave", () => b.classList.remove("droph"));
+        b.addEventListener("drop", (e) => { const np = e.dataTransfer.getData("text/x-nova-path"); b.classList.remove("droph"); if (!np) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.recycle) FS.trash(np).then(() => { sound("trash"); toast(FS.nameOf(np) + " moved to the Recycle Bin"); }); else moveInto(np, b.dataset.dir); });
+      }
       b.addEventListener("contextmenu", (e) => {
         e.preventDefault(); e.stopPropagation(); b.click();
         if (it.kind === "app") menu([{ label: "Open", act: open }, ...(it.id === "recycle" ? [{ label: "Empty Recycle Bin", act: async () => { if ((await FS.listTrash()).length && await confirmBox("Permanently delete everything in the Recycle Bin?", "Empty")) { await FS.emptyTrash(); sound("trash"); } } }] : [])], e.clientX, e.clientY);
-        else menu([{ label: "Open", act: open }, "-", { label: "Rename", act: async () => { const n = await ask("New name:", it.name, "Rename"); if (n && n !== it.name) { try { await FS.move(it.node.path, FS.join("/Desktop", n.replace(/[\\/]/g, "-"))); } catch (er) { toast(er.message); } } } }, { label: "Delete", act: () => delDesk(it.node) }, ...(it.node.type === "file" ? [{ label: "Download to my computer", act: async () => downloadNode(await FS.read(it.node.path)) }] : [])], e.clientX, e.clientY);
+        else menu([{ label: "Open", act: open }, ...openWithItems(it.node), "-", { label: "Rename", act: async () => { const n = await ask("New name:", it.name, "Rename"); if (n && n !== it.name) { try { await FS.move(it.node.path, FS.join("/Desktop", n.replace(/[\\/]/g, "-"))); } catch (er) { toast(er.message); } } } }, { label: "Delete", act: () => delDesk(it.node) }, ...(it.node.type === "file" ? [{ label: "Download to my computer", act: async () => downloadNode(await FS.read(it.node.path)) }] : [])], e.clientX, e.clientY);
       });
       iconsEl.appendChild(b);
     });
   }
+  function startIconDrag(e, b, it, cellW, cellH) {
+    if (e.button !== 0) return;
+    const sx = e.clientX, sy = e.clientY, l0 = b.offsetLeft, t0 = b.offsetTop; let moved = false;
+    b.setPointerCapture(e.pointerId);
+    const mv = (ev) => {
+      if (!moved && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
+      moved = true; b.classList.add("dragging");
+      b.style.left = l0 + ev.clientX - sx + "px"; b.style.top = t0 + ev.clientY - sy + "px";
+      const under = hitUnder(ev, b); $$(".dicon.droph").forEach((x) => x !== under && x.classList.remove("droph"));
+      if (under && it.kind === "file" && under !== b && (under.dataset.recycle || under.dataset.dir)) under.classList.add("droph");
+    };
+    const up = async (ev) => {
+      b.removeEventListener("pointermove", mv); b.removeEventListener("pointerup", up); b.classList.remove("dragging"); $$(".droph").forEach((x) => x.classList.remove("droph"));
+      if (!moved) return;
+      const under = hitUnder(ev, b);
+      if (it.kind === "file" && under && under !== b && under.dataset.recycle) { delDesk(it.node); return; }
+      if (it.kind === "file" && under && under !== b && under.dataset.dir) { moveInto(it.node.path, under.dataset.dir); return; }
+      const grid = under && under.closest && under.closest(".f-grid");
+      if (it.kind === "file" && grid && grid.dataset.cwd && grid.dataset.cwd !== "/") { moveInto(it.node.path, grid.dataset.cwd); return; }
+      // put it in the nearest free spot
+      const c = Math.max(0, Math.round((b.offsetLeft - 6) / cellW)), r = Math.max(0, Math.round((b.offsetTop - 6) / cellH));
+      if (S.autoArrange) { $$(".dicon", iconsEl).forEach((x) => { iconPos[x.dataset.key] = { c: Math.round((x.offsetLeft - 6) / cellW), r: Math.round((x.offsetTop - 6) / cellH) }; }); S.autoArrange = false; save(); }
+      for (const [k, p] of Object.entries(iconPos)) if (k !== it.key && p.c === c && p.r === r) { iconPos[k] = iconPos[it.key] || { c: 0, r: 0 }; }
+      iconPos[it.key] = { c, r }; store.set("iconPos", iconPos); renderIcons();
+    };
+    b.addEventListener("pointermove", mv); b.addEventListener("pointerup", up);
+  }
+  function hitUnder(ev, self) { self.style.visibility = "hidden"; const u = document.elementFromPoint(ev.clientX, ev.clientY); self.style.visibility = ""; return u && (u.closest(".dicon") || u); }
   async function delDesk(node) { const tp = await FS.trash(node.path); sound("trash"); toast(`"${node.name}" moved to the Recycle Bin`, null, { action: { label: "Undo", fn: () => FS.restore(tp) } }); }
   on("fs", (dir) => { if (dir === "/Desktop" || dir === "/" || dir === "/.Trash") renderIcons(); });
   const deskFile = el("input"); deskFile.type = "file"; deskFile.multiple = true; deskFile.hidden = true; document.body.appendChild(deskFile);
@@ -1013,10 +1274,16 @@
       { label: "New folder", act: async () => { const n = await ask("Folder name:", "New folder", "New folder"); if (n) FS.mkdir(await FS.unique("/Desktop", n.replace(/[\\/]/g, "-"))); } },
       { label: "New text document", act: async () => { let n = await ask("File name:", "New text file.txt", "New file"); if (!n) return; if (!/\.[a-z0-9]+$/i.test(n)) n += ".txt"; const p = await FS.unique("/Desktop", n.replace(/[\\/]/g, "-")); await FS.write(p, ""); launch("notepad", p); } },
       { label: "Upload files to desktop…", act: () => deskFile.click() },
+      ...(fileClip ? [{ label: `Paste (${fileClip.paths.length})`, act: () => pasteInto("/Desktop") }] : []),
       "-",
       ...(NOS.widgetTypes.note ? [{ label: "New sticky note", act: () => NOS.addWidget("note", e.clientX, e.clientY) }] : []),
       ...Object.entries(NOS.widgetTypes).filter(([k]) => k !== "note").map(([k, t]) => ({ label: "Add " + t.name + " widget", act: () => NOS.addWidget(k, e.clientX, e.clientY) })),
       "-",
+      { label: "Icons: " + ["s", "m", "l"].map((z) => (S.iconSize === z ? "●" : "○") + " " + { s: "Small", m: "Medium", l: "Large" }[z]).join("  "), act: () => { S.iconSize = { s: "m", m: "l", l: "s" }[S.iconSize || "m"]; save(); renderIcons(); } },
+      { label: (S.autoArrange ? "✓ " : "") + "Auto arrange icons", act: () => { S.autoArrange = !S.autoArrange; save(); renderIcons(); } },
+      { label: (iconOrder === "name" ? "✓ " : "") + "Sort icons by name", act: () => { iconOrder = iconOrder === "name" ? null : "name"; store.set("iconOrder", iconOrder); S.autoArrange = true; save(); renderIcons(); } },
+      "-",
+      { label: "Task View", act: () => taskView() },
       { label: "Change wallpaper", act: () => launch("settings", "personal") },
       { label: "Open Terminal", act: () => launch("terminal") },
       { label: "Refresh", act: renderIcons },
@@ -1024,23 +1291,28 @@
   });
   $("#desktop").addEventListener("pointerdown", (e) => { if (e.target === iconsEl || e.target.id === "wallpaper") { deskSel = null; $$(".dicon.sel", iconsEl).forEach((x) => x.classList.remove("sel")); } hideStart(); if (!ctx.contains(e.target)) hideMenu(); });
   $("#desktop").addEventListener("dragover", (e) => { if (!e.target.closest(".win")) e.preventDefault(); });
-  $("#desktop").addEventListener("drop", (e) => { if (e.target.closest(".win")) return; e.preventDefault(); if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files, "/Desktop"); });
+  $("#desktop").addEventListener("drop", (e) => { if (e.target.closest(".win")) return; e.preventDefault(); const np = e.dataTransfer.getData("text/x-nova-path"); if (np) { moveInto(np, "/Desktop"); return; } if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files, "/Desktop"); });
   document.addEventListener("pointerdown", (e) => { if (!ctx.hidden && !ctx.contains(e.target)) hideMenu(); });
   window.addEventListener("resize", () => renderIcons());
 
   /* ---------------- taskbar & start menu ---------------- */
   const tbar = $("#taskbar"), startEl = $("#startmenu"), actionEl = $("#action");
   function taskClick(id) {
-    const list = wins.filter((w) => w.app === id);
+    const list = wins.filter((w) => w.app === id && w.desk === (S.desk || 0));
     if (!list.length) return launch(id);
     const top = list.sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0];
     if (focused === top && !top.min) { if (list.length > 1) { const next = list.find((w) => w !== top); focusWin(next); } else minimize(top); }
     else focusWin(top);
   }
   const unread = () => notes.filter((n) => !n.read).length;
+  const pinned = (id) => (S.pins || []).includes(id);
+  function togglePin(id) { S.pins = pinned(id) ? S.pins.filter((x) => x !== id) : [...(S.pins || []), id].slice(0, 12); save(); renderTaskbar(); toast(pinned(id) ? `${APPS[id].name} pinned to the taskbar` : `${APPS[id].name} unpinned`); }
+  let batt = null;
+  if (navigator.getBattery) navigator.getBattery().then((b) => { const upd = () => { batt = (b.level < 1 || !b.charging) && b.level != null ? { level: b.level, charging: b.charging } : null; renderTaskbar(); }; ["levelchange", "chargingchange"].forEach((ev) => b.addEventListener(ev, upd)); upd(); }).catch(() => {});
+  window.addEventListener("online", () => renderTaskbar()); window.addEventListener("offline", () => { renderTaskbar(); toast("You're offline. Websites won't load until you reconnect."); });
   function trayHtml(now, cls) {
     const n = unread();
-    return `<button class="tr-quick" title="Quick settings & notifications"><span class="tr-ic">🌐</span><span class="tr-ic">${S.volume == 0 ? "🔇" : S.volume < 40 ? "🔈" : "🔊"}</span>${S.dnd ? '<span class="tr-ic" title="Do not disturb">🌙</span>' : ""}${n ? `<span class="tr-badge">${n > 9 ? "9+" : n}</span>` : ""}</button>` +
+    return `<button class="tr-quick" title="Quick settings & notifications${batt ? ` · Battery ${Math.round(batt.level * 100)}%${batt.charging ? " (charging)" : ""}` : ""}"><span class="tr-ic" title="${navigator.onLine ? "Connected to the internet" : "Offline"}">${navigator.onLine ? "🌐" : "⚠️"}</span>${batt ? `<span class="tr-ic tr-batt">${batt.charging ? "⚡" : "🔋"}${Math.round(batt.level * 100)}%</span>` : ""}<span class="tr-ic">${S.volume == 0 ? "🔇" : S.volume < 40 ? "🔈" : "🔊"}</span>${S.dnd ? '<span class="tr-ic" title="Do not disturb">🌙</span>' : ""}${n ? `<span class="tr-badge">${n > 9 ? "9+" : n}</span>` : ""}</button>` +
       (cls === "classic" ? `<span class="tr-time">${timeStr(now)}</span>` : `<button class="tr-clock"><span>${timeStr(now)}</span><span>${now.toLocaleDateString()}</span></button>`);
   }
   function renderTaskbar() {
@@ -1048,9 +1320,9 @@
     const now = new Date();
     if (classic()) {
       const start = el("button", "xp-start", S.theme === "retro" ? `${I.logo}<b>Start</b>` : `${I.logo}<i>start</i>`); start.addEventListener("click", toggleStart); tbar.appendChild(start);
-      const ql = el("div", "xp-quick"); for (const id of ["browser", "files", "games"]) { const b = el("button", "", APPS[id].icon); b.title = APPS[id].name; b.addEventListener("click", () => launch(id)); ql.appendChild(b); } tbar.appendChild(ql);
+      const ql = el("div", "xp-quick"); for (const id of (S.pins || ["browser", "files", "games"]).filter((x) => APPS[x]).slice(0, 4)) { const b = el("button", "", APPS[id].icon); b.title = APPS[id].name; b.addEventListener("click", () => launch(id)); ql.appendChild(b); } tbar.appendChild(ql);
       const tasks = el("div", "xp-tasks");
-      for (const w of wins) {
+      for (const w of wins.filter((x) => x.desk === (S.desk || 0))) {
         const b = el("button", "xp-task" + (focused === w && !w.min ? " on" : ""), `${w.icon}<span>${esc(w.title)}</span>`); b.title = w.title;
         b.addEventListener("click", () => { if (focused === w && !w.min) minimize(w); else focusWin(w); });
         b.addEventListener("contextmenu", (e) => { e.preventDefault(); menu([{ label: w.min ? "Restore" : "Minimize", act: () => w.min ? focusWin(w) : minimize(w) }, { label: "Close", act: () => closeWin(w) }], e.clientX, e.clientY - 60); });
@@ -1060,16 +1332,19 @@
       const tray = el("div", "xp-tray", trayHtml(now, "classic"));
       tbar.appendChild(tray);
     } else {
-      const mid = el("div", "tb-mid");
+      const mid = el("div", "tb-mid" + (isW10() ? " w10" : ""));
       const start = el("button", "tb-btn tb-start", I.logo); start.title = "Start"; start.addEventListener("click", toggleStart); mid.appendChild(start);
-      const search = el("button", "tb-btn tb-search", I.search); search.title = "Search"; search.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(search);
-      const pins = PINNED.slice(0, 5).filter((id) => APPS[id]);
-      const ids = [...pins, ...[...new Set(wins.map((w) => w.app))].filter((a) => !pins.includes(a))];
+      if (isW10()) { const sb = el("button", "w10-search", `${I.search}<span>Type here to search</span>`); sb.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(sb); }
+      else { const search = el("button", "tb-btn tb-search", I.search); search.title = "Search"; search.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(search); }
+      const tvb = el("button", "tb-btn tb-tv", '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="5" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'); tvb.title = "Task View"; tvb.addEventListener("click", taskView); mid.appendChild(tvb);
+      const pins = (S.pins || PINNED.slice(0, 5)).filter((id) => APPS[id]);
+      const dw = wins.filter((w) => w.desk === (S.desk || 0));
+      const ids = [...pins, ...[...new Set(dw.map((w) => w.app))].filter((a) => !pins.includes(a))];
       for (const id of ids) {
-        const mine = wins.filter((w) => w.app === id), act = focused && focused.app === id && !focused.min;
+        const mine = dw.filter((w) => w.app === id), act = focused && focused.app === id && !focused.min;
         const b = el("button", "tb-btn tb-app" + (mine.length ? " run" : "") + (act ? " act" : ""), (APPS[id] || {}).icon || ""); b.title = (APPS[id] || {}).name + (mine.length > 1 ? ` (${mine.length} windows)` : "");
         b.addEventListener("click", () => taskClick(id));
-        b.addEventListener("contextmenu", (e) => { e.preventDefault(); menu([{ label: "Open new window", act: () => APPS[id].single ? taskClick(id) : APPS[id].open() }, ...(mine.length ? [{ label: mine.length > 1 ? "Close all windows" : "Close window", act: () => mine.forEach((w) => closeWin(w)) }] : [])], e.clientX, e.clientY - 70); });
+        b.addEventListener("contextmenu", (e) => { e.preventDefault(); menu([{ label: "Open new window", act: () => APPS[id].single ? taskClick(id) : APPS[id].open() }, { label: pinned(id) ? "Unpin from taskbar" : "Pin to taskbar", act: () => togglePin(id) }, ...(mine.length ? [{ label: mine.length > 1 ? "Close all windows" : "Close window", act: () => mine.forEach((w) => closeWin(w)) }] : [])], e.clientX, e.clientY - 100); });
         mid.appendChild(b);
       }
       tbar.appendChild(mid);
@@ -1134,28 +1409,48 @@
     hideMenu(); hideAction(); renderStart(); startEl.hidden = false; OS.classList.add("start-open");
   }
   function hideStart() { if (startEl.hidden) return; startEl.hidden = true; OS.classList.remove("start-open"); }
-  function powerMenu(x, y) { menu([{ label: "Lock", act: () => showLogin(true) }, { label: "Sign out", act: signOut }, "-", { label: "Restart", act: restart }], x, y); }
+  function powerMenu(x, y) { menu([{ label: "Sleep", act: () => startSaver(true) }, { label: "Lock", act: () => showLogin(true) }, { label: "Sign out", act: signOut }, "-", { label: "Restart", act: restart }], x, y); }
+  const FAVS = ["browser", "games", "files", "chat", "music", "paint", "notepad", "minesweeper", "solitaire", "calculator"];
   function renderStart() {
     const apps = Object.entries(APPS).filter(([, a]) => !a.hidden);
-    if (S.theme === "retro") {
+    if (isW10()) {
+      const byLetter = {}; apps.slice().sort((a, b) => a[1].name.localeCompare(b[1].name)).forEach(([id, a]) => { const L = a.name[0].toUpperCase(); (byLetter[L] = byLetter[L] || []).push([id, a]); });
+      const now = new Date();
+      const tile = (id, size, extra) => APPS[id] ? `<button class="w10-tile ${size}" data-app="${id}">${APPS[id].icon}${extra || ""}<span>${esc(APPS[id].name)}</span></button>` : "";
+      startEl.innerHTML = `<div class="w10-rail"><button data-app="settings" data-sec="account" title="${esc(S.user)}"><span class="avatar">${esc(S.avatar)}</span></button><button data-dir="/Documents" title="Documents">${I.folder}</button><button data-dir="/Pictures" title="Pictures">${I.image}</button><button data-app="settings" title="Settings">${I.settings}</button><button class="w10-power" title="Power">${I.power}</button></div>
+        <div class="w10-apps"><input class="w10-find" placeholder="Search apps and files" spellcheck="false"><div class="w10-list">${Object.entries(byLetter).map(([L, arr]) => `<div class="w10-letter">${L}</div>` + arr.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")).join("")}</div><div class="ms-results w10-res" hidden></div></div>
+        <div class="w10-tiles"><div class="w10-group">Create</div><div class="w10-grid">${tile("browser", "wide")}${tile("files", "med")}${tile("paint", "med")}${tile("notepad", "med")}${tile("code", "med")}${tile("calendar", "med", `<b class="w10-live">${now.toLocaleDateString([], { weekday: "long" })}<br><big>${now.getDate()}</big></b>`)}${tile("clock", "med", `<b class="w10-live"><big>${timeStr(now)}</big></b>`)}</div>
+          <div class="w10-group">Play</div><div class="w10-grid">${tile("games", "wide")}${tile("chat", "med")}${tile("music", "med")}${tile("minesweeper", "med")}${tile("solitaire", "med")}${tile("weather", "med")}${tile("camera", "med")}</div></div>`;
+      const find = startEl.querySelector(".w10-find");
+      find.addEventListener("input", async () => {
+        const qq = find.value.trim().toLowerCase(), res = startEl.querySelector(".w10-res"), list = startEl.querySelector(".w10-list");
+        res.hidden = !qq; list.hidden = !!qq; if (!qq) return;
+        const appHits = apps.filter(([, a]) => a.name.toLowerCase().includes(qq));
+        const fileHits = (await FS.all()).filter((f) => !f.path.startsWith("/.") && f.name.toLowerCase().includes(qq)).slice(0, 10);
+        res.innerHTML = appHits.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("") + fileHits.map((f) => `<button data-path="${esc(f.path)}">${iconFor(f)}<span>${esc(f.name)}<small>${esc(f.path)}</small></span></button>`).join("") || `<div class="ms-none">Press Enter to search the web for “${esc(find.value)}”.</div>`;
+      });
+      find.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = startEl.querySelector(".w10-res button"); if (first) first.click(); else if (find.value.trim()) launch("browser", find.value.trim()); } });
+      startEl.querySelector(".w10-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); powerMenu(r.left, r.top - 140); });
+    } else if (S.theme === "retro") {
       startEl.innerHTML = `<div class="rs-band"><span>Nova<b>98</b></span></div><div class="rs-items">
-        ${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}<hr>
+        <button class="rs-progs">📂<span>Programs ▸</span></button><div class="rs-all" hidden>${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>${apps.filter(([id]) => FAVS.includes(id)).map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}<hr>
         <button data-dir="/Documents">${I.folder}<span>Documents</span></button><button data-app="settings">${I.settings}<span>Settings</span></button><button data-app="terminal">${I.terminal}<span>Run…</span></button><hr>
         <button data-p="lock">🔑<span>Log Off ${esc(S.user)}…</span></button><button data-p="restart">⏻<span>Shut Down…</span></button></div>`;
     } else if (isXP()) {
       startEl.innerHTML = `<div class="xs-head"><div class="avatar">${esc(S.avatar)}</div><b>${esc(S.user)}</b></div>
-        <div class="xs-cols"><div class="xs-left">${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>
+        <div class="xs-cols"><div class="xs-left">${apps.filter(([id]) => FAVS.includes(id)).map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}<hr><button class="xs-all">All Programs ▶</button></div>
         <div class="xs-right"><button data-dir="/Documents">${I.folder}<span>My Documents</span></button><button data-dir="/Pictures">${I.folder}<span>My Pictures</span></button><button data-dir="/Music">${I.folder}<span>My Music</span></button><button data-dir="/">${I.pc}<span>My Computer</span></button><button data-app="recycle">${I.recycle}<span>Recycle Bin</span></button><hr><button data-app="settings">${I.settings}<span>Control Panel</span></button><button data-app="terminal">${I.terminal}<span>Command Prompt</span></button></div></div>
         <div class="xs-foot"><button data-p="lock">🔒 Log Off</button><button data-p="restart">⏻ Turn Off</button></div>`;
     } else {
       startEl.innerHTML = `<div class="ms-search">${I.search}<input placeholder="Search apps and files" spellcheck="false"></div>
-        <div class="ms-body"><div class="ms-h">Pinned</div><div class="ms-grid">${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>
+        <div class="ms-body"><div class="ms-h">Pinned</div><div class="ms-grid">${apps.filter(([, a]) => !a.group).map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>${[...new Set(apps.map(([, a]) => a.group).filter(Boolean))].map((gname) => `<div class="ms-h">${esc(gname)}</div><div class="ms-grid ms-sub">${apps.filter(([, a]) => a.group === gname).map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>`).join("")}
+        ${recent.length ? `<div class="ms-h">Recent</div><div class="ms-recent">${recent.slice(0, 6).map((p) => `<button data-path="${esc(p)}">${iconFor({ name: FS.nameOf(p), type: "file" })}<span>${esc(FS.nameOf(p))}<small>${esc(FS.parentOf(p))}</small></span></button>`).join("")}</div>` : ""}
         <div class="ms-h">Folders</div><div class="ms-folders">${["Desktop", "Documents", "Pictures", "Music"].map((n) => `<button data-dir="/${n}">${I.folder}<span>${n}</span></button>`).join("")}</div><div class="ms-results" hidden></div></div>
         <div class="ms-foot"><button class="ms-user" data-app="settings" data-sec="account"><span class="avatar">${esc(S.avatar)}</span>${esc(S.user)}</button><button class="ms-power" title="Power">${I.power}</button></div>`;
       const input = startEl.querySelector("input");
       input.addEventListener("input", async () => {
         const q = input.value.trim().toLowerCase(), res = startEl.querySelector(".ms-results");
-        const show = !!q; res.hidden = !show; startEl.querySelector(".ms-grid").hidden = show; $$(".ms-h, .ms-folders", startEl).forEach((x) => (x.hidden = show));
+        const show = !!q; res.hidden = !show; $$(".ms-grid, .ms-h, .ms-folders, .ms-recent", startEl).forEach((x) => (x.hidden = show && !x.closest(".ms-results")));
         if (!show) return;
         const appHits = apps.filter(([, a]) => a.name.toLowerCase().includes(q));
         const fileHits = (await FS.all()).filter((f) => !f.path.startsWith("/.") && f.name.toLowerCase().includes(q)).slice(0, 12);
@@ -1164,10 +1459,13 @@
           (!appHits.length && !fileHits.length ? `<div class="ms-none">Nothing found. Press Enter to search the web for “${esc(input.value)}”.</div>` : "");
       });
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = startEl.querySelector(".ms-results button"); if (first) first.click(); else if (input.value.trim()) launch("browser", input.value.trim()); } });
-      startEl.querySelector(".ms-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); powerMenu(r.left - 40, r.top - 110); });
+      startEl.querySelector(".ms-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); powerMenu(r.left - 40, r.top - 140); });
     }
     startEl.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
+      if (b.classList.contains("rs-progs")) { const a = startEl.querySelector(".rs-all"); a.hidden = !a.hidden; return; }
+      if (b.classList.contains("xs-all")) { const left = startEl.querySelector(".xs-left"); left.innerHTML = `<button class="xs-back">◀ Back</button><hr>` + apps.slice().sort((x, y) => x[1].name.localeCompare(y[1].name)).map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join(""); return; }
+      if (b.classList.contains("xs-back")) { renderStart(); return; }
       if (b.dataset.app) launch(b.dataset.app, b.dataset.sec);
       else if (b.dataset.dir) launch("files", b.dataset.dir);
       else if (b.dataset.path) openPath(b.dataset.path);
@@ -1175,7 +1473,46 @@
       else if (b.dataset.p === "restart") { hideStart(); restart(); }
     };
   }
-  document.addEventListener("pointerdown", (e) => { if (!startEl.hidden && !startEl.contains(e.target) && !e.target.closest(".tb-start, .xp-start, .tb-search") && !ctx.contains(e.target)) hideStart(); });
+  document.addEventListener("pointerdown", (e) => { if (!startEl.hidden && !startEl.contains(e.target) && !e.target.closest(".tb-start, .xp-start, .tb-search, .w10-search") && !ctx.contains(e.target)) hideStart(); });
+  startEl.addEventListener("contextmenu", (e) => {
+    const b = e.target.closest("[data-app]"); if (!b) return; e.preventDefault(); const id = b.dataset.app; if (!APPS[id]) return;
+    const st = (S.startupApps || []).includes(id);
+    menu([{ label: "Open", act: () => launch(id) }, { label: pinned(id) ? "Unpin from taskbar" : "Pin to taskbar", act: () => togglePin(id) },
+      { label: st ? "Don't open at startup" : "Open at startup", act: () => { S.startupApps = st ? S.startupApps.filter((x) => x !== id) : [...(S.startupApps || []), id]; save(); toast(st ? `${APPS[id].name} won't open at startup` : `${APPS[id].name} will open when you sign in`); } }], e.clientX, e.clientY);
+  });
+
+  /* ---------------- screensaver ---------------- */
+  let lastInput = Date.now(), saverOn = false;
+  ["pointermove", "pointerdown", "keydown", "wheel"].forEach((ev) => document.addEventListener(ev, () => { lastInput = Date.now(); }, true));
+  setInterval(() => {
+    if (saverOn || S.ssType === "none" || !$("#login").hidden || !$("#boot").hidden) return;
+    if (document.activeElement && document.activeElement.tagName === "IFRAME") { lastInput = Date.now(); return; } // busy in the browser or games
+    if (Date.now() - lastInput > (S.ssMin || 5) * 60000) startSaver();
+  }, 5000);
+  function startSaver(sleep) {
+    if (saverOn) return; saverOn = true; hideStart(); hideMenu(); hideAction();
+    const type = S.ssType && S.ssType !== "none" ? S.ssType : sleep ? "black" : "stars";
+    const cv = el("canvas", ""); cv.id = "saver"; OS.appendChild(cv);
+    const g = cv.getContext("2d"); let W, H, raf = 0, t0 = performance.now();
+    const size = () => { W = cv.width = innerWidth; H = cv.height = innerHeight; }; size();
+    const stars = Array.from({ length: 400 }, () => ({ x: (Math.random() - 0.5) * 2, y: (Math.random() - 0.5) * 2, z: Math.random() }));
+    const bubbles = Array.from({ length: 26 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 20 + Math.random() * 60, vx: (Math.random() - 0.5) * 1.6, vy: (Math.random() - 0.5) * 1.6, h: Math.random() * 360 }));
+    const cols = Math.ceil(innerWidth / 16), drops = Array.from({ length: cols }, () => Math.random() * -50);
+    let cx = innerWidth / 3, cy = innerHeight / 3, cvx = 1.2, cvy = 0.9;
+    const frame = (now) => {
+      raf = requestAnimationFrame(frame); const t = (now - t0) / 1000;
+      if (type === "black") { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); return; }
+      if (type === "stars") { g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, W, H); for (const s of stars) { s.z -= 0.006; if (s.z <= 0.01) { s.z = 1; s.x = (Math.random() - 0.5) * 2; s.y = (Math.random() - 0.5) * 2; } const px = W / 2 + s.x / s.z * W / 2, py = H / 2 + s.y / s.z * H / 2, r = (1 - s.z) * 2.6; g.fillStyle = `rgba(255,255,255,${1 - s.z})`; g.beginPath(); g.arc(px, py, r, 0, 7); g.fill(); } }
+      if (type === "bubbles") { g.fillStyle = "#050818"; g.fillRect(0, 0, W, H); for (const b of bubbles) { b.x += b.vx; b.y += b.vy; if (b.x < b.r || b.x > W - b.r) b.vx *= -1; if (b.y < b.r || b.y > H - b.r) b.vy *= -1; const gr = g.createRadialGradient(b.x - b.r / 3, b.y - b.r / 3, 2, b.x, b.y, b.r); gr.addColorStop(0, `hsla(${b.h + t * 20},90%,85%,.9)`); gr.addColorStop(1, `hsla(${b.h + t * 20},90%,55%,.15)`); g.fillStyle = gr; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); } }
+      if (type === "matrix") { g.fillStyle = "rgba(0,0,0,.08)"; g.fillRect(0, 0, W, H); g.fillStyle = "#39ff88"; g.font = "15px monospace"; drops.forEach((d, i) => { g.fillText(String.fromCharCode(0x30a0 + Math.random() * 96), i * 16, d * 16); drops[i] = d * 16 > H && Math.random() > 0.975 ? 0 : d + 0.5; }); }
+      if (type === "clock") { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); cx += cvx; cy += cvy; const tw = 360, th = 150; if (cx < 0 || cx > W - tw) cvx *= -1; if (cy < 0 || cy > H - th) cvy *= -1; g.fillStyle = `hsl(${t * 15 % 360},80%,70%)`; g.font = "300 96px Segoe UI, sans-serif"; g.fillText(timeStr(new Date()), cx, cy + 96); g.font = "22px Segoe UI, sans-serif"; g.fillStyle = "#aaa"; g.fillText(new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }), cx + 4, cy + 136); }
+    };
+    raf = requestAnimationFrame(frame);
+    const armed = Date.now() + 700;
+    const stop = (e) => { if (Date.now() < armed) return; if (e.type === "pointermove" && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; cancelAnimationFrame(raf); cv.remove(); saverOn = false; lastInput = Date.now(); ["pointermove", "pointerdown", "keydown"].forEach((ev) => removeEventListener(ev, stop, true)); if (S.pass) showLogin(true); };
+    ["pointermove", "pointerdown", "keydown"].forEach((ev) => addEventListener(ev, stop, true));
+    addEventListener("resize", size);
+  }
 
   /* ---------------- boot & login ---------------- */
   const bootEl = $("#boot"), loginEl = $("#login");
@@ -1195,7 +1532,7 @@
   function showLogin(lock) {
     hideStart(); hideMenu();
     return new Promise((res) => {
-      loginEl.hidden = false; loginEl.className = S.theme === "retro" ? "login-retro" : isXP() ? "login-xp" : "login-modern" + (S.theme === "neon" ? " neon" : "");
+      loginEl.hidden = false; loginEl.className = S.theme === "retro" ? "login-retro" : isXP() ? "login-xp" : "login-modern" + (S.theme === "neon" ? " neon" : isW10() ? " w10" : "");
       loginEl.style.setProperty("--wp", wallpaperCss());
       const needPass = !!S.pass;
       const finish = () => { loginEl.classList.add("fade"); setTimeout(() => { loginEl.hidden = true; loginEl.classList.remove("fade"); res(); }, 350); if (!lock) { sound("start"); setTimeout(() => toast(`Welcome, ${S.user}! 👋`), 600); } };
@@ -1285,7 +1622,9 @@
   const NOS = {
     S, save, FS, APPS, I, WP, el, $, $$, esc, store, launch, openWindow, focusWin, minimize, closeWin, wins, get focused() { return focused; },
     menu, hideMenu, dialog, ask, confirmBox, fileDialog, toast, notify, sound, beep, kindOf, iconFor, fmtSize, timeStr, openPath, downloadNode, uploadFiles,
-    on, emit, bus, widgetTypes, addWidget, renderWidgets, classic, isXP, applyTheme, setCustomWallpaper, extOf, get widgets() { return widgets; },
+    on, emit, bus, widgetTypes, addWidget, renderWidgets, classic, isXP, isW10, applyTheme, setCustomWallpaper, extOf, get widgets() { return widgets; },
+    addRecent, moveInto, setDesk, taskView, startSaver, openWithItems, ACCENTS, showLogin: (l) => showLogin(l), renderTaskbar: () => renderTaskbar(), hideStart: () => hideStart(), togglePin, settingsSections: [], DEFAULT_WP,
+    get recent() { return recent; }, wallpaperCss: () => wallpaperCss(), get clip() { return fileClip; }, set clip(v) { fileClip = v; },
   };
   window.NOS = NOS;
 
@@ -1302,8 +1641,10 @@
     renderIcons();
     if (widgets === null) { widgets = []; if (widgetTypes.clock) addWidget("clock", innerWidth - 150, 90); }
     renderWidgets();
+    (S.startupApps || []).filter((id) => APPS[id]).forEach((id, i) => setTimeout(() => launch(id), 300 + i * 250));
+    emit("ready");
   })();
 
   // hook for automated tests
-  window.__novaos = { S, FS, APPS, launch, wins, applyTheme, save, openPath, notify, addWidget, applySnap, get focused() { return focused; }, get widgets() { return widgets; } };
+  window.__novaos = { S, FS, APPS, launch, wins, applyTheme, save, openPath, notify, addWidget, applySnap, setDesk, taskView, startSaver, renderIcons, get focused() { return focused; }, get widgets() { return widgets; } };
 })();

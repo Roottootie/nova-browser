@@ -132,7 +132,8 @@ Nova OS is a desktop that runs in the page: windows, a taskbar, a start menu, wi
 and a boot and sign-in screen. Open it at **your-link/os/**, for example
 `https://nova-browser-xxxx.onrender.com/os/`, or pick **Open Nova OS** in the browser's ⋮ menu.
 
-- **Looks:** Modern Light, Modern Dark, Windows XP, Retro 98 and Neon (change it in Settings → Personalize)
+- **Looks:** Modern Light, Modern Dark, Windows 10, Windows XP, Retro 98 and Neon, plus accent colors,
+  animated wallpapers and a wallpaper slideshow (Settings → Personalize and Settings → More)
 - **Apps:**
   - Nova Browser
   - Neon Mini Games
@@ -151,10 +152,23 @@ and a boot and sign-in screen. Open it at **your-link/os/**, for example
   - Clock: alarms, a timer and a stopwatch
   - Task Manager
   - Settings
+  - Code Editor: HTML, CSS and JavaScript with a live preview
+  - To-Do, Piano, Camera, Voice Recorder, Videos
+  - Unit Converter, Password Generator, Typing Test, Narrator (reads text out loud), Character Map
+  - Run box and a Keyboard Shortcuts list
+- **Games (Arcade):** Minesweeper, Solitaire, Snake, 2048, Tic-Tac-Toe, Memory Match, Breakout,
+  Sudoku and Nova Flap. Best scores are saved.
 - **Desktop:**
   - Right-click to add a sticky note, or a clock, weather or calendar widget.
   - Drag a window to the screen edge to snap it to half or a quarter of the screen, or
     drag it to the top to maximize it. Ctrl+Alt+arrows snap windows too.
+  - Drag desktop icons anywhere, and right-click the desktop to change icon size.
+  - Task View (the button next to search, or Ctrl+Alt+V) shows your windows and up to 4 desktops.
+  - Right-click apps in the start menu or taskbar to pin them or start them at sign-in.
+  - Optional screensaver and a desktop pet (Settings → Personalize / System).
+- **Files:** cut, copy and paste (Ctrl+X/C/V), list view with sorting, search and Properties (Alt+Enter).
+- **Shortcuts:** your browser keeps keys like Ctrl+T for itself, so Nova OS uses Ctrl+Alt
+  (Ctrl+Alt+K shows them all).
 - **Quick settings:** click the 🌐🔊 icons in the taskbar for notifications, dark mode,
   do not disturb, night light, volume and brightness.
 - **Chat:** make a room and send the 6-letter code to a friend. Everyone needs to open Nova OS
