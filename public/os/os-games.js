@@ -249,7 +249,7 @@
     const w = openWindow({ app: "arcade", title: "Game Hub", icon: I.arcade, w: 980, h: 640, minW: 600, minH: 420 });
     w.body.classList.add("ghub");
     let cur = GAMES[id] ? id : GAMES[store.get("ghCur", "")] ? store.get("ghCur") : "neondash";
-    w.body.innerHTML = `<aside class="gh-side"><div class="gh-brand">🕹️ Game Hub</div><div class="gh-list"></div><button class="gh-item gh-more" data-g="games">${I.games}<span>Neon Mini Games<small>87 more games</small></span></button><label class="gh-snd"><input type="checkbox" ${store.get("gameSound", true) ? "checked" : ""}> 🔊 Game sounds</label></aside><section class="gh-main"></section>`;
+    w.body.innerHTML = `<aside class="gh-side"><div class="gh-brand">🕹️ Game Hub</div><div class="gh-list"></div><button class="gh-item gh-more" data-g="games">${I.games}<span>Neon Mini Games<small>137 more games</small></span></button><label class="gh-snd"><input type="checkbox" ${store.get("gameSound", true) ? "checked" : ""}> 🔊 Game sounds</label></aside><section class="gh-main"></section>`;
     const list = $(".gh-list", w.body), main = $(".gh-main", w.body);
     const drawList = () => { list.innerHTML = ORDER.map((g) => `<button class="gh-item ${g === cur ? "on" : ""}" data-g="${g}">${I[g]}<span>${esc(GAMES[g].name)}<small>${esc(bestText(g))}</small></span>${GAMES[g].full ? "<em class=\"full\">FULL</em>" : ""}</button>`).join(""); };
     const fmtVal = (f, v) => f.pct ? Math.round(v * 100) + "%" : (f.step && f.step < 1 ? (+v).toFixed(f.step < 0.1 ? 2 : 1) : v) + (f.u || "");
