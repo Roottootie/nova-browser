@@ -6,9 +6,22 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  /* ---------------- user accounts: every user has their own settings, app data and file system ---------------- */
+  const UID = (() => { try { return localStorage.getItem("novaos-active") || "default"; } catch { return "default"; } })();
+  const PFX = UID === "default" ? "novaos:" : "novaos:u:" + UID + ":";
   const store = {
-    get(k, d) { try { const v = localStorage.getItem("novaos:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem("novaos:" + k, JSON.stringify(v)); return true; } catch { return false; } },
+    get(k, d) { try { const v = localStorage.getItem(PFX + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); return true; } catch { return false; } },
+    del(k) { try { localStorage.removeItem(PFX + k); } catch { /* ignore */ } },
+    keys() { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(PFX) && (UID !== "default" || !k.startsWith("novaos:u:"))) out.push(k.slice(PFX.length)); } } catch { /* ignore */ } return out; },
+  };
+  const ACCOUNTS = {
+    uid: UID, prefix: PFX,
+    ids() { try { return JSON.parse(localStorage.getItem("novaos-users") || "[]"); } catch { return []; } },
+    setIds(a) { try { localStorage.setItem("novaos-users", JSON.stringify(a)); } catch { /* ignore */ } },
+    info(id) { let s = {}; try { s = JSON.parse(localStorage.getItem((id === "default" ? "novaos:" : "novaos:u:" + id + ":") + "settings") || "{}") || {}; } catch { /* ignore */ } return { id, name: s.user || "User", avatar: s.avatar || "🦊", pass: !!s.pass }; },
+    all() { return ["default", ...this.ids()].map((id) => this.info(id)); },
+    switchTo(id) { try { localStorage.setItem("novaos-active", id); sessionStorage.setItem("novaos-fastboot", "1"); } catch { /* ignore */ } location.reload(); },
   };
   const OS = $("#os");
   const DEFAULTS = { theme: "modern", wallpaper: "auto", user: "User", pass: "", avatar: "🦊", skipBoot: false, use24: false, volume: 70, bright: 100, night: false, dnd: false, sounds: true, accent: null, ssType: "none", ssMin: 5, pet: false, petType: "🐈", iconSize: "m", autoArrange: true, desk: 0, desks: 1, pins: ["browser", "files", "games", "chat", "music"], startupApps: [], slideMin: 0, live: true };
@@ -16,9 +29,10 @@
   const save = () => store.set("settings", S);
   const isXP = () => S.theme === "xp";
   const classic = () => S.theme === "xp" || S.theme === "retro";
-  const THEMES = [["modern", "Modern Light"], ["modern-dark", "Modern Dark"], ["win10", "Windows 10"], ["xp", "Windows XP"], ["retro", "Retro 98"], ["neon", "Neon"]];
-  const DEFAULT_WP = { modern: "bloom", "modern-dark": "night", xp: "hill", retro: "teal", neon: "neongrid", win10: "beams" };
+  const THEMES = [["modern", "Modern Light"], ["modern-dark", "Modern Dark"], ["win11", "Windows 11"], ["macos", "macOS"], ["chromeos", "Chromebook"], ["win10", "Windows 10"], ["xp", "Windows XP"], ["retro", "Retro 98"], ["neon", "Neon"]];
+  const DEFAULT_WP = { win11: "bloom", macos: "sonoma", chromeos: "crosy", modern: "bloom", "modern-dark": "night", xp: "hill", retro: "teal", neon: "neongrid", win10: "beams" };
   const isW10 = () => S.theme === "win10";
+  const isMac = () => S.theme === "macos", isCros = () => S.theme === "chromeos", isW11 = () => S.theme === "win11";
   const ACCENTS = ["#2f6bff", "#0078d7", "#8e44ff", "#e8336d", "#e8710a", "#10a37f", "#00b7c3", "#ca5010", "#6b69d6", "#2d7d9a"];
   const browserTheme = () => ({ xp: "xp", retro: "retro", "modern-dark": "dark", neon: "dark" })[S.theme] || "light";
   const timeStr = (d, sec) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: !S.use24 });
@@ -61,6 +75,8 @@
 
   /* ---------------- wallpapers ---------------- */
   const WP = {
+    sonoma: { name: "Sonoma Sunset", css: "radial-gradient(120% 80% at 20% 110%, #ff8a3d 0%, transparent 55%), radial-gradient(90% 70% at 85% 100%, #e3427d 0%, transparent 60%), radial-gradient(80% 60% at 50% 0%, #4b3fd6 0%, transparent 70%), linear-gradient(180deg, #2a1f7a, #7b2f8f 55%, #f0745a)" },
+    crosy: { name: "Pastel Waves", css: "radial-gradient(60% 50% at 15% 85%, #8ab4f8, transparent 70%), radial-gradient(60% 55% at 85% 20%, #f6aea9, transparent 70%), radial-gradient(50% 50% at 70% 85%, #a8dab5, transparent 70%), linear-gradient(135deg, #e8f0fe, #fce8e6)" },
     bloom: { name: "Bloom", css: "radial-gradient(ellipse 42% 60% at 50% 62%, rgba(150,200,255,.95), transparent 60%), radial-gradient(ellipse 30% 46% at 38% 55%, rgba(60,120,255,.9), transparent 62%), radial-gradient(ellipse 30% 46% at 62% 55%, rgba(80,90,255,.85), transparent 62%), radial-gradient(ellipse 22% 36% at 50% 40%, rgba(120,170,255,.9), transparent 64%), linear-gradient(160deg, #cfe3ff 0%, #8fb7f5 45%, #4f7fe0 100%)" },
     night: { name: "Night Bloom", css: "radial-gradient(ellipse 42% 60% at 50% 62%, rgba(90,120,255,.8), transparent 60%), radial-gradient(ellipse 30% 46% at 38% 55%, rgba(120,60,255,.75), transparent 62%), radial-gradient(ellipse 30% 46% at 62% 55%, rgba(40,90,220,.8), transparent 62%), linear-gradient(160deg, #0b1028 0%, #141a44 50%, #05070f 100%)" },
     hill: { name: "Green Hill", css: "radial-gradient(ellipse 30% 9% at 25% 20%, rgba(255,255,255,.85), transparent 70%), radial-gradient(ellipse 22% 7% at 70% 13%, rgba(255,255,255,.7), transparent 70%), url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='h' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2384cc42'/%3E%3Cstop offset='1' stop-color='%23306f17'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 600 C300 450 700 430 1000 520 C1250 590 1450 540 1600 500 V900 H0Z' fill='url(%23h)'/%3E%3C/svg%3E\") bottom/100% 100% no-repeat, linear-gradient(180deg, #2468d8 0%, #5b9ff0 45%, #b2d8fc 72%)" },
@@ -99,7 +115,7 @@
   const FS = (() => {
     let dbp = null;
     const db = () => dbp || (dbp = new Promise((res, rej) => {
-      const r = indexedDB.open("novaos-fs", 1);
+      const r = indexedDB.open(UID === "default" ? "novaos-fs" : "novaos-fs-" + UID, 1);
       r.onupgradeneeded = () => { const s = r.result.createObjectStore("files", { keyPath: "path" }); s.createIndex("parent", "parent"); };
       r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
     }));
@@ -172,7 +188,9 @@
       await write("/Desktop/Welcome.txt", `Welcome to Nova OS! 🚀\n\nThings to try:\n• Double-click Nova Browser to surf the web (it loads sites through your Nova server).\n• Open Neon Mini Games to play all your games.\n• Files lets you make folders, write notes and upload your own files.\n• Terminal: type "help" to see what it can do.\n• Right-click the desktop to make new files or change the wallpaper.\n• Settings lets you switch between the Modern and Windows XP looks.\n\nEverything you save stays in this browser on this computer.\n`);
       await write("/Documents/Ideas.txt", "My ideas:\n- \n");
     }
-    return { norm, parentOf, nameOf, join, get, list, all, mkdir, write, read, readText, remove, move, copy, unique, usage, seed, trash, restore, listTrash, emptyTrash };
+    // used by online sync: store a node exactly as given (keeps its original modified time)
+    async function put(node) { const p = norm(node.path), par = parentOf(p); if (par && par !== "/" && !(await get(par))) await mkdir(par); await tx("readwrite", (st) => st.put(Object.assign({}, node, { path: p, parent: par, name: nameOf(p) }))); emit("fs", par); }
+    return { norm, parentOf, nameOf, join, get, list, all, mkdir, write, read, readText, remove, move, copy, unique, usage, seed, trash, restore, listTrash, emptyTrash, put };
   })();
   const extOf = (n) => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
   const TEXT_EXT = ["txt", "md", "js", "json", "html", "htm", "css", "csv", "log", "py", "xml", "ini", "cfg", "bat", "sh", "ts"];
@@ -919,7 +937,7 @@
         const used = await FS.usage();
         printHtml(`<pre class="t-neo"><span class="t-a">    ▄▄▄▄   ▄▄▄▄ </span>   <b>${esc(user())}@nova</b>
 <span class="t-a">    ████   ████ </span>   ---------------
-<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.3
+<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.4
 <span class="t-b">               </span>   <span class="t-a">Theme:</span> ${esc((THEMES.find((x) => x[0] === S.theme) || [0, ""])[1])}
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Browser:</span> Nova Browser (Scramjet)
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Shell:</span> novash
@@ -1180,7 +1198,7 @@
           indexedDB.deleteDatabase("novaos-fs"); setTimeout(() => location.reload(), 300);
         });
       } else {
-        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.3</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
+        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.4</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
       }
     }
     w.body.querySelector(".st-side").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) show(b.dataset.s); });
@@ -1200,7 +1218,7 @@
   async function renderIcons() {
     const files = await FS.list("/Desktop").catch(() => []);
     const trashFull = (await FS.listTrash().catch(() => [])).length > 0;
-    let items = [...DESK_APPS.filter((id) => APPS[id]).map((id) => ({ kind: "app", id, name: APPS[id].name, icon: id === "recycle" && trashFull ? I.recycleFull : APPS[id].icon, key: "app:" + id })), ...files.map((f) => ({ kind: "file", node: f, name: f.name, icon: iconFor(f), key: f.path }))];
+    let items = [...DESK_APPS.filter((id) => APPS[id] && !APPS[id].hidden).map((id) => ({ kind: "app", id, name: APPS[id].name, icon: id === "recycle" && trashFull ? I.recycleFull : APPS[id].icon, key: "app:" + id })), ...files.map((f) => ({ kind: "file", node: f, name: f.name, icon: iconFor(f), key: f.path }))];
     if (iconOrder === "name") items.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
     iconsEl.textContent = ""; iconsEl.className = "icons-" + (S.iconSize || "m");
     const [cw, chh] = ICON_CELL[S.iconSize] || ICON_CELL.m, cellW = classic() ? cw - 4 : cw, cellH = classic() ? chh - 10 : chh;
@@ -1317,10 +1335,11 @@
   }
   function renderTaskbar() {
     tbar.textContent = "";
+    if (!isMac()) $("#menubar")?.remove();
     const now = new Date();
     if (classic()) {
       const start = el("button", "xp-start", S.theme === "retro" ? `${I.logo}<b>Start</b>` : `${I.logo}<i>start</i>`); start.addEventListener("click", toggleStart); tbar.appendChild(start);
-      const ql = el("div", "xp-quick"); for (const id of (S.pins || ["browser", "files", "games"]).filter((x) => APPS[x]).slice(0, 4)) { const b = el("button", "", APPS[id].icon); b.title = APPS[id].name; b.addEventListener("click", () => launch(id)); ql.appendChild(b); } tbar.appendChild(ql);
+      const ql = el("div", "xp-quick"); for (const id of (S.pins || ["browser", "files", "games"]).filter((x) => APPS[x] && !APPS[x].hidden).slice(0, 4)) { const b = el("button", "", APPS[id].icon); b.title = APPS[id].name; b.addEventListener("click", () => launch(id)); ql.appendChild(b); } tbar.appendChild(ql);
       const tasks = el("div", "xp-tasks");
       for (const w of wins.filter((x) => x.desk === (S.desk || 0))) {
         const b = el("button", "xp-task" + (focused === w && !w.min ? " on" : ""), `${w.icon}<span>${esc(w.title)}</span>`); b.title = w.title;
@@ -1331,13 +1350,38 @@
       tbar.appendChild(tasks);
       const tray = el("div", "xp-tray", trayHtml(now, "classic"));
       tbar.appendChild(tray);
+    } else if (isMac()) {
+      const dock = el("div", "dock");
+      const dbtn = (id, icon, title, fn, cls) => { const b = el("button", "dk-btn " + (cls || ""), icon); b.title = title; b.addEventListener("click", fn); dock.appendChild(b); return b; };
+      dbtn("lp", '<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="11" fill="#e8e8ef"/><g fill="#8b8b9a">' + [0, 1, 2].map((r) => [0, 1, 2].map((c) => `<rect x="${11 + c * 10}" y="${11 + r * 10}" width="6" height="6" rx="1.5"/>`).join("")).join("") + '</g></svg>', "Launchpad", () => toggleStart(), "tb-start");
+      const pins = (S.pins || PINNED.slice(0, 5)).filter((id) => APPS[id] && !APPS[id].hidden), dw = wins.filter((w) => w.desk === (S.desk || 0));
+      const ids = ["files", ...pins.filter((x) => x !== "files"), ...[...new Set(dw.map((w) => w.app))].filter((a) => a !== "files" && !pins.includes(a))];
+      for (const id of ids) { if (!APPS[id]) continue; const mine = dw.filter((w) => w.app === id); const b = dbtn(id, APPS[id].icon, APPS[id].name, () => taskClick(id), mine.length ? "run" : ""); b.addEventListener("contextmenu", (e) => { e.preventDefault(); menu([{ label: "Open", act: () => taskClick(id) }, { label: pinned(id) ? "Remove from Dock" : "Keep in Dock", act: () => togglePin(id) }, ...(mine.length ? [{ label: "Quit", act: () => mine.forEach((w) => closeWin(w)) }] : [])], e.clientX, e.clientY - 80); }); }
+      dock.appendChild(el("span", "dk-sep"));
+      if (APPS.recycle) dbtn("recycle", APPS.recycle.icon, "Trash", () => launch("recycle"));
+      tbar.appendChild(dock);
+      let mb = $("#menubar"); if (!mb) { mb = el("div"); mb.id = "menubar"; OS.appendChild(mb); }
+      const appName = focused && !focused.min && APPS[focused.app] ? APPS[focused.app].name : "Finder";
+      mb.innerHTML = `<button class="mb-logo" title="Nova menu">${I.logo}</button><button class="mb-app" data-mb="app">${esc(appName)}</button><button data-mb="file">File</button><button data-mb="view">View</button><button data-mb="go">Go</button><button data-mb="help">Help</button><span class="mb-sp"></span>` + trayHtml(now, "mac");
+      mb.onclick = (e) => {
+        const b = e.target.closest("button"); if (!b || b.classList.contains("tr-quick") || b.classList.contains("tr-clock")) return; e.stopPropagation(); const r = b.getBoundingClientRect(), x = r.left, y = r.bottom + 4;
+        if (b.classList.contains("mb-logo")) return menu([{ label: "About Nova OS", act: () => launch("settings", "about") }, "-", { label: "System Settings…", act: () => launch("settings") }, ...(APPS.appstore ? [{ label: "App Store…", act: () => launch("appstore") }] : []), "-", { label: "Sleep", act: () => startSaver(true) }, { label: "Restart…", act: restart }, "-", { label: "Lock Screen", act: () => showLogin(true) }, { label: "Log Out " + S.user + "…", act: signOut }], x, y);
+        const m = b.dataset.mb, fw = focused && !focused.min ? focused : null;
+        if (m === "app") return menu([{ label: "About " + appName, act: () => toast(appName + " · part of Nova OS") }, "-", { label: "Hide " + appName, act: () => fw && minimize(fw), disabled: !fw }, { label: "Quit " + appName, act: () => fw && wins.filter((w) => w.app === fw.app).forEach((w) => closeWin(w)), disabled: !fw }], x, y);
+        if (m === "file") return menu([{ label: "New Finder Window", act: () => launch("files") }, { label: "New Note", act: () => launch("notepad") }, "-", { label: "Close Window", act: () => fw && closeWin(fw), disabled: !fw }], x, y);
+        if (m === "view") return menu([{ label: "Mission Control", act: () => taskView() }, { label: "Show Desktop", act: () => wins.forEach((w) => !w.min && minimize(w)) }, { label: fw && fw.max ? "Exit Full Size" : "Enter Full Size", act: () => fw && toggleMax(fw), disabled: !fw }], x, y);
+        if (m === "go") return menu(["Desktop", "Documents", "Pictures", "Music", "Videos"].map((n) => ({ label: n, act: () => launch("files", "/" + n) })).concat(["-", { label: "Computer", act: () => launch("files", "/") }]), x, y);
+        if (m === "help") return menu([{ label: "Keyboard Shortcuts", act: () => launch("shortcuts") }, { label: "Nova OS Help", act: () => launch("settings", "about") }], x, y);
+      };
     } else {
       const mid = el("div", "tb-mid" + (isW10() ? " w10" : ""));
       const start = el("button", "tb-btn tb-start", I.logo); start.title = "Start"; start.addEventListener("click", toggleStart); mid.appendChild(start);
       if (isW10()) { const sb = el("button", "w10-search", `${I.search}<span>Type here to search</span>`); sb.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(sb); }
+      else if (isW11()) { const sb = el("button", "w11-search", `${I.search}<span>Search</span>`); sb.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(sb); }
+      else if (isCros()) { mid.removeChild(start); start.className = "tb-btn tb-start cros-launcher"; start.title = "Launcher"; start.innerHTML = "<i></i>"; tbar.appendChild(start); }
       else { const search = el("button", "tb-btn tb-search", I.search); search.title = "Search"; search.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(search); }
       const tvb = el("button", "tb-btn tb-tv", '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="5" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="13" width="8" height="6" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>'); tvb.title = "Task View"; tvb.addEventListener("click", taskView); mid.appendChild(tvb);
-      const pins = (S.pins || PINNED.slice(0, 5)).filter((id) => APPS[id]);
+      const pins = (S.pins || PINNED.slice(0, 5)).filter((id) => APPS[id] && !APPS[id].hidden);
       const dw = wins.filter((w) => w.desk === (S.desk || 0));
       const ids = [...pins, ...[...new Set(dw.map((w) => w.app))].filter((a) => !pins.includes(a))];
       for (const id of ids) {
@@ -1351,8 +1395,8 @@
       const tray = el("div", "tb-tray", trayHtml(now, "modern"));
       tbar.appendChild(tray);
     }
-    tbar.querySelector(".tr-quick").addEventListener("click", (e) => { e.stopPropagation(); toggleAction(); });
-    tbar.querySelector(".tr-clock, .tr-time").addEventListener("click", () => launch("clock"));
+    OS.querySelector("#taskbar .tr-quick, #menubar .tr-quick").addEventListener("click", (e) => { e.stopPropagation(); toggleAction(); });
+    OS.querySelector("#taskbar .tr-clock, #taskbar .tr-time, #menubar .tr-clock").addEventListener("click", () => launch("clock"));
   }
   setInterval(() => { const t = $(".tr-time, .tr-clock span"); if (t && t.textContent !== timeStr(new Date())) renderTaskbar(); }, 1000);
 
@@ -1409,7 +1453,7 @@
     hideMenu(); hideAction(); renderStart(); startEl.hidden = false; OS.classList.add("start-open");
   }
   function hideStart() { if (startEl.hidden) return; startEl.hidden = true; OS.classList.remove("start-open"); }
-  function powerMenu(x, y) { menu([{ label: "Sleep", act: () => startSaver(true) }, { label: "Lock", act: () => showLogin(true) }, { label: "Sign out", act: signOut }, "-", { label: "Restart", act: restart }], x, y); }
+  function powerMenu(x, y) { menu([{ label: "Sleep", act: () => startSaver(true) }, { label: "Lock", act: () => showLogin(true) }, { label: "Switch user", act: signOut }, { label: "Sign out", act: signOut }, "-", { label: "Restart", act: restart }], x, y); }
   const FAVS = ["browser", "games", "files", "chat", "music", "paint", "notepad", "minesweeper", "solitaire", "calculator"];
   function renderStart() {
     const apps = Object.entries(APPS).filter(([, a]) => !a.hidden);
@@ -1476,7 +1520,7 @@
       else if (b.dataset.p === "restart") { hideStart(); restart(); }
     };
   }
-  document.addEventListener("pointerdown", (e) => { if (!startEl.hidden && !startEl.contains(e.target) && !e.target.closest(".tb-start, .xp-start, .tb-search, .w10-search") && !ctx.contains(e.target)) hideStart(); });
+  document.addEventListener("pointerdown", (e) => { if (!startEl.hidden && !startEl.contains(e.target) && !e.target.closest(".tb-start, .xp-start, .tb-search, .w10-search, .w11-search") && !ctx.contains(e.target)) hideStart(); });
   startEl.addEventListener("contextmenu", (e) => {
     const b = e.target.closest("[data-app]"); if (!b) return; e.preventDefault(); const id = b.dataset.app; if (!APPS[id] || APPS[id].hidden) return;
     const st = (S.startupApps || []).includes(id);
@@ -1528,43 +1572,49 @@
         : isXP()
         ? `<div class="bx-logo">${I.logo}<div><b>Nova</b><span>OS</span><sup>xp</sup></div></div><div class="bx-bar"><i></i><i></i><i></i></div><div class="bx-copy">Nova OS · runs in your browser</div>`
         : `<div class="bm-logo">${I.logo}</div><div class="bm-dots">${"<i></i>".repeat(5)}</div>`;
-      const time = S.skipBoot ? 400 : classic() ? 3200 : 2400;
+      let fast = false; try { fast = sessionStorage.getItem("novaos-fastboot") === "1"; sessionStorage.removeItem("novaos-fastboot"); } catch { /* ignore */ }
+      const time = S.skipBoot || fast ? 400 : classic() ? 3200 : 2400;
       setTimeout(() => { bootEl.classList.add("fade"); setTimeout(() => { bootEl.hidden = true; bootEl.classList.remove("fade"); res(); }, 450); }, time);
     });
   }
   function showLogin(lock) {
     hideStart(); hideMenu();
     return new Promise((res) => {
-      loginEl.hidden = false; loginEl.className = S.theme === "retro" ? "login-retro" : isXP() ? "login-xp" : "login-modern" + (S.theme === "neon" ? " neon" : isW10() ? " w10" : "");
+      loginEl.hidden = false; loginEl.className = S.theme === "retro" ? "login-retro" : isXP() ? "login-xp" : "login-modern" + (S.theme === "neon" ? " neon" : isW10() ? " w10" : isMac() ? " mac" : isCros() ? " cros" : isW11() ? " w11" : "");
       loginEl.style.setProperty("--wp", wallpaperCss());
       const needPass = !!S.pass;
+      const others = ACCOUNTS.all(); const userList = others.length > 1 ? `<div class="lg-users">${others.map((u) => `<button class="${u.id === UID ? "on" : ""}" data-uid="${u.id}"><span class="avatar">${esc(u.avatar)}</span><span>${esc(u.name)}</span></button>`).join("")}</div>` : "";
+      const pickUser = (e) => { const b = e.target.closest("[data-uid]"); if (!b) return false; e.stopPropagation(); if (b.dataset.uid !== UID) ACCOUNTS.switchTo(b.dataset.uid); return true; };
       const finish = () => { loginEl.classList.add("fade"); setTimeout(() => { loginEl.hidden = true; loginEl.classList.remove("fade"); res(); }, 350); if (!lock) { sound("start"); setTimeout(() => toast(`Welcome, ${S.user}! 👋`), 600); } };
       const tryPass = async (input, err) => { if (!needPass) return finish(); if ((await hashPass(input.value)) === S.pass) finish(); else { err.textContent = "That password isn't right. Try again."; input.value = ""; input.focus(); loginEl.querySelector(".lg-card, .lx-user, .lr-dlg")?.classList.add("shake"); setTimeout(() => loginEl.querySelector(".shake")?.classList.remove("shake"), 400); } };
       if (S.theme === "retro") {
         loginEl.innerHTML = `<div class="lr-dlg"><div class="lr-title">Welcome to Nova 98</div><div class="lr-body"><div class="lr-ic">🔑</div><div class="lr-form"><p>Type your password to log on to Nova.</p>
-          <label>User name: <input value="${esc(S.user)}" readonly></label><label>Password: <input type="password" class="lr-pass" ${needPass ? "" : 'placeholder="(no password)"'} autocomplete="current-password"></label><small class="lr-err"></small></div>
+          <label>User name: ${others.length > 1 ? `<select class="lr-user">${others.map((u) => `<option value="${u.id}" ${u.id === UID ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select>` : `<input value="${esc(S.user)}" readonly>`}</label><label>Password: <input type="password" class="lr-pass" ${needPass ? "" : 'placeholder="(no password)"'} autocomplete="current-password"></label><small class="lr-err"></small></div>
           <div class="lr-btns"><button class="lr-ok">OK</button><button class="lr-cancel">Restart</button></div></div></div>`;
         const inp = loginEl.querySelector(".lr-pass");
+        loginEl.querySelector(".lr-user")?.addEventListener("change", (e) => ACCOUNTS.switchTo(e.target.value));
         loginEl.querySelector(".lr-ok").addEventListener("click", () => tryPass(inp, loginEl.querySelector(".lr-err")));
         inp.addEventListener("keydown", (e) => { if (e.key === "Enter") tryPass(inp, loginEl.querySelector(".lr-err")); });
         loginEl.querySelector(".lr-cancel").addEventListener("click", () => { loginEl.hidden = true; restart(); });
         setTimeout(() => inp.focus(), 50);
       } else if (isXP()) {
         loginEl.innerHTML = `<div class="lx-top"></div><div class="lx-mid"><div class="lx-left"><div class="bx-logo small">${I.logo}<div><b>Nova</b><span>OS</span><sup>xp</sup></div></div><p>To begin, click your user name</p></div><div class="lx-sep"></div>
-          <div class="lx-right"><button class="lx-user"><div class="avatar">${esc(S.avatar)}</div><div><b>${esc(S.user)}</b>${needPass ? `<form class="lx-pass" hidden><small>Type your password</small><div><input type="password" autocomplete="current-password"><button class="lx-go" title="Go">➜</button></div><small class="lx-err"></small></form>` : ""}</div></button></div></div>
+          <div class="lx-right">${others.filter((u) => u.id !== UID).map((u) => `<button class="lx-user lx-other" data-uid="${u.id}"><div class="avatar">${esc(u.avatar)}</div><div><b>${esc(u.name)}</b></div></button>`).join("")}<button class="lx-user lx-me"><div class="avatar">${esc(S.avatar)}</div><div><b>${esc(S.user)}</b>${needPass ? `<form class="lx-pass" hidden><small>Type your password</small><div><input type="password" autocomplete="current-password"><button class="lx-go" title="Go">➜</button></div><small class="lx-err"></small></form>` : ""}</div></button></div></div>
           <div class="lx-bot"><button class="lx-off">⏻ Restart Nova OS</button><span>After you sign in, you can add or change your password in Settings.</span></div>`;
-        const user = loginEl.querySelector(".lx-user"), form = loginEl.querySelector(".lx-pass");
+        const user = loginEl.querySelector(".lx-me"), form = loginEl.querySelector(".lx-pass");
+        loginEl.querySelectorAll(".lx-other").forEach((b) => b.addEventListener("click", pickUser));
         user.addEventListener("click", (e) => { if (!needPass) return finish(); if (form.hidden) { form.hidden = false; user.classList.add("on"); form.querySelector("input").focus(); } if (e.target.closest(".lx-go")) e.preventDefault(); });
         form?.addEventListener("submit", (e) => { e.preventDefault(); tryPass(form.querySelector("input"), form.querySelector(".lx-err")); });
         loginEl.querySelector(".lx-off").addEventListener("click", () => { loginEl.hidden = true; restart(); });
       } else {
         const now = new Date();
-        loginEl.innerHTML = `<div class="lg-bg"></div><div class="lg-lock"><div class="lg-time">${timeStr(now)}</div><div class="lg-date">${now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div><div class="lg-hint">Click or press any key to sign in</div></div>
-          <div class="lg-card" hidden><div class="avatar huge">${esc(S.avatar)}</div><div class="lg-name">${esc(S.user)}</div>${needPass ? `<form class="lg-form"><input type="password" placeholder="Password" autocomplete="current-password"><button title="Sign in">➜</button></form><div class="lg-err"></div>` : `<button class="btn primary lg-sign">Sign in</button>`}</div>`;
+        loginEl.innerHTML = `<div class="lg-bg"></div><div class="lg-lock"><div class="lg-time">${timeStr(now)}</div><div class="lg-date">${now.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</div><div class="lg-hint">Click or press any key to sign in</div><div class="lg-extras"></div></div>
+          <div class="lg-card" hidden><div class="avatar huge">${esc(S.avatar)}</div><div class="lg-name">${esc(S.user)}</div>${needPass ? `<form class="lg-form"><input type="password" placeholder="Password" autocomplete="current-password"><button title="Sign in">➜</button></form><div class="lg-err"></div>` : `<button class="btn primary lg-sign">Sign in</button>`}</div>${userList}`;
         const lock2 = loginEl.querySelector(".lg-lock"), card = loginEl.querySelector(".lg-card");
+        if (NOS.lockExtras) try { NOS.lockExtras(loginEl.querySelector(".lg-extras"), loginEl, lock); } catch (e) { console.warn(e); }
         const tick = setInterval(() => { if (loginEl.hidden) return clearInterval(tick); const d = new Date(); const t = loginEl.querySelector(".lg-time"); if (t) t.textContent = timeStr(d); }, 1000);
         const reveal = () => { if (!card.hidden) return; lock2.classList.add("up"); card.hidden = false; loginEl.classList.add("blur"); setTimeout(() => (card.querySelector("input") || card.querySelector("button")).focus(), 50); };
-        loginEl.onclick = reveal; loginEl.onkeydown = (e) => { if (card.hidden) { e.preventDefault(); reveal(); } };
+        loginEl.onclick = (e) => { if (pickUser(e)) return; reveal(); }; loginEl.onkeydown = (e) => { if (card.hidden) { e.preventDefault(); reveal(); } };
         card.querySelector(".lg-sign")?.addEventListener("click", (e) => { e.stopPropagation(); finish(); });
         card.querySelector(".lg-form")?.addEventListener("submit", (e) => { e.preventDefault(); tryPass(card.querySelector("input"), card.querySelector(".lg-err")); });
         setTimeout(() => loginEl.focus(), 50); loginEl.tabIndex = -1;
@@ -1615,7 +1665,14 @@
   function addWidget(type, x, y, extra) {
     const t = widgetTypes[type]; if (!t) return;
     const r = widgetLayer.getBoundingClientRect();
-    const wd = Object.assign({ id: Math.random().toString(36).slice(2), type, x: Math.max(0, (x || r.width / 2) - r.left - t.w / 2), y: Math.max(0, (y || r.height / 3) - r.top - 20) }, extra || {});
+    let px = x == null ? null : Math.max(0, x - r.left - t.w / 2), py = y == null ? null : Math.max(0, y - r.top - 20);
+    if (px == null) { // find a free spot, filling columns from the right edge
+      const th = t.h || 160, boxes = (widgets || []).map((o) => { const ot = widgetTypes[o.type] || {}; return [o.x, o.y, o.w || ot.w || 200, o.h || ot.h || 160]; });
+      const free = (cx, cy) => !boxes.some(([bx, by, bw, bh]) => cx < bx + bw + 12 && cx + t.w + 12 > bx && cy < by + bh + 12 && cy + th + 12 > by);
+      outer: for (let cx = r.width - t.w - 24; cx >= 120; cx -= 40) for (let cy = 20; cy + th <= r.height - 10; cy += 20) if (free(cx, cy)) { px = cx; py = cy; break outer; }
+      if (px == null) { px = Math.max(0, r.width / 2 - t.w / 2); py = Math.max(0, r.height / 3 - 20); }
+    }
+    const wd = Object.assign({ id: Math.random().toString(36).slice(2), type, x: px, y: py }, extra || {});
     widgets = (widgets || []).concat([wd]); saveWidgets(); renderWidgets();
     return wd;
   }
@@ -1627,6 +1684,7 @@
     menu, hideMenu, dialog, ask, confirmBox, fileDialog, toast, notify, sound, beep, kindOf, iconFor, fmtSize, timeStr, openPath, downloadNode, uploadFiles,
     on, emit, bus, widgetTypes, addWidget, renderWidgets, classic, isXP, isW10, applyTheme, setCustomWallpaper, extOf, get widgets() { return widgets; },
     addRecent, moveInto, setDesk, taskView, startSaver, openWithItems, ACCENTS, showLogin: (l) => showLogin(l), renderTaskbar: () => renderTaskbar(), hideStart: () => hideStart(), togglePin, settingsSections: [], DEFAULT_WP,
+    ACCOUNTS, hashPass, DESK_APPS, isMac, isCros, isW11, applySnap: (w, z) => applySnap(w, z), toggleMax: (w) => toggleMax(w), get notes() { return notes; }, renderIcons: () => renderIcons(), signOut: () => signOut(), toggleStart: (f) => toggleStart(f), get startEl() { return startEl; }, trayHtml: (d, k) => trayHtml(d, k),
     get recent() { return recent; }, wallpaperCss: () => wallpaperCss(), get clip() { return fileClip; }, set clip(v) { fileClip = v; },
   };
   window.NOS = NOS;
@@ -1644,7 +1702,7 @@
     renderIcons();
     if (widgets === null) { widgets = []; if (widgetTypes.clock) addWidget("clock", innerWidth - 150, 90); }
     renderWidgets();
-    (S.startupApps || []).filter((id) => APPS[id]).forEach((id, i) => setTimeout(() => launch(id), 300 + i * 250));
+    (S.startupApps || []).filter((id) => APPS[id] && !APPS[id].hidden).forEach((id, i) => setTimeout(() => launch(id), 300 + i * 250));
     emit("ready");
   })();
 

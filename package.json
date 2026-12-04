@@ -20,6 +20,7 @@
     "@supabase/supabase-js": "^2.120.0",
     "fastify": "^5.7.4",
     "html2canvas": "^1.4.1",
+    "qrcode-generator": "^1.4.4",
     "ws": "^8.18.3"
   }
 }
