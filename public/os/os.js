@@ -919,7 +919,7 @@
         const used = await FS.usage();
         printHtml(`<pre class="t-neo"><span class="t-a">    ▄▄▄▄   ▄▄▄▄ </span>   <b>${esc(user())}@nova</b>
 <span class="t-a">    ████   ████ </span>   ---------------
-<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.2
+<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.3
 <span class="t-b">               </span>   <span class="t-a">Theme:</span> ${esc((THEMES.find((x) => x[0] === S.theme) || [0, ""])[1])}
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Browser:</span> Nova Browser (Scramjet)
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Shell:</span> novash
@@ -1180,7 +1180,7 @@
           indexedDB.deleteDatabase("novaos-fs"); setTimeout(() => location.reload(), 300);
         });
       } else {
-        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.2</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
+        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.3</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
       }
     }
     w.body.querySelector(".st-side").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) show(b.dataset.s); });

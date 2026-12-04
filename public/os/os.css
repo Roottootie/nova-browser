@@ -1057,3 +1057,70 @@ kbd { display: inline-block; padding: 1px 6px; border-radius: 4px; border: 1px s
 .login-modern.w10 .lg-time { font-weight: 300; font-size: 110px; } .login-modern.w10 .lg-hint { margin-top: 20px; }
 .login-modern.w10 .avatar.huge { background: #ccc; } .login-modern.w10 .lg-form input, .login-modern.w10 .lg-form button { border-radius: 0; } .login-modern.w10 .lg-sign { border-radius: 0; }
 .pv-win10 { background: linear-gradient(160deg, #0a1f44, #0b4f9c); } .pv-win10 i { left: 18px; top: 12px; width: 70px; height: 48px; background: #fff; border-top: 7px solid #fff; box-shadow: 0 0 0 1px #0078d7; } .pv-win10 b { left: 0; right: 0; bottom: 0; height: 12px; background: #101010; box-shadow: inset 50px 0 0 #f2f2f2; }
+
+/* =====================================================================
+   NOVA OS 1.3: GAME HUB
+   ===================================================================== */
+.wb-gear { font-size: 15px; }
+.ghub { display: flex; overflow: hidden; background: #0d0a1f; color: #ece9ff; }
+.gh-side { width: 230px; flex: none; display: flex; flex-direction: column; background: #130f2b; border-right: 1px solid rgba(255,255,255,.08); }
+.gh-brand { padding: 14px 16px 10px; font: 800 17px system-ui, sans-serif; letter-spacing: .02em; }
+.gh-list { flex: 1; overflow: auto; padding: 0 8px; }
+.gh-item { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 8px; background: none; color: inherit; text-align: left; }
+.gh-item:hover { background: rgba(255,255,255,.07); } .gh-item.on { background: rgba(122,92,255,.28); box-shadow: inset 3px 0 0 #7a5cff; }
+.gh-item svg { width: 34px; height: 34px; flex: none; } .gh-item span { min-width: 0; font-size: 13px; font-weight: 600; } .gh-item small { display: block; font-weight: 400; font-size: 11px; color: #a49fc8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gh-item em, .gh-info h2 em { font-style: normal; font-size: 9.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px; background: #ff2bd6; color: #fff; margin-left: auto; vertical-align: middle; letter-spacing: .04em; }
+.gh-more { margin: 6px 8px 0; width: auto; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0 0 8px 8px; padding-top: 10px; }
+.gh-snd { display: flex; gap: 8px; align-items: center; padding: 10px 16px 14px; font-size: 12.5px; color: #c9c4ee; }
+.gh-main { flex: 1; min-width: 0; overflow: auto; padding: 18px 22px 22px; }
+.gh-hero { display: flex; gap: 16px; align-items: center; padding: 18px; border-radius: 14px; background: linear-gradient(135deg, color-mix(in srgb, var(--gc) 35%, #1a1440), #17123a 70%); border: 1px solid color-mix(in srgb, var(--gc) 45%, transparent); }
+.gh-hero > svg { width: 76px; height: 76px; flex: none; filter: drop-shadow(0 4px 14px color-mix(in srgb, var(--gc) 60%, transparent)); }
+.gh-info { flex: 1; min-width: 0; } .gh-info h2 { margin: 0 0 4px; font-size: 22px; } .gh-info p { margin: 0; font-size: 13px; color: #cfcaf2; max-width: 60ch; } .gh-info .gh-ctrl { margin-top: 6px; font-size: 12px; color: #a49fc8; }
+.gh-play { display: flex; flex-direction: column; align-items: center; gap: 6px; } .gh-play small { font-size: 11.5px; color: #cfcaf2; white-space: nowrap; }
+.gh-go { height: 42px !important; padding: 0 22px !important; font-size: 15px !important; font-weight: 700; border-radius: 10px !important; background: var(--gc) !important; color: #0d0a1f !important; border: 0 !important; }
+.gh-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 16px 0 6px; } .gh-presets span { font-size: 12px; color: #a49fc8; margin-right: 4px; text-transform: uppercase; letter-spacing: .06em; }
+.gh-presets button { border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); color: inherit; padding: 5px 14px; border-radius: 16px; font-size: 12.5px; }
+.gh-presets button:hover { background: rgba(255,255,255,.12); } .gh-presets button.on { background: #7a5cff; border-color: #7a5cff; }
+.gh-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-top: 10px; }
+.gh-form fieldset { margin: 0; padding: 8px 14px 10px; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; background: rgba(255,255,255,.03); min-width: 0; }
+.gh-form legend { padding: 0 6px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: #a49fc8; }
+.gh-f { display: flex; flex-direction: column; gap: 5px; padding: 7px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 13px; }
+.gh-f:last-child { border-bottom: 0; }
+.gh-f > span:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; } .gh-f b { color: #fff; font-variant-numeric: tabular-nums; } .gh-f small { flex-basis: 100%; color: #8f89b8; font-size: 11px; }
+.gh-f input[type=range] { width: 100%; accent-color: #7a5cff; }
+.gh-f select.txt, .gh-f input.txt { width: 100%; height: 32px; background: #1c1640; color: #fff; border: 1px solid rgba(255,255,255,.16); border-radius: 6px; }
+.gh-f input[type=color] { width: 100%; height: 32px; border: 1px solid rgba(255,255,255,.16); border-radius: 6px; background: #1c1640; padding: 2px; cursor: pointer; }
+.gh-tg { flex-direction: row; align-items: center; justify-content: space-between; } .gh-tg > span:first-child { flex: 1; }
+.gh-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; font-size: 12px; color: #8f89b8; } .gh-foot span { flex: 1; min-width: 200px; }
+.gh-foot .btn { background: rgba(255,255,255,.08) !important; color: #ece9ff !important; border: 1px solid rgba(255,255,255,.15) !important; }
+#os[data-theme="win10"] .gh-f select.txt, #os[data-theme="win10"] .gh-f input.txt { border: 1px solid rgba(255,255,255,.16); }
+.ndash, .narena { background: #07031a; overflow: hidden; } .ndash canvas, .narena canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.narena canvas { cursor: crosshair; }
+/* game look options */
+.mines[data-theme="dark"] { background: #1f2430; color: #e5e7eb; } .mines[data-theme="dark"] .ms-board { background: #111827; } .mines[data-theme="dark"] .ms-c { background: linear-gradient(#4b5563, #374151); color: #fff; } .mines[data-theme="dark"] .ms-c.open { background: #1f2937; } .mines[data-theme="dark"] .ms-face { background: #374151; box-shadow: none; } .mines[data-theme="dark"] .ms-help { color: #9ca3af; }
+.mines[data-theme="ocean"] { background: #0e4f74; color: #e0f2fe; } .mines[data-theme="ocean"] .ms-board { background: #0b3b57; } .mines[data-theme="ocean"] .ms-c { background: linear-gradient(#5ec8f2, #2aa4d8); } .mines[data-theme="ocean"] .ms-c.open { background: #f1e3b5; } .mines[data-theme="ocean"] .ms-help { color: #bae6fd; }
+.mines[data-theme="candy"] { background: #ffd6ec; } .mines[data-theme="candy"] .ms-board { background: #f9a8d4; } .mines[data-theme="candy"] .ms-c { background: linear-gradient(#fbcfe8, #f472b6); } .mines[data-theme="candy"] .ms-c.open { background: #fff7fb; }
+.mines[data-theme="neon"] { background: #07021a; color: #e9e5ff; } .mines[data-theme="neon"] .ms-board { background: #2b1a6b; } .mines[data-theme="neon"] .ms-c { background: #140b33; box-shadow: inset 0 0 0 1px #7a5cff; color: #fff; } .mines[data-theme="neon"] .ms-c.open { background: #0b0620; box-shadow: none; } .mines[data-theme="neon"] .ms-face { background: #140b33; box-shadow: 0 0 0 1px #ff2bd6; } .mines[data-theme="neon"] .ms-help { color: #a49fc8; }
+.mines[data-theme="neon"] .ms-c[data-n="1"] { color: #00f3ff; } .mines[data-theme="neon"] .ms-c[data-n="2"] { color: #4ade80; } .mines[data-theme="neon"] .ms-c[data-n="3"] { color: #ff2bd6; } .mines[data-theme="neon"] .ms-c[data-n="4"] { color: #ffe14d; }
+.soli { background: radial-gradient(ellipse at 50% 20%, rgba(255,255,255,.14), transparent 70%), var(--table, #17803d); }
+.so-card.back { background: var(--back, #2453b8); background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.12) 0 6px, transparent 6px 12px); }
+.soli[data-pattern="dots"] .so-card.back { background-image: radial-gradient(rgba(255,255,255,.3) 2px, transparent 2.5px); background-size: 10px 10px; }
+.soli[data-pattern="plain"] .so-card.back { background-image: none; }
+.soli[data-pattern="stars"] .so-card.back { background-image: radial-gradient(circle at 50% 50%, rgba(255,255,255,.35) 0 8%, transparent 9%); background-size: 16px 16px; }
+.soli.four .so-card.s2 { color: #1d4ed8; } .soli.four .so-card.s3 { color: #15803d; }
+.so-waste { width: calc(var(--cw) * 1.5); } .so-fan { position: absolute; top: 0; }
+.so-info { margin-left: auto; opacity: .8; }
+.g2048[data-theme="dark"] { background: #1c1917; color: #e7e5e4; } .g2048[data-theme="dark"] .g2-grid { background: #44403c; } .g2048[data-theme="dark"] .g2-t.v0 { background: #57534e; }
+.g2048[data-theme="ocean"] { background: #e0f2fe; color: #075985; } .g2048[data-theme="ocean"] .g2-grid { background: #0369a1; } .g2048[data-theme="ocean"] .g2-t.v0 { background: #0ea5e9; opacity: .5; }
+.g2048[data-theme="ocean"] .g2-t:not(.v0) { background: hsl(200, 90%, 85%); color: #0c4a6e; } .g2048[data-theme="ocean"] .g2-t.v8, .g2048[data-theme="ocean"] .g2-t.v16, .g2048[data-theme="ocean"] .g2-t.v32 { background: #38bdf8; color: #fff; } .g2048[data-theme="ocean"] .g2-t.v64, .g2048[data-theme="ocean"] .g2-t.v128, .g2048[data-theme="ocean"] .g2-t.v256 { background: #0284c7; color: #fff; } .g2048[data-theme="ocean"] .g2-t.v512, .g2048[data-theme="ocean"] .g2-t.v1024, .g2048[data-theme="ocean"] .g2-t.v2048 { background: #1e3a8a; color: #fff; }
+.g2048[data-theme="candy"] { background: #fff1f8; color: #9d174d; } .g2048[data-theme="candy"] .g2-grid { background: #f9a8d4; } .g2048[data-theme="candy"] .g2-t.v0 { background: #fbcfe8; } .g2048[data-theme="candy"] .g2-t:not(.v0) { background: #fdf2f8; color: #be185d; } .g2048[data-theme="candy"] .g2-t.v8, .g2048[data-theme="candy"] .g2-t.v16, .g2048[data-theme="candy"] .g2-t.v32 { background: #f472b6; color: #fff; } .g2048[data-theme="candy"] .g2-t.v64, .g2048[data-theme="candy"] .g2-t.v128, .g2048[data-theme="candy"] .g2-t.v256, .g2048[data-theme="candy"] .g2-t.v512 { background: #c026d3; color: #fff; } .g2048[data-theme="candy"] .g2-t.v1024, .g2048[data-theme="candy"] .g2-t.v2048 { background: #7e22ce; color: #fff; }
+.g2048[data-theme="neon"] { background: #07021a; color: #e9e5ff; } .g2048[data-theme="neon"] .g2-box { background: #2b1a6b; } .g2048[data-theme="neon"] .g2-grid { background: #140b33; box-shadow: 0 0 0 1px #7a5cff; } .g2048[data-theme="neon"] .g2-t.v0 { background: #1c1145; }
+.g2048[data-theme="neon"] .g2-t:not(.v0) { background: #0b0620; color: #00f3ff; box-shadow: inset 0 0 0 2px #00f3ff, 0 0 12px rgba(0,243,255,.35); } .g2048[data-theme="neon"] .g2-t.v16, .g2048[data-theme="neon"] .g2-t.v32, .g2048[data-theme="neon"] .g2-t.v64 { color: #ff2bd6; box-shadow: inset 0 0 0 2px #ff2bd6, 0 0 12px rgba(255,43,214,.4); } .g2048[data-theme="neon"] .g2-t.v128, .g2048[data-theme="neon"] .g2-t.v256, .g2048[data-theme="neon"] .g2-t.v512 { color: #ffe14d; box-shadow: inset 0 0 0 2px #ffe14d, 0 0 14px rgba(255,225,77,.4); } .g2048[data-theme="neon"] .g2-t.v1024, .g2048[data-theme="neon"] .g2-t.v2048, .g2048[data-theme="neon"] .g2-t.v4096, .g2048[data-theme="neon"] .g2-t.v8192 { color: #4ade80; box-shadow: inset 0 0 0 2px #4ade80, 0 0 16px rgba(74,222,128,.5); }
+.g2048[data-theme="neon"] .g2-over, .g2048[data-theme="dark"] .g2-over { background: rgba(0,0,0,.6); color: #fff; }
+.g2-t.v8192 { background: #3c3a32; color: #fff; }
+.ttt-c.X { color: var(--xc, #e8336d); } .ttt-c.O { color: var(--oc, #2f6bff); }
+.mm-c { width: var(--card, 90px); height: var(--card, 90px); font-size: calc(var(--card, 90px) * .45); background: linear-gradient(135deg, var(--c1, #7c3aed), var(--c2, #db2777)); }
+.mm-grid { grid-template-columns: repeat(4, var(--card, 90px)); }
+.sdk-grid { grid-template-columns: repeat(9, var(--sc, 40px)); } .sdk-c { width: var(--sc, 40px); height: var(--sc, 40px); font-size: calc(var(--sc, 40px) * .48); color: var(--sa, var(--accent)); }
+.sdk-c.peer { background: color-mix(in srgb, var(--sa, var(--accent)) 8%, var(--body-bg)); } .sdk-c.same { background: color-mix(in srgb, var(--sa, var(--accent)) 22%, var(--body-bg)); } .sdk-c.sel { background: color-mix(in srgb, var(--sa, var(--accent)) 34%, var(--body-bg)); }
+.sdk-c.given { color: var(--win-fg); } .sdk-c.bad { color: #e11d48; }

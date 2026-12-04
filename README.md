@@ -156,8 +156,9 @@ and a boot and sign-in screen. Open it at **your-link/os/**, for example
   - To-Do, Piano, Camera, Voice Recorder, Videos
   - Unit Converter, Password Generator, Typing Test, Narrator (reads text out loud), Character Map
   - Run box and a Keyboard Shortcuts list
-- **Games (Arcade):** Minesweeper, Solitaire, Snake, 2048, Tic-Tac-Toe, Memory Match, Breakout,
-  Sudoku and Nova Flap. Best scores are saved.
+- **Game Hub:** Neon Dash, Neon Arena, Minesweeper, Solitaire, Snake, 2048, Tic-Tac-Toe, Memory Match,
+  Breakout, Sudoku and Nova Flap. Pick a game to change its settings (speed, size, rules, colors and
+  more) or try a preset. The ⚙ button on any game window opens its settings. Best scores are saved.
 - **Desktop:**
   - Right-click to add a sticky note, or a clock, weather or calendar widget.
   - Drag a window to the screen edge to snap it to half or a quarter of the screen, or
