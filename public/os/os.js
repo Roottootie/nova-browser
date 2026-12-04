@@ -1426,8 +1426,9 @@
         const qq = find.value.trim().toLowerCase(), res = startEl.querySelector(".w10-res"), list = startEl.querySelector(".w10-list");
         res.hidden = !qq; list.hidden = !!qq; if (!qq) return;
         const appHits = apps.filter(([, a]) => a.name.toLowerCase().includes(qq));
+        const miniHits = (window.NOS && NOS.miniList ? NOS.miniList() : []).filter((g) => g.name.toLowerCase().includes(qq)).slice(0, 8), miniBtn = (g) => `<button data-app="minigame" data-sec="${esc(g.id)}"><img class="mg-ic" src="${g.icon}" alt="" style="width:28px;height:28px;flex:none"><span>${esc(g.name)}<small>Neon Mini Games</small></span></button>`;
         const fileHits = (await FS.all()).filter((f) => !f.path.startsWith("/.") && f.name.toLowerCase().includes(qq)).slice(0, 10);
-        res.innerHTML = appHits.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("") + fileHits.map((f) => `<button data-path="${esc(f.path)}">${iconFor(f)}<span>${esc(f.name)}<small>${esc(f.path)}</small></span></button>`).join("") || `<div class="ms-none">Press Enter to search the web for “${esc(find.value)}”.</div>`;
+        res.innerHTML = appHits.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("") + miniHits.map(miniBtn).join("") + fileHits.map((f) => `<button data-path="${esc(f.path)}">${iconFor(f)}<span>${esc(f.name)}<small>${esc(f.path)}</small></span></button>`).join("") || `<div class="ms-none">Press Enter to search the web for “${esc(find.value)}”.</div>`;
       });
       find.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = startEl.querySelector(".w10-res button"); if (first) first.click(); else if (find.value.trim()) launch("browser", find.value.trim()); } });
       startEl.querySelector(".w10-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); powerMenu(r.left, r.top - 140); });
@@ -1453,10 +1454,12 @@
         const show = !!q; res.hidden = !show; $$(".ms-grid, .ms-h, .ms-folders, .ms-recent", startEl).forEach((x) => (x.hidden = show && !x.closest(".ms-results")));
         if (!show) return;
         const appHits = apps.filter(([, a]) => a.name.toLowerCase().includes(q));
+        const miniHits = (window.NOS && NOS.miniList ? NOS.miniList() : []).filter((g) => g.name.toLowerCase().includes(q)).slice(0, 8), miniBtn = (g) => `<button data-app="minigame" data-sec="${esc(g.id)}"><img class="mg-ic" src="${g.icon}" alt="" style="width:28px;height:28px;flex:none"><span>${esc(g.name)}<small>Neon Mini Games</small></span></button>`;
         const fileHits = (await FS.all()).filter((f) => !f.path.startsWith("/.") && f.name.toLowerCase().includes(q)).slice(0, 12);
         res.innerHTML = (appHits.length ? `<div class="ms-h">Apps</div>` + appHits.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("") : "") +
+          (miniHits.length ? `<div class="ms-h">Games</div>` + miniHits.map(miniBtn).join("") : "") +
           (fileHits.length ? `<div class="ms-h">Files</div>` + fileHits.map((f) => `<button data-path="${esc(f.path)}">${iconFor(f)}<span>${esc(f.name)}<small>${esc(f.path)}</small></span></button>`).join("") : "") +
-          (!appHits.length && !fileHits.length ? `<div class="ms-none">Nothing found. Press Enter to search the web for “${esc(input.value)}”.</div>` : "");
+          (!appHits.length && !fileHits.length && !miniHits.length ? `<div class="ms-none">Nothing found. Press Enter to search the web for “${esc(input.value)}”.</div>` : "");
       });
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = startEl.querySelector(".ms-results button"); if (first) first.click(); else if (input.value.trim()) launch("browser", input.value.trim()); } });
       startEl.querySelector(".ms-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); powerMenu(r.left - 40, r.top - 140); });
@@ -1475,7 +1478,7 @@
   }
   document.addEventListener("pointerdown", (e) => { if (!startEl.hidden && !startEl.contains(e.target) && !e.target.closest(".tb-start, .xp-start, .tb-search, .w10-search") && !ctx.contains(e.target)) hideStart(); });
   startEl.addEventListener("contextmenu", (e) => {
-    const b = e.target.closest("[data-app]"); if (!b) return; e.preventDefault(); const id = b.dataset.app; if (!APPS[id]) return;
+    const b = e.target.closest("[data-app]"); if (!b) return; e.preventDefault(); const id = b.dataset.app; if (!APPS[id] || APPS[id].hidden) return;
     const st = (S.startupApps || []).includes(id);
     menu([{ label: "Open", act: () => launch(id) }, { label: pinned(id) ? "Unpin from taskbar" : "Pin to taskbar", act: () => togglePin(id) },
       { label: st ? "Don't open at startup" : "Open at startup", act: () => { S.startupApps = st ? S.startupApps.filter((x) => x !== id) : [...(S.startupApps || []), id]; save(); toast(st ? `${APPS[id].name} won't open at startup` : `${APPS[id].name} will open when you sign in`); } }], e.clientX, e.clientY);

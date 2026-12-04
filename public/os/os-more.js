@@ -451,6 +451,7 @@
       if (id) { w.close(); launch(id, id === "settings" && low === "winver" ? "about" : undefined); return; }
       const asPath = FS.norm(v.startsWith("/") ? v : "/" + v.replace(/^~\/?/, ""));
       if (await FS.get(asPath)) { w.close(); N.openPath(asPath); return; }
+      const mg = (N.loadMini ? await N.loadMini() : []).find((g) => g.id === low || g.name.toLowerCase() === low); if (mg) { w.close(); launch("minigame", mg.id); return; }
       if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(v) || /^https?:\/\//i.test(v)) { w.close(); launch("browser", v); return; }
       N.dialog({ title: "Run", message: `Nova OS can't find "${v}". Make sure you typed the name correctly, then try again.`, icon: I.run });
     }

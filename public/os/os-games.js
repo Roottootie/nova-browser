@@ -241,15 +241,34 @@
     presets: { Easy: { gravity: 0.3, gap: 200, speed: 2 }, Normal: { gravity: 0.38, power: 6.8, gap: 150, speed: 2.4 }, Hard: { gap: 120, speed: 3.5, faster: true }, Moon: { gravity: 0.18, power: 4.5 } } });
 
   /* =====================================================================
+     NEON MINI GAMES LIBRARY (all 137 games, each opens in its own window)
+     ===================================================================== */
+  let MINI = null;
+  const loadMini = () => (MINI ? Promise.resolve(MINI) : fetch("/games/list.json").then((r) => r.json()).then((l) => (MINI = l)).catch(() => (MINI = [])));
+  N.loadMini = loadMini; N.miniList = () => MINI || [];
+  APPS.minigame = { name: "Mini Game", icon: I.games, hidden: true, open(id) {
+    const g = (MINI || []).find((x) => x.id === id);
+    const w = openWindow({ app: "minigame", title: g ? g.name : "Neon Mini Games", icon: g ? `<img class="mg-ic" src="${g.icon}" alt="">` : I.games, w: 1040, h: 680, minW: 420, minH: 320 });
+    w.body.classList.add("gframe");
+    const f = el("iframe"); f.src = "/games/" + (id ? "#g=" + encodeURIComponent(id) : ""); f.allow = "fullscreen; autoplay; gamepad; clipboard-write"; f.title = g ? g.name : "Neon Mini Games";
+    w.body.appendChild(f);
+    w.onFocus = () => setTimeout(() => { try { f.contentWindow.focus(); } catch { /* ignore */ } }, 0);
+    if (!g) loadMini().then(() => { const g2 = (MINI || []).find((x) => x.id === id); if (g2 && w.el.isConnected) w.setTitle(g2.name); });
+    return w;
+  } };
+  loadMini();
+  const MCATS = [["all", "All"], ["new", "✨ New"], ["board", "Board"], ["cards", "Cards"], ["arcade", "Arcade"], ["puzzle", "Puzzle"], ["math", "🧮 Math"], ["3d", "3D"], ["online", "🌐 2P online"]];
+
+  /* =====================================================================
      GAME HUB
      ===================================================================== */
   const ORDER = ["neondash", "arena", "minesweeper", "solitaire", "snake", "g2048", "tictactoe", "memory", "breakout", "sudoku", "flap"];
   const bestText = (g) => { const G = GAMES[g], b = best(G.bestKey(opts(g))); if (G.bestKey(opts(g)) === "none") return G.sub || "Play a friend or the computer"; return b == null ? "Not played yet" : "Best: " + G.fmtBest(b); };
-  APPS.arcade = { name: "Game Hub", icon: I.arcade, single: true, reuse(w, id) { if (id && w.select) w.select(id); }, open(id) {
+  APPS.arcade = { name: "Game Hub", icon: I.arcade, single: true, reuse(w, id) { if (id && w.select && (GAMES[id] || id === "mini")) w.select(id); }, open(id) {
     const w = openWindow({ app: "arcade", title: "Game Hub", icon: I.arcade, w: 980, h: 640, minW: 600, minH: 420 });
     w.body.classList.add("ghub");
-    let cur = GAMES[id] ? id : GAMES[store.get("ghCur", "")] ? store.get("ghCur") : "neondash";
-    w.body.innerHTML = `<aside class="gh-side"><div class="gh-brand">🕹️ Game Hub</div><div class="gh-list"></div><button class="gh-item gh-more" data-g="games">${I.games}<span>Neon Mini Games<small>137 more games</small></span></button><label class="gh-snd"><input type="checkbox" ${store.get("gameSound", true) ? "checked" : ""}> 🔊 Game sounds</label></aside><section class="gh-main"></section>`;
+    const okId = (x) => GAMES[x] || x === "mini"; let cur = okId(id) ? id : okId(store.get("ghCur", "")) ? store.get("ghCur") : "neondash", mcat = "all", mq = "";
+    w.body.innerHTML = `<aside class="gh-side"><div class="gh-brand">🕹️ Game Hub</div><div class="gh-list"></div><button class="gh-item gh-more" data-g="mini">${I.games}<span>Neon Mini Games<small>137 more games</small></span></button><label class="gh-snd"><input type="checkbox" ${store.get("gameSound", true) ? "checked" : ""}> 🔊 Game sounds</label></aside><section class="gh-main"></section>`;
     const list = $(".gh-list", w.body), main = $(".gh-main", w.body);
     const drawList = () => { list.innerHTML = ORDER.map((g) => `<button class="gh-item ${g === cur ? "on" : ""}" data-g="${g}">${I[g]}<span>${esc(GAMES[g].name)}<small>${esc(bestText(g))}</small></span>${GAMES[g].full ? "<em class=\"full\">FULL</em>" : ""}</button>`).join(""); };
     const fmtVal = (f, v) => f.pct ? Math.round(v * 100) + "%" : (f.step && f.step < 1 ? (+v).toFixed(f.step < 0.1 ? 2 : 1) : v) + (f.u || "");
@@ -261,7 +280,22 @@
       if (f.t === "color") return `<label class="gh-f"><span>${esc(f.l)}${hint}</span><input type="color" data-k="${f.k}" value="${esc(v)}"></label>`;
       return `<label class="gh-f"><span>${esc(f.l)}${hint}</span><input class="txt" data-k="${f.k}" maxlength="${f.max || 40}" value="${esc(v)}"></label>`;
     }
+    function miniGrid() {
+      const box = $(".mg-grid", main); if (!box) return; const q = mq.trim().toLowerCase();
+      const list = (MINI || []).filter((g) => (mcat === "all" || (mcat === "new" ? g.isNew : mcat === "online" ? (g.modes || []).includes("online") : g.cat === mcat)) && (!q || (g.name + " " + g.keywords + " " + g.cat).toLowerCase().includes(q)));
+      box.innerHTML = list.length ? list.map((g) => `<button class="mg-card" data-mg="${esc(g.id)}" title="${esc(g.desc)}" style="--mc:${esc(g.color || "#7a5cff")}"><img src="${g.icon}" alt="" loading="lazy"><b>${esc(g.name)}</b><small>${esc(g.cat === "3d" ? "3D" : g.cat[0].toUpperCase() + g.cat.slice(1))}${(g.modes || []).includes("online") ? " · 🌐 2P" : (g.modes || []).some((m) => m === "local" || m === "bot") ? " · 2P" : ""}</small>${g.isNew ? "<em>NEW</em>" : ""}</button>`).join("") : `<p class="mg-none">No games match “${esc(mq)}”.</p>`;
+      const c = $(".mg-count", main); if (c) c.textContent = list.length + " game" + (list.length === 1 ? "" : "s");
+    }
+    function drawMini() {
+      main.innerHTML = `<div class="gh-hero" style="--gc:#00f3ff">${I.games}<div class="gh-info"><h2>Neon Mini Games</h2><p>137 games made in code: board games, cards, arcade, puzzles, math and 3D. Many have online 2-player rooms. Each one opens in its own window.</p></div><div class="gh-play"><button class="btn primary gh-go" data-a="fullmini">▶ Open the arcade</button><small>All games in one window</small></div></div>
+        <div class="mg-bar"><input class="txt mg-q" placeholder="🔍 Search games…" value="${esc(mq)}" spellcheck="false"><span class="mg-count"></span></div>
+        <div class="gh-presets mg-cats">${MCATS.map(([k, n]) => `<button data-mc="${k}" class="${k === mcat ? "on" : ""}">${n}</button>`).join("")}</div>
+        <div class="mg-grid">${MINI ? "" : '<p class="mg-none">Loading games…</p>'}</div>`;
+      const inp = $(".mg-q", main); inp.addEventListener("input", () => { mq = inp.value; miniGrid(); });
+      if (!MINI) loadMini().then(() => { if (cur === "mini" && w.el.isConnected) miniGrid(); }); else miniGrid();
+    }
     function drawMain() {
+      if (cur === "mini") return drawMini();
       const G = GAMES[cur], o = opts(cur), keep = main.scrollTop;
       const secs = {}; G.schema.forEach((f) => { if (f.show && !f.show(o)) return; (secs[f.sec] = secs[f.sec] || []).push(f); });
       const presetOn = (p) => Object.entries(G.presets[p]).every(([k, v]) => String(o[k]) === String(v));
@@ -271,11 +305,11 @@
         <div class="gh-foot"><span>${G.full ? `These are ${esc(G.name)}'s own settings, the same ones in its settings menu. If the game is open, it will offer to reload.` : `Changes save right away. Any open ${esc(G.name)} window starts a new game with them.`}</span>${G.full ? "" : '<button class="btn" data-a="scores">Reset best scores</button>'}<button class="btn" data-a="defaults">Reset to defaults</button></div>`;
       main.scrollTop = keep;
     }
-    function select(g) { cur = g; store.set("ghCur", g); drawList(); main.scrollTop = 0; drawMain(); }
+    function select(g) { cur = g; store.set("ghCur", g); drawList(); $(".gh-more", w.body).classList.toggle("on", g === "mini"); main.scrollTop = 0; drawMain(); }
     w.select = select;
     list.addEventListener("click", (e) => { const b = e.target.closest("[data-g]"); if (b) select(b.dataset.g); });
     list.addEventListener("dblclick", (e) => { const b = e.target.closest("[data-g]"); if (b) launch(b.dataset.g); });
-    $(".gh-more", w.body).addEventListener("click", () => launch("games"));
+    $(".gh-more", w.body).addEventListener("click", () => select("mini"));
     $(".gh-snd input", w.body).addEventListener("change", (e) => store.set("gameSound", e.target.checked));
     main.addEventListener("input", (e) => { const t = e.target; if (t.type === "range") { const f = GAMES[cur].schema.find((x) => x.k === t.dataset.k); t.closest(".gh-f").querySelector("b").textContent = fmtVal(f, t.value); } });
     main.addEventListener("change", (e) => {
@@ -287,14 +321,17 @@
       saveOpts(cur, { [k]: v }); drawMain(); drawList();
     });
     main.addEventListener("click", async (e) => {
+      const mg = e.target.closest("[data-mg]"); if (mg) return launch("minigame", mg.dataset.mg);
+      const mc = e.target.closest("[data-mc]"); if (mc) { mcat = mc.dataset.mc; $$("[data-mc]", main).forEach((b) => b.classList.toggle("on", b === mc)); miniGrid(); return; }
+      if (e.target.closest("[data-a='fullmini']")) return launch("games");
       if (e.target.closest(".gh-go")) return launch(cur);
       const p = e.target.closest("[data-p]"); if (p) { saveOpts(cur, GAMES[cur].presets[p.dataset.p]); drawMain(); drawList(); toast(`${p.dataset.p} settings on`, GAMES[cur].name); return; }
       const a = e.target.closest("[data-a]"); if (!a) return;
       if (a.dataset.a === "defaults") { resetOpts(cur); drawMain(); drawList(); toast("Back to the normal settings", GAMES[cur].name); }
       if (a.dataset.a === "scores") { if (!(await N.confirmBox(`Reset all best scores for ${GAMES[cur].name}?`, "Reset"))) return; Object.keys(localStorage).filter((x) => x.startsWith("novaos:best:" + cur)).forEach((x) => localStorage.removeItem(x)); drawMain(); drawList(); }
     });
-    on("gamebest", () => { if (w.el.isConnected) { drawList(); const s = $(".gh-play small", main); if (s) s.textContent = bestText(cur); } });
-    drawList(); drawMain(); return w;
+    on("gamebest", () => { if (w.el.isConnected && cur !== "mini") { drawList(); const s = $(".gh-play small", main); if (s) s.textContent = bestText(cur); } });
+    drawList(); $(".gh-more", w.body).classList.toggle("on", cur === "mini"); drawMain(); return w;
   } };
 
   /* =====================================================================
