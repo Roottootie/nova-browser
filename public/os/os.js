@@ -11,10 +11,14 @@
     set(k, v) { try { localStorage.setItem("novaos:" + k, JSON.stringify(v)); return true; } catch { return false; } },
   };
   const OS = $("#os");
-  const DEFAULTS = { theme: "modern", wallpaper: "auto", user: "User", pass: "", avatar: "🦊", skipBoot: false, use24: false };
+  const DEFAULTS = { theme: "modern", wallpaper: "auto", user: "User", pass: "", avatar: "🦊", skipBoot: false, use24: false, volume: 70, bright: 100, night: false, dnd: false, sounds: true };
   const S = Object.assign({}, DEFAULTS, store.get("settings", {}));
   const save = () => store.set("settings", S);
   const isXP = () => S.theme === "xp";
+  const classic = () => S.theme === "xp" || S.theme === "retro";
+  const THEMES = [["modern", "Modern Light"], ["modern-dark", "Modern Dark"], ["xp", "Windows XP"], ["retro", "Retro 98"], ["neon", "Neon"]];
+  const DEFAULT_WP = { modern: "bloom", "modern-dark": "night", xp: "hill", retro: "teal", neon: "neongrid" };
+  const browserTheme = () => ({ xp: "xp", retro: "retro", "modern-dark": "dark", neon: "dark" })[S.theme] || "light";
   const timeStr = (d, sec) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: !S.use24 });
   const fmtSize = (n) => n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
   const bus = new EventTarget();
@@ -36,6 +40,10 @@
     txt: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/><path d="M16 21h16M16 26h16M16 31h16M16 36h10" stroke="#3d8bfd" stroke-width="2" stroke-linecap="round"/></svg>',
     image: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/><circle cx="20" cy="22" r="3" fill="#ffc83d"/><path d="M13 40l8-9 5 5 4-3 7 7z" fill="#34a853"/></svg>',
     file: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/></svg>',
+    audio: '<svg viewBox="0 0 48 48"><path d="M11 4h18l9 9v31H11z" fill="#fff" stroke="#9aa7b8" stroke-width="1.5"/><path d="M29 4v9h9" fill="#e3e8ef" stroke="#9aa7b8" stroke-width="1.5"/><path d="M28 18v13.5a3.5 3.5 0 1 1-2-3.2V21l-7 2v10.5a3.5 3.5 0 1 1-2-3.2V20z" fill="#e8336d"/></svg>',
+    recycle: '<svg viewBox="0 0 48 48"><path d="M12 14h24l-2.5 28a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#d7e3f4" stroke="#6b84a8" stroke-width="1.6"/><rect x="9" y="9" width="30" height="5" rx="2" fill="#a9bcd8" stroke="#6b84a8" stroke-width="1.4"/><path d="M19 20v18M24 20v18M29 20v18" stroke="#6b84a8" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    recycleFull: '<svg viewBox="0 0 48 48"><path d="M12 14h24l-2.5 28a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2z" fill="#d7e3f4" stroke="#6b84a8" stroke-width="1.6"/><path d="M14 13l6-7 4 4 5-5 5 8z" fill="#fff" stroke="#9aa7b8" stroke-width="1.2"/><path d="M15 12l4-3 6 3" fill="#ffd970"/><rect x="9" y="11" width="30" height="5" rx="2" fill="#a9bcd8" stroke="#6b84a8" stroke-width="1.4" transform="rotate(-8 24 13)"/><path d="M19 20v18M24 20v18M29 20v18" stroke="#6b84a8" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    bell: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
     pc: '<svg viewBox="0 0 48 48"><rect x="5" y="8" width="38" height="26" rx="3" fill="#2f6bff"/><rect x="8" y="11" width="32" height="20" rx="1.5" fill="#8ec5ff"/><path d="M18 40h12M24 34v6" stroke="#5b6476" stroke-width="3" stroke-linecap="round"/></svg>',
     power: '<svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
     search: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5L20 20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -60,14 +68,16 @@
     synth: { name: "Synthwave", css: "linear-gradient(transparent 0 calc(100% - 1px),rgba(255,0,200,.35) 0) 0 0/40px 40px,linear-gradient(90deg,transparent 0 calc(100% - 1px),rgba(0,240,255,.3) 0) 0 0/40px 40px,linear-gradient(180deg,#0d0221 0%,#2b0a4a 60%,#ff2bd6 140%)" },
     teal: { name: "Classic Teal", css: "#008080" },
     slate: { name: "Slate", css: "linear-gradient(135deg,#3a4152,#1f2430)" },
+    neongrid: { name: "Neon Grid", css: "radial-gradient(ellipse 60% 40% at 50% 100%, rgba(255,43,214,.45), transparent 70%), radial-gradient(ellipse 50% 35% at 50% 0%, rgba(0,243,255,.25), transparent 70%), linear-gradient(transparent 0 calc(100% - 1px), rgba(0,243,255,.18) 0) 0 0/48px 48px, linear-gradient(90deg, transparent 0 calc(100% - 1px), rgba(255,43,214,.14) 0) 0 0/48px 48px, linear-gradient(180deg, #07021a 0%, #120533 60%, #1d0640 100%)" },
   };
   function wallpaperCss() {
     if (S.wallpaper === "custom") { const img = store.get("wpimg", null); if (img) return `url("${img}") center/cover no-repeat`; }
-    const key = S.wallpaper === "auto" || !WP[S.wallpaper] ? (isXP() ? "hill" : S.theme === "modern-dark" ? "night" : "bloom") : S.wallpaper;
+    const key = S.wallpaper === "auto" || !WP[S.wallpaper] ? DEFAULT_WP[S.theme] || "bloom" : S.wallpaper;
     return WP[key].css;
   }
   function applyTheme() {
     OS.dataset.theme = S.theme;
+    applyScreen();
     $("#wallpaper").style.background = wallpaperCss();
     renderTaskbar(); renderIcons();
     emit("theme");
@@ -88,7 +98,7 @@
     const nameOf = (p) => norm(p).split("/").pop() || "/";
     const join = (a, b) => norm(a + "/" + b);
     const get = async (p) => { p = norm(p); if (p === "/") return { path: "/", name: "This PC", type: "dir" }; const d = await db(); return req(d.transaction("files").objectStore("files").get(p)).then((v) => v || null); };
-    const list = async (p) => { const d = await db(); const items = await req(d.transaction("files").objectStore("files").index("parent").getAll(norm(p))); return items.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.type === "dir" ? -1 : 1)); };
+    const list = async (p, hidden) => { const d = await db(); const items = (await req(d.transaction("files").objectStore("files").index("parent").getAll(norm(p)))).filter((x) => hidden || !x.name.startsWith(".")); return items.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.type === "dir" ? -1 : 1)); };
     const all = async () => { const d = await db(); return req(d.transaction("files").objectStore("files").getAll()); };
     async function mkdir(p) { p = norm(p); if (p === "/" || await get(p)) return; const par = parentOf(p); if (par !== "/" && !(await get(par))) await mkdir(par); await tx("readwrite", (st) => st.put({ path: p, parent: par, name: nameOf(p), type: "dir", mtime: Date.now() })); emit("fs", par); }
     async function write(p, data, mime) {
@@ -123,6 +133,26 @@
       const dot = name.lastIndexOf("."), base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : "";
       let n = name, i = 2; while (await get(join(dir, n))) n = `${base} (${i++})${ext}`; return join(dir, n);
     }
+    // Recycle Bin: deleted things move to /.Trash and remember where they came from
+    async function trash(p) {
+      p = norm(p); const n = await get(p); if (!n || p === "/" || p.startsWith("/.Trash")) return remove(p);
+      if (!(await get("/.Trash"))) await tx("readwrite", (st) => st.put({ path: "/.Trash", parent: "/", name: ".Trash", type: "dir", mtime: Date.now() }));
+      const dest = "/.Trash/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      await move(p, dest);
+      const top = await get(dest);
+      await tx("readwrite", (st) => st.put(Object.assign(top, { orig: p, origName: n.name, deleted: Date.now() })));
+      emit("fs", "/.Trash"); return dest;
+    }
+    async function restore(tp) {
+      const n = await get(tp); if (!n || !n.orig) return null;
+      const dir = parentOf(n.orig); if (dir !== "/" && !(await get(dir))) await mkdir(dir);
+      const dest = (await get(n.orig)) ? await unique(dir, n.origName) : n.orig;
+      await move(tp, dest);
+      const top = await get(dest); delete top.orig; delete top.origName; delete top.deleted;
+      await tx("readwrite", (st) => st.put(top)); emit("fs", dir); emit("fs", "/.Trash"); return dest;
+    }
+    const listTrash = async () => (await list("/.Trash", true)).sort((a, b) => (b.deleted || 0) - (a.deleted || 0));
+    async function emptyTrash() { await remove("/.Trash"); emit("fs", "/.Trash"); }
     async function usage() { const a = await all(); return a.reduce((s, x) => s + (x.size || 0), 0); }
     async function seed() {
       if (await get("/Desktop")) return;
@@ -130,13 +160,14 @@
       await write("/Desktop/Welcome.txt", `Welcome to Nova OS! 🚀\n\nThings to try:\n• Double-click Nova Browser to surf the web (it loads sites through your Nova server).\n• Open Neon Mini Games to play all your games.\n• Files lets you make folders, write notes and upload your own files.\n• Terminal: type "help" to see what it can do.\n• Right-click the desktop to make new files or change the wallpaper.\n• Settings lets you switch between the Modern and Windows XP looks.\n\nEverything you save stays in this browser on this computer.\n`);
       await write("/Documents/Ideas.txt", "My ideas:\n- \n");
     }
-    return { norm, parentOf, nameOf, join, get, list, all, mkdir, write, read, readText, remove, move, copy, unique, usage, seed };
+    return { norm, parentOf, nameOf, join, get, list, all, mkdir, write, read, readText, remove, move, copy, unique, usage, seed, trash, restore, listTrash, emptyTrash };
   })();
   const extOf = (n) => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
   const TEXT_EXT = ["txt", "md", "js", "json", "html", "htm", "css", "csv", "log", "py", "xml", "ini", "cfg", "bat", "sh", "ts"];
   const IMG_EXT = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif"];
-  const kindOf = (node) => node.type === "dir" ? "dir" : IMG_EXT.includes(extOf(node.name)) || /^image\//.test(node.mime || "") ? "image" : TEXT_EXT.includes(extOf(node.name)) || /^text\//.test(node.mime || "") ? "text" : "file";
-  const iconFor = (node) => ({ dir: I.folder, image: I.image, text: I.txt, file: I.file })[kindOf(node)];
+  const AUDIO_EXT = ["mp3", "wav", "ogg", "oga", "m4a", "aac", "flac", "opus", "weba"];
+  const kindOf = (node) => node.type === "dir" ? "dir" : AUDIO_EXT.includes(extOf(node.name)) || /^audio\//.test(node.mime || "") ? "audio" : IMG_EXT.includes(extOf(node.name)) || /^image\//.test(node.mime || "") ? "image" : TEXT_EXT.includes(extOf(node.name)) || /^text\//.test(node.mime || "") ? "text" : "file";
+  const iconFor = (node) => ({ dir: I.folder, image: I.image, text: I.txt, file: I.file, audio: I.audio })[kindOf(node)];
   async function downloadNode(node) {
     const blob = typeof node.data === "string" ? new Blob([node.data], { type: node.mime || "text/plain" }) : node.data;
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = node.name; document.body.appendChild(a); a.click(); a.remove();
@@ -153,13 +184,35 @@
     if (k === "dir") launch("files", path);
     else if (k === "text") launch("notepad", path);
     else if (k === "image") launch("viewer", path);
+    else if (k === "audio" && APPS.music) launch("music", path);
     else downloadNode(node);
   }
 
   /* ---------------- toasts, menus, dialogs ---------------- */
-  function toast(msg, title) {
-    const t = el("div", "toast", (title ? `<b>${esc(title)}</b>` : "") + `<span>${esc(msg)}</span>`);
-    $("#toasts").appendChild(t); setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, 3800);
+  function toast(msg, title, opts = {}) {
+    if (S.dnd && opts.notify) return;
+    const t = el("div", "toast" + (opts.icon ? " has-ic" : ""), (opts.icon ? `<span class="t-ic">${opts.icon}</span>` : "") + `<div class="t-txt">${title ? `<b>${esc(title)}</b>` : ""}<span>${esc(msg)}</span></div>`);
+    if (opts.action) { const b = el("button", "t-act", esc(opts.action.label)); b.addEventListener("click", () => { opts.action.fn(); t.remove(); }); t.appendChild(b); }
+    if (opts.onClick) { t.classList.add("click"); t.addEventListener("click", (e) => { if (!e.target.closest(".t-act")) { opts.onClick(); t.remove(); } }); }
+    $("#toasts").appendChild(t); setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, opts.time || 4200);
+  }
+  // notifications are kept in the action center
+  let notes = store.get("notes", []);
+  function notify(title, msg, opts = {}) {
+    notes.unshift({ title, msg, app: opts.app || null, t: Date.now(), id: Math.random().toString(36).slice(2) });
+    notes = notes.slice(0, 40); store.set("notes", notes);
+    if (!S.dnd) { toast(msg, title, Object.assign({ notify: false, icon: opts.app && APPS[opts.app] ? APPS[opts.app].icon : null, onClick: opts.app ? () => launch(opts.app, opts.arg) : null }, opts)); sound("ding"); }
+    renderTaskbar(); emit("notes");
+  }
+  let sndCtx = null;
+  function sound(kind) {
+    if (!S.sounds || !S.volume) return;
+    try {
+      sndCtx = sndCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const v = (S.volume / 100) * 0.18, t0 = sndCtx.currentTime;
+      const notesHz = kind === "start" ? [523, 659, 784, 1047] : kind === "ding" ? [880, 1320] : kind === "error" ? [220, 180] : kind === "trash" ? [600, 300] : [660];
+      notesHz.forEach((f, i) => { const o = sndCtx.createOscillator(), g = sndCtx.createGain(), st = t0 + i * (kind === "start" ? 0.16 : 0.09); o.type = kind === "error" ? "square" : "sine"; o.frequency.value = f; g.gain.setValueAtTime(0.0001, st); g.gain.exponentialRampToValueAtTime(v, st + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, st + (kind === "start" ? 0.9 : 0.35)); o.connect(g).connect(sndCtx.destination); o.start(st); o.stop(st + 1); });
+    } catch { /* no audio */ }
   }
   let beepCtx = null;
   function beep(times = 3) {
@@ -167,7 +220,7 @@
       beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
       for (let i = 0; i < times; i++) {
         const o = beepCtx.createOscillator(), g = beepCtx.createGain(), t0 = beepCtx.currentTime + i * 0.35;
-        o.type = "sine"; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
+        o.type = "sine"; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(Math.max(0.001, 0.3 * (S.volume / 100)), t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.28);
         o.connect(g).connect(beepCtx.destination); o.start(t0); o.stop(t0 + 0.3);
       }
     } catch { /* no audio */ }
@@ -206,7 +259,7 @@
   const confirmBox = (message, yes = "Yes", title) => dialog({ title: title || "Nova OS", message, buttons: [{ label: yes, value: true, primary: true }, { label: "Cancel", value: false }] });
 
   /* file picker used by Notepad (open / save as) */
-  function fileDialog({ mode = "open", dir = "/Documents", name = "", title }) {
+  function fileDialog({ mode = "open", dir = "/Documents", name = "", title, kinds = ["text"], ext = "txt" }) {
     return new Promise(async (resolve) => {
       const layer = el("div", "modal-layer"), d = el("div", "dialog filedlg");
       d.innerHTML = `<div class="dlg-title"><span>${esc(title || (mode === "open" ? "Open" : "Save as"))}</span><button class="dlg-x">${I.close}</button></div>
@@ -226,7 +279,8 @@
         const items = await FS.list(cwd);
         if (!items.length) list.appendChild(el("div", "fd-empty", "This folder is empty"));
         for (const it of items) {
-          if (mode === "save" && it.type !== "dir" && kindOf(it) !== "text") continue;
+          if (mode === "save" && it.type !== "dir" && !kinds.includes(kindOf(it))) continue;
+          if (mode === "open" && it.type !== "dir" && kinds.length && kinds[0] !== "any" && !kinds.includes(kindOf(it))) continue;
           const row = el("button", "fd-item", `${iconFor(it)}<span>${esc(it.name)}</span>`);
           row.addEventListener("click", () => { $$(".fd-item.sel", list).forEach((x) => x.classList.remove("sel")); row.classList.add("sel"); picked = it; if (nameIn && it.type !== "dir") nameIn.value = it.name; });
           row.addEventListener("dblclick", () => { if (it.type === "dir") draw(it.path); else if (mode === "open") done(it.path); else ok(); });
@@ -236,7 +290,7 @@
       async function ok() {
         if (mode === "open") { if (picked && picked.type === "dir") return draw(picked.path); if (picked) done(picked.path); return; }
         let n = (nameIn.value || "").trim().replace(/[\\/]/g, "-"); if (!n) { nameIn.focus(); return; }
-        if (!/\.[a-z0-9]+$/i.test(n)) n += ".txt";
+        if (!/\.[a-z0-9]+$/i.test(n)) n += "." + ext;
         if (cwd === "/") { toast("Pick a folder to save in, like Documents"); return; }
         const p = FS.join(cwd, n);
         if (await FS.get(p)) { const yes = await confirmBox(`"${n}" already exists. Replace it?`, "Replace"); if (!yes) return; }
@@ -293,6 +347,7 @@
   }
   function minimize(win) { win.min = true; win.el.classList.add("min"); if (focused === win) { const next = wins.filter((w) => !w.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; focused = null; if (next) focusWin(next); else focusWin(null); } renderTaskbar(); }
   function toggleMax(win) {
+    if (!win.max && win.snap) unsnap(win);
     win.max = !win.max; win.el.classList.toggle("max", win.max);
     const b = win.el.querySelector(".wb-max"); if (b) { b.innerHTML = win.max ? I.restore : I.max; b.title = win.max ? "Restore" : "Maximize"; }
     if (win.onResize) setTimeout(() => win.onResize(), 50);
@@ -305,23 +360,62 @@
     if (focused === win) { focused = null; const next = wins.filter((w) => !w.min).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)[0]; if (next) focusWin(next); }
     renderTaskbar();
   }
+  /* snapping: drag a window to an edge (or Ctrl+Alt+arrows) to fill half / a quarter / the whole screen */
+  const snapEl = $("#snap");
+  function snapRect(zone) {
+    const W = winLayer.clientWidth, H = winLayer.clientHeight, hw = Math.round(W / 2), hh = Math.round(H / 2);
+    return { left: [0, 0, hw, H], right: [hw, 0, W - hw, H], tl: [0, 0, hw, hh], tr: [hw, 0, W - hw, hh], bl: [0, hh, hw, H - hh], br: [hw, hh, W - hw, H - hh], max: [0, 0, W, H] }[zone];
+  }
+  function zoneAt(x, y) {
+    const r = winLayer.getBoundingClientRect(), lx = x - r.left, ly = y - r.top, edge = 8, corner = 90;
+    if (ly <= edge && lx > corner && lx < r.width - corner) return "max";
+    if (lx <= edge) return ly < corner ? "tl" : ly > r.height - corner ? "bl" : "left";
+    if (lx >= r.width - edge) return ly < corner ? "tr" : ly > r.height - corner ? "br" : "right";
+    return null;
+  }
+  function applySnap(win, zone) {
+    if (zone === "max") { if (win.snap) unsnap(win, true); if (!win.max) toggleMax(win); return; }
+    if (win.max) toggleMax(win);
+    if (!win.snap) win.pre = { l: win.el.offsetLeft, t: win.el.offsetTop, w: win.el.offsetWidth, h: win.el.offsetHeight };
+    const [l, t, w, h] = snapRect(zone);
+    Object.assign(win.el.style, { left: l + "px", top: t + "px", width: w + "px", height: h + "px" });
+    win.snap = zone; win.el.classList.add("snapped");
+    if (win.onResize) setTimeout(() => win.onResize(), 30);
+  }
+  function unsnap(win, keepPos) {
+    if (!win.snap || !win.pre) { win.snap = null; return; }
+    win.el.style.width = win.pre.w + "px"; win.el.style.height = win.pre.h + "px";
+    if (!keepPos) { win.el.style.left = win.pre.l + "px"; win.el.style.top = win.pre.t + "px"; }
+    win.snap = null; win.el.classList.remove("snapped");
+    if (win.onResize) setTimeout(() => win.onResize(), 30);
+  }
   function startMove(win, e) {
     const start = { x: e.clientX, y: e.clientY, l: win.el.offsetLeft, t: win.el.offsetTop };
     const tb = e.currentTarget; tb.setPointerCapture(e.pointerId); OS.classList.add("dragging");
-    let moved = false;
+    let moved = false, zone = null;
     const move = (ev) => {
       const dx = ev.clientX - start.x, dy = ev.clientY - start.y;
       if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return; moved = true;
-      if (win.max) { // pull a maximized window back to normal size under the cursor
-        const wpx = win.el.offsetWidth, ratio = (start.x) / wpx; toggleMax(win);
-        start.l = ev.clientX - win.el.offsetWidth * ratio; start.t = 0; start.x = ev.clientX; start.y = ev.clientY;
+      if (win.max || win.snap) { // pull a maximized / snapped window back to its normal size under the cursor
+        const ratio = (start.x - win.el.getBoundingClientRect().left) / win.el.offsetWidth;
+        if (win.max) toggleMax(win); else unsnap(win, true);
+        start.l = ev.clientX - winLayer.getBoundingClientRect().left - win.el.offsetWidth * ratio; start.t = Math.max(0, win.el.offsetTop); start.x = ev.clientX; start.y = ev.clientY;
       }
       const area = winLayer.getBoundingClientRect();
       const l = Math.max(-win.el.offsetWidth + 80, Math.min(area.width - 80, start.l + ev.clientX - start.x));
       const t = Math.max(0, Math.min(area.height - 30, start.t + ev.clientY - start.y));
       win.el.style.left = l + "px"; win.el.style.top = t + "px";
+      const z = win.el.querySelector(".wb-max") ? zoneAt(ev.clientX, ev.clientY) : null;
+      if (z !== zone) {
+        zone = z;
+        if (z) { const [sl, st, sw, sh] = snapRect(z); Object.assign(snapEl.style, { left: sl + "px", top: st + "px", width: sw + "px", height: sh + "px" }); snapEl.hidden = false; }
+        else snapEl.hidden = true;
+      }
     };
-    const up = () => { tb.removeEventListener("pointermove", move); tb.removeEventListener("pointerup", up); tb.removeEventListener("pointercancel", up); OS.classList.remove("dragging"); if (moved && win.el.offsetTop <= 0 && win.el.classList.contains("max") === false && start.t > 0) { /* dragged to the very top */ } };
+    const up = () => {
+      tb.removeEventListener("pointermove", move); tb.removeEventListener("pointerup", up); tb.removeEventListener("pointercancel", up); OS.classList.remove("dragging");
+      snapEl.hidden = true; if (moved && zone) applySnap(win, zone);
+    };
     tb.addEventListener("pointermove", move); tb.addEventListener("pointerup", up); tb.addEventListener("pointercancel", up);
   }
   function startResize(win, e, d) {
@@ -346,7 +440,15 @@
     const a = document.activeElement; if (a && a.tagName === "IFRAME") { const w = wins.find((x) => x.el.contains(a)); if (w && focused !== w) focusWin(w); hideMenu(); hideStart(); }
   }, 0));
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { hideMenu(); hideStart(); }
+    if (e.key === "Escape") { hideMenu(); hideStart(); hideAction(); }
+    if (e.ctrlKey && e.altKey && focused && !focused.min && focused.el.querySelector(".wb-max") && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault(); const w = focused, z = w.snap;
+      if (e.key === "ArrowLeft") applySnap(w, z === "tr" ? "tl" : z === "br" ? "bl" : "left");
+      if (e.key === "ArrowRight") applySnap(w, z === "tl" ? "tr" : z === "bl" ? "br" : "right");
+      if (e.key === "ArrowUp") { if (z === "left") applySnap(w, "tl"); else if (z === "right") applySnap(w, "tr"); else if (z === "bl" || z === "br") applySnap(w, z === "bl" ? "left" : "right"); else applySnap(w, "max"); }
+      if (e.key === "ArrowDown") { if (w.max) toggleMax(w); else if (z === "left") applySnap(w, "bl"); else if (z === "right") applySnap(w, "br"); else if (z === "tl" || z === "tr") applySnap(w, z === "tl" ? "left" : "right"); else if (z) unsnap(w); else minimize(w); }
+      return;
+    }
     if (!$("#login").hidden || !$("#boot").hidden || $(".modal-layer")) return;
     if (focused && focused.onKey && !focused.min) focused.onKey(e);
   });
@@ -354,13 +456,12 @@
   /* ---------------- apps ---------------- */
   const APPS = {};
   function launch(id, arg) { const a = APPS[id]; if (!a) return; hideStart(); hideMenu(); if (a.single) { const ex = wins.find((w) => w.app === id); if (ex) { focusWin(ex); if (a.reuse) a.reuse(ex, arg); return ex; } } return a.open(arg); }
-  const PINNED = ["browser", "files", "games", "notepad", "terminal", "calculator", "clock", "settings"];
+  const PINNED = ["browser", "files", "games", "chat", "music", "notepad", "terminal", "settings"];
 
   /* ---- Nova Browser ---- */
   APPS.browser = { name: "Nova Browser", icon: I.browser, open(url) {
     const w = openWindow({ app: "browser", title: "Nova Browser", icon: I.browser, w: 1080, h: 680, minW: 420, minH: 300 });
-    const th = isXP() ? "xp" : S.theme === "modern-dark" ? "dark" : "light";
-    const f = el("iframe", "app-frame"); f.src = `/?embed=1&theme=${th}` + (url ? "#" + encodeURIComponent(url) : ""); f.allow = "fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; picture-in-picture; geolocation";
+    const f = el("iframe", "app-frame"); f.src = `/?embed=1&theme=${browserTheme()}` + (url ? "#" + encodeURIComponent(url) : ""); f.allow = "fullscreen; autoplay; clipboard-read; clipboard-write; encrypted-media; picture-in-picture; geolocation";
     w.body.appendChild(f);
     const iv = setInterval(() => { try { const t = f.contentDocument && f.contentDocument.title; if (t && t !== w.title) w.setTitle(t.replace(/ – Nova$/, " – Nova Browser")); } catch { /* not ready */ } }, 1000);
     w.onClose = () => { clearInterval(iv); return true; };
@@ -421,7 +522,7 @@
       const n = await ask("New name:", it.name, "Rename"); if (!n || n === it.name) return;
       try { await FS.move(it.path, FS.join(FS.parentOf(it.path), n.replace(/[\\/]/g, "-"))); } catch (e) { toast(e.message); }
     }
-    async function del(it) { if (await confirmBox(`Delete "${it.name}"${it.type === "dir" ? " and everything in it" : ""}? This can't be undone.`, "Delete")) await FS.remove(it.path); }
+    async function del(it) { const tp = await FS.trash(it.path); sound("trash"); toast(`"${it.name}" moved to the Recycle Bin`, null, { action: { label: "Undo", fn: () => FS.restore(tp) } }); }
     async function dup(it) { const p = await FS.unique(FS.parentOf(it.path), it.name); await FS.copy(it.path, p); }
     function itemMenu(it, x, y) {
       menu([
@@ -478,7 +579,7 @@
       const a = e.target.closest("[data-a]"); if (!a) return;
       const act = a.dataset.a;
       if (act === "new") { if (await askSave()) { file = null; ta.value = ""; dirty = false; upd(); ta.focus(); } }
-      else if (act === "open") { if (await askSave()) { const p = await fileDialog({ mode: "open", dir: file ? FS.parentOf(file) : "/Documents" }); if (p) { const n = await FS.get(p); if (kindOf(n) === "text") load(p); else openPath(p); } } }
+      else if (act === "open") { if (await askSave()) { const p = await fileDialog({ mode: "open", dir: file ? FS.parentOf(file) : "/Documents", kinds: ["any"] }); if (p) { const n = await FS.get(p); if (kindOf(n) === "text") load(p); else openPath(p); } } }
       else if (act === "save") saveFile();
       else if (act === "saveas") saveAs();
       else if (act === "wrap") { wrap = !wrap; store.set("npWrap", wrap); style(); }
@@ -577,7 +678,7 @@
     const print = (t, cls) => { const d = el("div", cls || ""); d.textContent = t; out.appendChild(d); w.body.scrollTop = w.body.scrollHeight; };
     const printHtml = (h) => { const d = el("div", "", h); out.appendChild(d); w.body.scrollTop = w.body.scrollHeight; };
     const resolve = (p) => !p || p === "~" ? "/" : FS.norm(p.startsWith("~") ? p.slice(1) : p.startsWith("/") ? p : cwd + "/" + p);
-    const appNames = { browser: "browser", nova: "browser", files: "files", explorer: "files", notepad: "notepad", calc: "calculator", calculator: "calculator", clock: "clock", settings: "settings", games: "games", terminal: "terminal" };
+    const appNames = { browser: "browser", nova: "browser", files: "files", explorer: "files", notepad: "notepad", calc: "calculator", calculator: "calculator", clock: "clock", settings: "settings", games: "games", terminal: "terminal", paint: "paint", music: "music", weather: "weather", calendar: "calendar", chat: "chat", notes: "notes", taskmgr: "taskmgr", recycle: "recycle", trash: "recycle" };
     const C = {
       help: () => print(`Nova OS terminal — commands:
   ls [folder]        list files            cd <folder>      change folder
@@ -587,7 +688,7 @@
   rm [-r] <path>     delete                mv <from> <to>   move / rename
   cp <from> <to>     copy                  open <app|file>  open an app or file
   browse <website>   open Nova Browser     calc <math>      do math, e.g. calc 12*(3+4)
-  theme <modern|dark|xp>                   date, whoami, neofetch, history, clear, exit
+  theme <modern|dark|xp|retro|neon>        date, whoami, neofetch, history, clear, exit
   fun: cowsay <text>, fortune, matrix, flip`),
       clear: () => { out.textContent = ""; },
       cls: () => { out.textContent = ""; },
@@ -617,7 +718,7 @@
       rm: async (args) => {
         const rec = args.includes("-r") || args.includes("-rf"); const targets = args.filter((a) => !a.startsWith("-"));
         if (!targets.length) return print("usage: rm [-r] <path>", "err");
-        for (const a of targets) { const p = resolve(a); const n = await FS.get(p); if (!n || p === "/") { print(`rm: ${a}: no such file`, "err"); continue; } if (n.type === "dir" && !rec) { print(`rm: ${a} is a folder (use rm -r)`, "err"); continue; } await FS.remove(p); }
+        for (const a of targets) { const p = resolve(a); const n = await FS.get(p); if (!n || p === "/") { print(`rm: ${a}: no such file`, "err"); continue; } if (n.type === "dir" && !rec) { print(`rm: ${a} is a folder (use rm -r)`, "err"); continue; } await FS.trash(p); print(`moved ${n.name} to the Recycle Bin`, "dim"); }
       },
       del: (a) => C.rm(a),
       mv: async (args) => { if (args.length < 2) return print("usage: mv <from> <to>", "err"); let to = resolve(args[1]); const tn = await FS.get(to); if (tn && tn.type === "dir") to = FS.join(to, FS.nameOf(resolve(args[0]))); try { await FS.move(resolve(args[0]), to); } catch (e) { print("mv: " + e.message, "err"); } },
@@ -630,15 +731,15 @@
       start: (a) => C.open(a),
       browse: (args) => { launch("browser", args.join(" ") || undefined); print("Opening Nova Browser…", "dim"); },
       calc: (args) => { const ex = args.join("").replace(/x/gi, "*").replace(/\^/g, "**"); if (!/^[\d+\-*/().%\s*]+$/.test(ex)) return print("calc: only numbers and + - * / ^ ( ) please", "err"); try { const v = Function(`"use strict";return (${ex})`)(); print(String(+(+v).toPrecision(14))); } catch { print("calc: that math doesn't make sense", "err"); } },
-      theme: (args) => { const m = { modern: "modern", light: "modern", dark: "modern-dark", xp: "xp" }[(args[0] || "").toLowerCase()]; if (!m) return print("usage: theme <modern|dark|xp>", "err"); S.theme = m; save(); applyTheme(); print("Theme changed.", "dim"); },
+      theme: (args) => { const m = { modern: "modern", light: "modern", dark: "modern-dark", xp: "xp", retro: "retro", "98": "retro", neon: "neon" }[(args[0] || "").toLowerCase()]; if (!m) return print("usage: theme <modern|dark|xp|retro|neon>", "err"); S.theme = m; save(); applyTheme(); print("Theme changed.", "dim"); },
       history: () => print(hist.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join("\n") || "(no history)"),
       exit: () => w.close(),
       neofetch: async () => {
         const used = await FS.usage();
         printHtml(`<pre class="t-neo"><span class="t-a">    ▄▄▄▄   ▄▄▄▄ </span>   <b>${esc(user())}@nova</b>
 <span class="t-a">    ████   ████ </span>   ---------------
-<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.0
-<span class="t-b">               </span>   <span class="t-a">Theme:</span> ${esc({ modern: "Modern Light", "modern-dark": "Modern Dark", xp: "Windows XP" }[S.theme])}
+<span class="t-b">    ████   ████ </span>   <span class="t-a">OS:</span> Nova OS 1.1
+<span class="t-b">               </span>   <span class="t-a">Theme:</span> ${esc((THEMES.find((x) => x[0] === S.theme) || [0, ""])[1])}
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Browser:</span> Nova Browser (Scramjet)
 <span class="t-c">    ████   ████ </span>   <span class="t-a">Shell:</span> novash
 <span class="t-d">    ▀▀▀▀   ▀▀▀▀ </span>   <span class="t-a">Storage used:</span> ${fmtSize(used)}
@@ -755,6 +856,41 @@
     return w;
   } };
 
+  /* ---- Recycle Bin ---- */
+  APPS.recycle = { name: "Recycle Bin", icon: I.recycle, single: true, open() {
+    const w = openWindow({ app: "recycle", title: "Recycle Bin", icon: I.recycle, w: 720, h: 460, minW: 420, minH: 260 });
+    w.body.classList.add("recycle");
+    w.body.innerHTML = `<div class="f-bar"><button class="tool txt" data-a="restore">↩️ Restore</button><button class="tool txt" data-a="delete">❌ Delete forever</button><span class="sep"></span><button class="tool txt" data-a="restoreall">Restore all</button><button class="tool txt" data-a="empty">🗑️ Empty Recycle Bin</button></div>
+      <div class="rb-list"></div><div class="f-status"></div>`;
+    const list = w.body.querySelector(".rb-list"); let sel = null;
+    async function draw() {
+      const items = await FS.listTrash(); list.textContent = ""; sel = null;
+      if (!items.length) list.appendChild(el("div", "f-empty", "The Recycle Bin is empty"));
+      list.insertAdjacentHTML("afterbegin", items.length ? `<div class="rb-row rb-head"><span></span><span>Name</span><span>Was in</span><span>Deleted</span></div>` : "");
+      for (const it of items) {
+        const row = el("button", "rb-row", `<span class="ic">${iconFor(Object.assign({}, it, { name: it.origName || it.name }))}</span><span>${esc(it.origName || it.name)}</span><span>${esc(FS.parentOf(it.orig || "/") || "/")}</span><span>${new Date(it.deleted || it.mtime).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>`);
+        row.addEventListener("click", () => { $$(".rb-row.sel", list).forEach((x) => x.classList.remove("sel")); row.classList.add("sel"); sel = it; });
+        row.addEventListener("dblclick", () => restoreOne(it));
+        row.addEventListener("contextmenu", (e) => { e.preventDefault(); row.click(); menu([{ label: "Restore", act: () => restoreOne(it) }, { label: "Delete forever", act: () => killOne(it) }], e.clientX, e.clientY); });
+        list.appendChild(row);
+      }
+      w.body.querySelector(".f-status").textContent = `${items.length} item${items.length === 1 ? "" : "s"}`;
+    }
+    async function restoreOne(it) { const p = await FS.restore(it.path); if (p) toast(`Restored to ${FS.parentOf(p)}`); }
+    async function killOne(it) { if (await confirmBox(`Delete "${it.origName}" forever? This can't be undone.`, "Delete")) await FS.remove(it.path); }
+    w.body.querySelector(".f-bar").addEventListener("click", async (e) => {
+      const a = e.target.closest("[data-a]"); if (!a) return;
+      if (a.dataset.a === "restore") { if (sel) restoreOne(sel); else toast("Pick something to restore first"); }
+      if (a.dataset.a === "delete") { if (sel) killOne(sel); else toast("Pick something first"); }
+      if (a.dataset.a === "restoreall") { for (const it of await FS.listTrash()) await FS.restore(it.path); }
+      if (a.dataset.a === "empty") { const n = (await FS.listTrash()).length; if (!n) return toast("The Recycle Bin is already empty"); if (await confirmBox(`Permanently delete ${n} item${n === 1 ? "" : "s"}?`, "Empty")) { await FS.emptyTrash(); sound("trash"); } }
+    });
+    const onFs = (e) => { if (w.el.isConnected && (!e.detail || e.detail === "/.Trash")) draw(); };
+    bus.addEventListener("fs", onFs);
+    w.onClose = () => { bus.removeEventListener("fs", onFs); return true; };
+    draw(); return w;
+  } };
+
   /* ---- Settings ---- */
   async function hashPass(p) {
     try { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("novaos:" + p)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join(""); }
@@ -788,8 +924,8 @@
       main.textContent = ""; main.scrollTop = 0;
       if (sec === "personal") {
         const custom = store.get("wpimg", null);
-        main.innerHTML = `<h2>Personalize</h2><h3>Theme</h3><div class="st-themes">${[["modern", "Modern Light"], ["modern-dark", "Modern Dark"], ["xp", "Windows XP"]].map(([k, n]) => `<button class="st-theme ${S.theme === k ? "on" : ""}" data-theme="${k}"><div class="pv pv-${k}"><i></i><b></b></div><span>${n}</span></button>`).join("")}</div>
-          <h3>Wallpaper</h3><div class="st-wps"><button class="st-wp ${S.wallpaper === "auto" ? "on" : ""}" data-wp="auto" style="background:${esc(WP[isXP() ? "hill" : S.theme === "modern-dark" ? "night" : "bloom"].css)}"><span>Theme default</span></button>${Object.entries(WP).map(([k, v]) => `<button class="st-wp ${S.wallpaper === k ? "on" : ""}" data-wp="${k}" style="background:${esc(v.css)}"><span>${esc(v.name)}</span></button>`).join("")}
+        main.innerHTML = `<h2>Personalize</h2><h3>Theme</h3><div class="st-themes">${THEMES.map(([k, n]) => `<button class="st-theme ${S.theme === k ? "on" : ""}" data-theme="${k}"><div class="pv pv-${k}"><i></i><b></b></div><span>${n}</span></button>`).join("")}</div>
+          <h3>Wallpaper</h3><div class="st-wps"><button class="st-wp ${S.wallpaper === "auto" ? "on" : ""}" data-wp="auto" style="background:${esc(WP[DEFAULT_WP[S.theme] || "bloom"].css)}"><span>Theme default</span></button>${Object.entries(WP).map(([k, v]) => `<button class="st-wp ${S.wallpaper === k ? "on" : ""}" data-wp="${k}" style="background:${esc(v.css)}"><span>${esc(v.name)}</span></button>`).join("")}
           <button class="st-wp ${S.wallpaper === "custom" ? "on" : ""} ${custom ? "" : "up"}" data-wp="custom" style="${custom ? `background:url('${custom}') center/cover` : ""}"><span>${custom ? "My picture" : "＋ Upload picture"}</span></button></div>
           <div class="st-row"><span>Use your own picture</span><button class="btn" id="st-up">Choose picture…</button></div><input type="file" accept="image/*" hidden id="st-file">
           <div class="st-row"><span>24-hour clock</span><label class="switch"><input type="checkbox" id="st-24" ${S.use24 ? "checked" : ""}><span></span></label></div>`;
@@ -812,11 +948,13 @@
         const used = await FS.usage();
         let quota = ""; try { const est = await navigator.storage.estimate(); quota = ` of about ${fmtSize(est.quota)} available`; } catch { /* no estimate */ }
         main.innerHTML = `<h2>System</h2>
+          <div class="st-row"><span>System sounds<small>Startup chime, notification and recycle sounds</small></span><label class="switch"><input type="checkbox" id="st-snd" ${S.sounds ? "checked" : ""}><span></span></label></div>
           <div class="st-row"><span>Skip the startup animation</span><label class="switch"><input type="checkbox" id="st-skip" ${S.skipBoot ? "checked" : ""}><span></span></label></div>
           <div class="st-row"><span>Files stored<small>${fmtSize(used)} used${quota}</small></span><button class="btn" id="st-files">Open Files</button></div>
           <div class="st-row"><span>Open Nova Browser full screen<small>Use the browser on its own, outside Nova OS</small></span><a class="btn" href="/" target="_top">Go to Nova Browser</a></div>
           <h3>Reset</h3><div class="st-row"><span>Reset Nova OS<small>Deletes all your files, settings and wallpaper in Nova OS</small></span><button class="btn danger" id="st-reset">Reset…</button></div>`;
         main.querySelector("#st-skip").addEventListener("change", (e) => { S.skipBoot = e.target.checked; save(); });
+        main.querySelector("#st-snd").addEventListener("change", (e) => { S.sounds = e.target.checked; save(); });
         main.querySelector("#st-files").addEventListener("click", () => launch("files", "/"));
         main.querySelector("#st-reset").addEventListener("click", async () => {
           const typed = await ask('This deletes ALL your Nova OS files and settings. Type RESET to confirm.', "", "Reset Nova OS");
@@ -825,7 +963,7 @@
           indexedDB.deleteDatabase("novaos-fs"); setTimeout(() => location.reload(), 300);
         });
       } else {
-        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.0</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Pictures, Calculator, Terminal, Clock and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
+        main.innerHTML = `<h2>About</h2><div class="st-about">${I.logo}<div><b>Nova OS 1.1</b><p>A desktop that runs in your web browser, on your own Nova server.</p><p>Apps: Nova Browser, Neon Mini Games, Files, Notepad, Paint, Music, Chat, Weather, Calendar, Sticky Notes, Pictures, Calculator, Terminal, Clock, Task Manager and Settings.</p><p>Your files and settings are saved in this browser on this computer, so they won't follow you to other devices.</p><p class="st-note">Nova Browser is powered by Scramjet and wisp by Mercury Workshop (AGPL-3.0).</p></div></div>`;
       }
     }
     w.body.querySelector(".st-side").addEventListener("click", (e) => { const b = e.target.closest("[data-s]"); if (b) show(b.dataset.s); });
@@ -839,13 +977,14 @@
 
   /* ---------------- desktop icons ---------------- */
   const iconsEl = $("#icons");
-  const DESK_APPS = ["browser", "games", "files", "notepad", "terminal", "calculator", "clock", "settings"];
+  const DESK_APPS = ["browser", "games", "files", "recycle", "chat", "paint", "music", "notepad", "weather", "calendar", "terminal", "calculator", "clock", "settings"];
   let deskSel = null;
   async function renderIcons() {
     const files = await FS.list("/Desktop").catch(() => []);
-    const items = [...DESK_APPS.map((id) => ({ kind: "app", id, name: APPS[id].name, icon: APPS[id].icon })), ...files.map((f) => ({ kind: "file", node: f, name: f.name, icon: iconFor(f) }))];
+    const trashFull = (await FS.listTrash().catch(() => [])).length > 0;
+    const items = [...DESK_APPS.filter((id) => APPS[id]).map((id) => ({ kind: "app", id, name: APPS[id].name, icon: id === "recycle" && trashFull ? I.recycleFull : APPS[id].icon })), ...files.map((f) => ({ kind: "file", node: f, name: f.name, icon: iconFor(f) }))];
     iconsEl.textContent = "";
-    const cellW = isXP() ? 84 : 88, cellH = isXP() ? 82 : 92, rows = Math.max(1, Math.floor((iconsEl.clientHeight - 8) / cellH));
+    const cellW = classic() ? 84 : 88, cellH = classic() ? 82 : 92, rows = Math.max(1, Math.floor((iconsEl.clientHeight - 8) / cellH));
     items.forEach((it, i) => {
       const b = el("button", "dicon", `<span class="ic">${it.icon}</span><span class="nm">${esc(it.name)}</span>`);
       b.style.left = 6 + Math.floor(i / rows) * cellW + "px"; b.style.top = 6 + (i % rows) * cellH + "px";
@@ -857,14 +996,14 @@
       b.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); if (e.key === "Delete" && it.kind === "file") delDesk(it.node); });
       b.addEventListener("contextmenu", (e) => {
         e.preventDefault(); e.stopPropagation(); b.click();
-        if (it.kind === "app") menu([{ label: "Open", act: open }], e.clientX, e.clientY);
+        if (it.kind === "app") menu([{ label: "Open", act: open }, ...(it.id === "recycle" ? [{ label: "Empty Recycle Bin", act: async () => { if ((await FS.listTrash()).length && await confirmBox("Permanently delete everything in the Recycle Bin?", "Empty")) { await FS.emptyTrash(); sound("trash"); } } }] : [])], e.clientX, e.clientY);
         else menu([{ label: "Open", act: open }, "-", { label: "Rename", act: async () => { const n = await ask("New name:", it.name, "Rename"); if (n && n !== it.name) { try { await FS.move(it.node.path, FS.join("/Desktop", n.replace(/[\\/]/g, "-"))); } catch (er) { toast(er.message); } } } }, { label: "Delete", act: () => delDesk(it.node) }, ...(it.node.type === "file" ? [{ label: "Download to my computer", act: async () => downloadNode(await FS.read(it.node.path)) }] : [])], e.clientX, e.clientY);
       });
       iconsEl.appendChild(b);
     });
   }
-  async function delDesk(node) { if (await confirmBox(`Delete "${node.name}"? This can't be undone.`, "Delete")) FS.remove(node.path); }
-  on("fs", (dir) => { if (dir === "/Desktop" || dir === "/") renderIcons(); });
+  async function delDesk(node) { const tp = await FS.trash(node.path); sound("trash"); toast(`"${node.name}" moved to the Recycle Bin`, null, { action: { label: "Undo", fn: () => FS.restore(tp) } }); }
+  on("fs", (dir) => { if (dir === "/Desktop" || dir === "/" || dir === "/.Trash") renderIcons(); });
   const deskFile = el("input"); deskFile.type = "file"; deskFile.multiple = true; deskFile.hidden = true; document.body.appendChild(deskFile);
   deskFile.addEventListener("change", () => { uploadFiles(deskFile.files, "/Desktop"); deskFile.value = ""; });
   $("#desktop").addEventListener("contextmenu", (e) => {
@@ -874,6 +1013,9 @@
       { label: "New folder", act: async () => { const n = await ask("Folder name:", "New folder", "New folder"); if (n) FS.mkdir(await FS.unique("/Desktop", n.replace(/[\\/]/g, "-"))); } },
       { label: "New text document", act: async () => { let n = await ask("File name:", "New text file.txt", "New file"); if (!n) return; if (!/\.[a-z0-9]+$/i.test(n)) n += ".txt"; const p = await FS.unique("/Desktop", n.replace(/[\\/]/g, "-")); await FS.write(p, ""); launch("notepad", p); } },
       { label: "Upload files to desktop…", act: () => deskFile.click() },
+      "-",
+      ...(NOS.widgetTypes.note ? [{ label: "New sticky note", act: () => NOS.addWidget("note", e.clientX, e.clientY) }] : []),
+      ...Object.entries(NOS.widgetTypes).filter(([k]) => k !== "note").map(([k, t]) => ({ label: "Add " + t.name + " widget", act: () => NOS.addWidget(k, e.clientX, e.clientY) })),
       "-",
       { label: "Change wallpaper", act: () => launch("settings", "personal") },
       { label: "Open Terminal", act: () => launch("terminal") },
@@ -887,7 +1029,7 @@
   window.addEventListener("resize", () => renderIcons());
 
   /* ---------------- taskbar & start menu ---------------- */
-  const tbar = $("#taskbar"), startEl = $("#startmenu");
+  const tbar = $("#taskbar"), startEl = $("#startmenu"), actionEl = $("#action");
   function taskClick(id) {
     const list = wins.filter((w) => w.app === id);
     if (!list.length) return launch(id);
@@ -895,11 +1037,17 @@
     if (focused === top && !top.min) { if (list.length > 1) { const next = list.find((w) => w !== top); focusWin(next); } else minimize(top); }
     else focusWin(top);
   }
+  const unread = () => notes.filter((n) => !n.read).length;
+  function trayHtml(now, cls) {
+    const n = unread();
+    return `<button class="tr-quick" title="Quick settings & notifications"><span class="tr-ic">🌐</span><span class="tr-ic">${S.volume == 0 ? "🔇" : S.volume < 40 ? "🔈" : "🔊"}</span>${S.dnd ? '<span class="tr-ic" title="Do not disturb">🌙</span>' : ""}${n ? `<span class="tr-badge">${n > 9 ? "9+" : n}</span>` : ""}</button>` +
+      (cls === "classic" ? `<span class="tr-time">${timeStr(now)}</span>` : `<button class="tr-clock"><span>${timeStr(now)}</span><span>${now.toLocaleDateString()}</span></button>`);
+  }
   function renderTaskbar() {
     tbar.textContent = "";
     const now = new Date();
-    if (isXP()) {
-      const start = el("button", "xp-start", `${I.logo}<i>start</i>`); start.addEventListener("click", toggleStart); tbar.appendChild(start);
+    if (classic()) {
+      const start = el("button", "xp-start", S.theme === "retro" ? `${I.logo}<b>Start</b>` : `${I.logo}<i>start</i>`); start.addEventListener("click", toggleStart); tbar.appendChild(start);
       const ql = el("div", "xp-quick"); for (const id of ["browser", "files", "games"]) { const b = el("button", "", APPS[id].icon); b.title = APPS[id].name; b.addEventListener("click", () => launch(id)); ql.appendChild(b); } tbar.appendChild(ql);
       const tasks = el("div", "xp-tasks");
       for (const w of wins) {
@@ -909,13 +1057,14 @@
         tasks.appendChild(b);
       }
       tbar.appendChild(tasks);
-      const tray = el("div", "xp-tray", `<span class="tr-ic" title="Nova server">🌐</span><span class="tr-ic" title="Volume">🔊</span><span class="tr-time">${timeStr(now)}</span>`);
-      tray.querySelector(".tr-time").addEventListener("click", () => launch("clock")); tbar.appendChild(tray);
+      const tray = el("div", "xp-tray", trayHtml(now, "classic"));
+      tbar.appendChild(tray);
     } else {
       const mid = el("div", "tb-mid");
       const start = el("button", "tb-btn tb-start", I.logo); start.title = "Start"; start.addEventListener("click", toggleStart); mid.appendChild(start);
       const search = el("button", "tb-btn tb-search", I.search); search.title = "Search"; search.addEventListener("click", () => { toggleStart(true); setTimeout(() => startEl.querySelector("input")?.focus(), 30); }); mid.appendChild(search);
-      const ids = [...PINNED.slice(0, 5), ...[...new Set(wins.map((w) => w.app))].filter((a) => !PINNED.slice(0, 5).includes(a))];
+      const pins = PINNED.slice(0, 5).filter((id) => APPS[id]);
+      const ids = [...pins, ...[...new Set(wins.map((w) => w.app))].filter((a) => !pins.includes(a))];
       for (const id of ids) {
         const mine = wins.filter((w) => w.app === id), act = focused && focused.app === id && !focused.min;
         const b = el("button", "tb-btn tb-app" + (mine.length ? " run" : "") + (act ? " act" : ""), (APPS[id] || {}).icon || ""); b.title = (APPS[id] || {}).name + (mine.length > 1 ? ` (${mine.length} windows)` : "");
@@ -924,28 +1073,84 @@
         mid.appendChild(b);
       }
       tbar.appendChild(mid);
-      const tray = el("div", "tb-tray", `<span class="tr-ic" title="Nova server">🌐</span><span class="tr-ic" title="Volume">🔊</span><button class="tr-clock"><span>${timeStr(now)}</span><span>${now.toLocaleDateString()}</span></button>`);
-      tray.querySelector(".tr-clock").addEventListener("click", () => launch("clock")); tbar.appendChild(tray);
+      const tray = el("div", "tb-tray", trayHtml(now, "modern"));
+      tbar.appendChild(tray);
     }
+    tbar.querySelector(".tr-quick").addEventListener("click", (e) => { e.stopPropagation(); toggleAction(); });
+    tbar.querySelector(".tr-clock, .tr-time").addEventListener("click", () => launch("clock"));
   }
   setInterval(() => { const t = $(".tr-time, .tr-clock span"); if (t && t.textContent !== timeStr(new Date())) renderTaskbar(); }, 1000);
 
+  /* ---------------- action center (quick settings + notifications) ---------------- */
+  function applyScreen() {
+    let ov = $("#screen");
+    ov.style.background = `rgba(0,0,0,${(100 - (S.bright || 100)) / 100 * 0.75})`;
+    $("#nightlight").style.opacity = S.night ? "1" : "0";
+  }
+  function toggleAction(force) {
+    if (!actionEl.hidden && force !== true) return hideAction();
+    hideStart(); hideMenu(); renderAction(); actionEl.hidden = false;
+    notes.forEach((n) => (n.read = true)); store.set("notes", notes); renderTaskbar();
+  }
+  function hideAction() { actionEl.hidden = true; }
+  function renderAction() {
+    const darkOk = ["modern", "modern-dark"].includes(S.theme);
+    const tile = (id, ic, label, on, dis) => `<button class="qa-tile ${on ? "on" : ""}" data-q="${id}" ${dis ? "disabled" : ""}><span>${ic}</span>${label}</button>`;
+    actionEl.innerHTML = `<div class="ac-notes"><div class="ac-h"><b>Notifications</b>${notes.length ? '<button class="ac-clear">Clear all</button>' : ""}</div>
+        <div class="ac-list">${notes.length ? notes.map((n) => `<div class="ac-n" data-id="${n.id}"><span class="ac-ic">${n.app && APPS[n.app] ? APPS[n.app].icon : I.bell}</span><div><b>${esc(n.title)}</b><span>${esc(n.msg)}</span><small>${new Date(n.t).toLocaleString([], { hour: "numeric", minute: "2-digit", month: "short", day: "numeric" })}</small></div><button class="ac-x" title="Dismiss">${I.close}</button></div>`).join("") : '<div class="ac-empty">No new notifications</div>'}</div></div>
+      <div class="ac-quick"><div class="qa-tiles">
+        ${tile("dark", "🌗", "Dark mode", S.theme === "modern-dark", !darkOk)}${tile("dnd", "🌙", "Do not disturb", S.dnd)}${tile("night", "🔆", "Night light", S.night)}${tile("snd", "🔔", "Sounds", S.sounds)}
+        ${tile("wp", "🖼️", "Next wallpaper", false)}${tile("set", "⚙️", "All settings", false)}</div>
+        <label class="qa-slider"><span>${S.volume == 0 ? "🔇" : "🔊"}</span><input type="range" min="0" max="100" value="${S.volume}" data-s="volume"><b>${S.volume}</b></label>
+        <label class="qa-slider"><span>☀️</span><input type="range" min="35" max="100" value="${S.bright}" data-s="bright"><b>${S.bright}</b></label>
+        <div class="qa-foot"><span>${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</span></div></div>`;
+    actionEl.querySelector(".ac-clear")?.addEventListener("click", () => { notes = []; store.set("notes", notes); renderAction(); renderTaskbar(); });
+    $$(".ac-n", actionEl).forEach((n) => n.addEventListener("click", (e) => {
+      const it = notes.find((x) => x.id === n.dataset.id);
+      if (e.target.closest(".ac-x")) { notes = notes.filter((x) => x !== it); store.set("notes", notes); renderAction(); return; }
+      if (it && it.app && APPS[it.app]) { hideAction(); launch(it.app); }
+    }));
+    $$("[data-q]", actionEl).forEach((b) => b.addEventListener("click", () => {
+      const q = b.dataset.q;
+      if (q === "dark") { S.theme = S.theme === "modern-dark" ? "modern" : "modern-dark"; save(); applyTheme(); }
+      if (q === "dnd") { S.dnd = !S.dnd; save(); renderTaskbar(); }
+      if (q === "night") { S.night = !S.night; save(); applyScreen(); }
+      if (q === "snd") { S.sounds = !S.sounds; save(); }
+      if (q === "wp") { const keys = Object.keys(WP), i = keys.indexOf(S.wallpaper); S.wallpaper = keys[(i + 1) % keys.length]; save(); applyTheme(); }
+      if (q === "set") { hideAction(); launch("settings"); return; }
+      renderAction();
+    }));
+    $$("[data-s]", actionEl).forEach((r) => r.addEventListener("input", () => {
+      S[r.dataset.s] = +r.value; r.nextElementSibling.textContent = r.value; save();
+      if (r.dataset.s === "bright") applyScreen();
+      if (r.dataset.s === "volume") { emit("volume"); r.previousElementSibling.textContent = S.volume == 0 ? "🔇" : "🔊"; }
+    }));
+    $$("[data-s='volume']", actionEl).forEach((r) => r.addEventListener("change", () => { renderTaskbar(); sound("ding"); }));
+  }
+  document.addEventListener("pointerdown", (e) => { if (!actionEl.hidden && !actionEl.contains(e.target) && !e.target.closest(".tr-quick")) hideAction(); });
+
   function toggleStart(forceOpen) {
     if (!startEl.hidden && forceOpen !== true) return hideStart();
-    hideMenu(); renderStart(); startEl.hidden = false; OS.classList.add("start-open");
+    hideMenu(); hideAction(); renderStart(); startEl.hidden = false; OS.classList.add("start-open");
   }
   function hideStart() { if (startEl.hidden) return; startEl.hidden = true; OS.classList.remove("start-open"); }
+  function powerMenu(x, y) { menu([{ label: "Lock", act: () => showLogin(true) }, { label: "Sign out", act: signOut }, "-", { label: "Restart", act: restart }], x, y); }
   function renderStart() {
     const apps = Object.entries(APPS).filter(([, a]) => !a.hidden);
-    if (isXP()) {
+    if (S.theme === "retro") {
+      startEl.innerHTML = `<div class="rs-band"><span>Nova<b>98</b></span></div><div class="rs-items">
+        ${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}<hr>
+        <button data-dir="/Documents">${I.folder}<span>Documents</span></button><button data-app="settings">${I.settings}<span>Settings</span></button><button data-app="terminal">${I.terminal}<span>Run…</span></button><hr>
+        <button data-p="lock">🔑<span>Log Off ${esc(S.user)}…</span></button><button data-p="restart">⏻<span>Shut Down…</span></button></div>`;
+    } else if (isXP()) {
       startEl.innerHTML = `<div class="xs-head"><div class="avatar">${esc(S.avatar)}</div><b>${esc(S.user)}</b></div>
         <div class="xs-cols"><div class="xs-left">${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>
-        <div class="xs-right"><button data-dir="/Documents">${I.folder}<span>My Documents</span></button><button data-dir="/Pictures">${I.folder}<span>My Pictures</span></button><button data-dir="/Music">${I.folder}<span>My Music</span></button><button data-dir="/">${I.pc}<span>My Computer</span></button><hr><button data-app="settings">${I.settings}<span>Control Panel</span></button><button data-app="terminal">${I.terminal}<span>Command Prompt</span></button></div></div>
+        <div class="xs-right"><button data-dir="/Documents">${I.folder}<span>My Documents</span></button><button data-dir="/Pictures">${I.folder}<span>My Pictures</span></button><button data-dir="/Music">${I.folder}<span>My Music</span></button><button data-dir="/">${I.pc}<span>My Computer</span></button><button data-app="recycle">${I.recycle}<span>Recycle Bin</span></button><hr><button data-app="settings">${I.settings}<span>Control Panel</span></button><button data-app="terminal">${I.terminal}<span>Command Prompt</span></button></div></div>
         <div class="xs-foot"><button data-p="lock">🔒 Log Off</button><button data-p="restart">⏻ Turn Off</button></div>`;
     } else {
       startEl.innerHTML = `<div class="ms-search">${I.search}<input placeholder="Search apps and files" spellcheck="false"></div>
         <div class="ms-body"><div class="ms-h">Pinned</div><div class="ms-grid">${apps.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("")}</div>
-        <div class="ms-h">Folders</div><div class="ms-folders">${["Desktop", "Documents", "Pictures", "Downloads"].map((n) => `<button data-dir="/${n}">${I.folder}<span>${n}</span></button>`).join("")}</div><div class="ms-results" hidden></div></div>
+        <div class="ms-h">Folders</div><div class="ms-folders">${["Desktop", "Documents", "Pictures", "Music"].map((n) => `<button data-dir="/${n}">${I.folder}<span>${n}</span></button>`).join("")}</div><div class="ms-results" hidden></div></div>
         <div class="ms-foot"><button class="ms-user" data-app="settings" data-sec="account"><span class="avatar">${esc(S.avatar)}</span>${esc(S.user)}</button><button class="ms-power" title="Power">${I.power}</button></div>`;
       const input = startEl.querySelector("input");
       input.addEventListener("input", async () => {
@@ -953,13 +1158,13 @@
         const show = !!q; res.hidden = !show; startEl.querySelector(".ms-grid").hidden = show; $$(".ms-h, .ms-folders", startEl).forEach((x) => (x.hidden = show));
         if (!show) return;
         const appHits = apps.filter(([, a]) => a.name.toLowerCase().includes(q));
-        const fileHits = (await FS.all()).filter((f) => f.name.toLowerCase().includes(q)).slice(0, 12);
+        const fileHits = (await FS.all()).filter((f) => !f.path.startsWith("/.") && f.name.toLowerCase().includes(q)).slice(0, 12);
         res.innerHTML = (appHits.length ? `<div class="ms-h">Apps</div>` + appHits.map(([id, a]) => `<button data-app="${id}">${a.icon}<span>${esc(a.name)}</span></button>`).join("") : "") +
           (fileHits.length ? `<div class="ms-h">Files</div>` + fileHits.map((f) => `<button data-path="${esc(f.path)}">${iconFor(f)}<span>${esc(f.name)}<small>${esc(f.path)}</small></span></button>`).join("") : "") +
           (!appHits.length && !fileHits.length ? `<div class="ms-none">Nothing found. Press Enter to search the web for “${esc(input.value)}”.</div>` : "");
       });
       input.addEventListener("keydown", (e) => { if (e.key === "Enter") { const first = startEl.querySelector(".ms-results button"); if (first) first.click(); else if (input.value.trim()) launch("browser", input.value.trim()); } });
-      startEl.querySelector(".ms-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); menu([{ label: "Lock", act: () => showLogin(true) }, { label: "Sign out", act: signOut }, "-", { label: "Restart", act: restart }], r.left - 40, r.top - 110); });
+      startEl.querySelector(".ms-power").addEventListener("click", (e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); powerMenu(r.left - 40, r.top - 110); });
     }
     startEl.onclick = (e) => {
       const b = e.target.closest("button"); if (!b) return;
@@ -977,23 +1182,34 @@
   function boot() {
     return new Promise((res) => {
       bootEl.hidden = false;
-      bootEl.className = isXP() ? "boot-xp" : "boot-modern";
-      bootEl.innerHTML = isXP()
+      bootEl.className = S.theme === "retro" ? "boot-retro" : isXP() ? "boot-xp" : "boot-modern" + (S.theme === "neon" ? " neon" : "");
+      bootEl.innerHTML = S.theme === "retro"
+        ? `<div class="br-sky"></div><div class="br-logo">${I.logo}<div>Nova<b>98</b></div></div><div class="br-bar"></div>`
+        : isXP()
         ? `<div class="bx-logo">${I.logo}<div><b>Nova</b><span>OS</span><sup>xp</sup></div></div><div class="bx-bar"><i></i><i></i><i></i></div><div class="bx-copy">Nova OS · runs in your browser</div>`
         : `<div class="bm-logo">${I.logo}</div><div class="bm-dots">${"<i></i>".repeat(5)}</div>`;
-      const time = S.skipBoot ? 400 : isXP() ? 3200 : 2400;
+      const time = S.skipBoot ? 400 : classic() ? 3200 : 2400;
       setTimeout(() => { bootEl.classList.add("fade"); setTimeout(() => { bootEl.hidden = true; bootEl.classList.remove("fade"); res(); }, 450); }, time);
     });
   }
   function showLogin(lock) {
     hideStart(); hideMenu();
     return new Promise((res) => {
-      loginEl.hidden = false; loginEl.className = isXP() ? "login-xp" : "login-modern";
+      loginEl.hidden = false; loginEl.className = S.theme === "retro" ? "login-retro" : isXP() ? "login-xp" : "login-modern" + (S.theme === "neon" ? " neon" : "");
       loginEl.style.setProperty("--wp", wallpaperCss());
       const needPass = !!S.pass;
-      const finish = () => { loginEl.classList.add("fade"); setTimeout(() => { loginEl.hidden = true; loginEl.classList.remove("fade"); res(); }, 350); if (!lock) setTimeout(() => toast(`Welcome, ${S.user}! 👋`), 600); };
-      const tryPass = async (input, err) => { if (!needPass) return finish(); if ((await hashPass(input.value)) === S.pass) finish(); else { err.textContent = "That password isn't right. Try again."; input.value = ""; input.focus(); loginEl.querySelector(".lg-card, .lx-user")?.classList.add("shake"); setTimeout(() => loginEl.querySelector(".shake")?.classList.remove("shake"), 400); } };
-      if (isXP()) {
+      const finish = () => { loginEl.classList.add("fade"); setTimeout(() => { loginEl.hidden = true; loginEl.classList.remove("fade"); res(); }, 350); if (!lock) { sound("start"); setTimeout(() => toast(`Welcome, ${S.user}! 👋`), 600); } };
+      const tryPass = async (input, err) => { if (!needPass) return finish(); if ((await hashPass(input.value)) === S.pass) finish(); else { err.textContent = "That password isn't right. Try again."; input.value = ""; input.focus(); loginEl.querySelector(".lg-card, .lx-user, .lr-dlg")?.classList.add("shake"); setTimeout(() => loginEl.querySelector(".shake")?.classList.remove("shake"), 400); } };
+      if (S.theme === "retro") {
+        loginEl.innerHTML = `<div class="lr-dlg"><div class="lr-title">Welcome to Nova 98</div><div class="lr-body"><div class="lr-ic">🔑</div><div class="lr-form"><p>Type your password to log on to Nova.</p>
+          <label>User name: <input value="${esc(S.user)}" readonly></label><label>Password: <input type="password" class="lr-pass" ${needPass ? "" : 'placeholder="(no password)"'} autocomplete="current-password"></label><small class="lr-err"></small></div>
+          <div class="lr-btns"><button class="lr-ok">OK</button><button class="lr-cancel">Restart</button></div></div></div>`;
+        const inp = loginEl.querySelector(".lr-pass");
+        loginEl.querySelector(".lr-ok").addEventListener("click", () => tryPass(inp, loginEl.querySelector(".lr-err")));
+        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") tryPass(inp, loginEl.querySelector(".lr-err")); });
+        loginEl.querySelector(".lr-cancel").addEventListener("click", () => { loginEl.hidden = true; restart(); });
+        setTimeout(() => inp.focus(), 50);
+      } else if (isXP()) {
         loginEl.innerHTML = `<div class="lx-top"></div><div class="lx-mid"><div class="lx-left"><div class="bx-logo small">${I.logo}<div><b>Nova</b><span>OS</span><sup>xp</sup></div></div><p>To begin, click your user name</p></div><div class="lx-sep"></div>
           <div class="lx-right"><button class="lx-user"><div class="avatar">${esc(S.avatar)}</div><div><b>${esc(S.user)}</b>${needPass ? `<form class="lx-pass" hidden><small>Type your password</small><div><input type="password" autocomplete="current-password"><button class="lx-go" title="Go">➜</button></div><small class="lx-err"></small></form>` : ""}</div></button></div></div>
           <div class="lx-bot"><button class="lx-off">⏻ Restart Nova OS</button><span>After you sign in, you can add or change your password in Settings.</span></div>`;
@@ -1024,18 +1240,70 @@
     hideStart(); await boot(); await showLogin();
   }
 
+  /* ---------------- desktop widgets ---------------- */
+  const widgetLayer = $("#widgets");
+  const widgetTypes = {}; // registered by os-extra.js: { name, w, h, resizable, render(box, data, save) -> cleanup }
+  let widgets = store.get("widgets", null);
+  const saveWidgets = () => store.set("widgets", widgets || []);
+  const cleanups = new Map();
+  function renderWidgets() {
+    for (const fn of cleanups.values()) { try { fn && fn(); } catch { /* ignore */ } }
+    cleanups.clear(); widgetLayer.textContent = "";
+    for (const wd of widgets || []) {
+      const t = widgetTypes[wd.type]; if (!t) continue;
+      const box = el("div", "widget w-" + wd.type + (t.resizable ? " resizable" : ""));
+      const W = widgetLayer.clientWidth || innerWidth, H = widgetLayer.clientHeight || innerHeight;
+      wd.x = Math.max(0, Math.min(W - 60, wd.x)); wd.y = Math.max(0, Math.min(H - 40, wd.y));
+      Object.assign(box.style, { left: wd.x + "px", top: wd.y + "px", width: (wd.w || t.w) + "px", height: (wd.h || t.h) + "px" });
+      const body = el("div", "w-body"); box.appendChild(body);
+      const x = el("button", "w-close", I.close); x.title = "Remove widget"; box.appendChild(x);
+      x.addEventListener("click", () => { widgets = widgets.filter((o) => o !== wd); saveWidgets(); renderWidgets(); });
+      box.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || e.target.closest("textarea, input, button, select, a, .w-nodrag")) return;
+        const r = box.getBoundingClientRect(); if (t.resizable && e.clientX > r.right - 16 && e.clientY > r.bottom - 16) return;
+        e.preventDefault(); box.setPointerCapture(e.pointerId); box.classList.add("drag");
+        const s0 = { x: e.clientX, y: e.clientY, l: wd.x, t: wd.y };
+        const mv = (ev) => { wd.x = Math.max(0, s0.l + ev.clientX - s0.x); wd.y = Math.max(0, s0.t + ev.clientY - s0.y); box.style.left = wd.x + "px"; box.style.top = wd.y + "px"; };
+        const up = () => { box.removeEventListener("pointermove", mv); box.removeEventListener("pointerup", up); box.classList.remove("drag"); saveWidgets(); };
+        box.addEventListener("pointermove", mv); box.addEventListener("pointerup", up);
+      });
+      if (t.resizable) { let rt = 0; new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (!box.isConnected) return; wd.w = box.offsetWidth; wd.h = box.offsetHeight; saveWidgets(); }, 300); }).observe(box); }
+      widgetLayer.appendChild(box);
+      cleanups.set(wd, t.render(body, wd, saveWidgets, box));
+    }
+  }
+  function addWidget(type, x, y, extra) {
+    const t = widgetTypes[type]; if (!t) return;
+    const r = widgetLayer.getBoundingClientRect();
+    const wd = Object.assign({ id: Math.random().toString(36).slice(2), type, x: Math.max(0, (x || r.width / 2) - r.left - t.w / 2), y: Math.max(0, (y || r.height / 3) - r.top - 20) }, extra || {});
+    widgets = (widgets || []).concat([wd]); saveWidgets(); renderWidgets();
+    return wd;
+  }
+  window.addEventListener("resize", () => renderWidgets());
+
+  /* ---------------- shared API for os-extra.js ---------------- */
+  const NOS = {
+    S, save, FS, APPS, I, WP, el, $, $$, esc, store, launch, openWindow, focusWin, minimize, closeWin, wins, get focused() { return focused; },
+    menu, hideMenu, dialog, ask, confirmBox, fileDialog, toast, notify, sound, beep, kindOf, iconFor, fmtSize, timeStr, openPath, downloadNode, uploadFiles,
+    on, emit, bus, widgetTypes, addWidget, renderWidgets, classic, isXP, applyTheme, setCustomWallpaper, extOf, get widgets() { return widgets; },
+  };
+  window.NOS = NOS;
+
   /* ---------------- start up ---------------- */
   (async () => {
     OS.dataset.theme = S.theme;
     $("#wallpaper").style.background = wallpaperCss();
+    applyScreen();
     try { await FS.seed(); } catch (e) { console.warn("file system unavailable", e); }
     renderTaskbar();
     await boot();
     renderIcons();
     await showLogin();
     renderIcons();
+    if (widgets === null) { widgets = []; if (widgetTypes.clock) addWidget("clock", innerWidth - 150, 90); }
+    renderWidgets();
   })();
 
   // hook for automated tests
-  window.__novaos = { S, FS, APPS, launch, wins, applyTheme, save, openPath, get focused() { return focused; } };
+  window.__novaos = { S, FS, APPS, launch, wins, applyTheme, save, openPath, notify, addWidget, applySnap, get focused() { return focused; }, get widgets() { return widgets; } };
 })();

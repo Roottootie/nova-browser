@@ -17,6 +17,7 @@
     "@mercuryworkshop/libcurl-transport": "^1.5.2",
     "@mercuryworkshop/scramjet": "https://github.com/MercuryWorkshop/scramjet/releases/download/v1.1.0/mercuryworkshop-scramjet-1.1.0.tgz",
     "@mercuryworkshop/wisp-js": "^0.4.1",
+    "@supabase/supabase-js": "^2.120.0",
     "fastify": "^5.7.4",
     "html2canvas": "^1.4.1",
     "ws": "^8.18.3"

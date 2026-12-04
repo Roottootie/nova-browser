@@ -13,6 +13,7 @@ import { createRequire } from "node:module";
 import { dirname } from "node:path";
 const require = createRequire(import.meta.url);
 const html2canvasPath = dirname(require.resolve("html2canvas/dist/html2canvas.min.js"));
+const supabasePath = dirname(require.resolve("@supabase/supabase-js/dist/umd/supabase.js"));
 
 const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
 
@@ -88,6 +89,7 @@ fastify.register(fastifyStatic, { root: scramjetPath, prefix: "/scram/", decorat
 fastify.register(fastifyStatic, { root: libcurlPath, prefix: "/libcurl/", decorateReply: false });
 fastify.register(fastifyStatic, { root: baremuxPath, prefix: "/baremux/", decorateReply: false });
 fastify.register(fastifyStatic, { root: html2canvasPath, prefix: "/vendor/", decorateReply: false });
+fastify.register(fastifyStatic, { root: supabasePath, prefix: "/vendor/supabase/", decorateReply: false });
 fastify.setNotFoundHandler((req, reply) => reply.code(404).type("text/plain").send("Not found"));
 
 const shutdown = () => { fastify.close(); process.exit(0); };

@@ -128,25 +128,41 @@ If a site can't be reached, you can play **Star Jump** while you wait.
 ---
 
 ## Nova OS
-Nova OS is a desktop that runs in the page: windows, a taskbar, a start menu, wallpapers,
+Nova OS is a desktop that runs in the page: windows, a taskbar, a start menu, widgets,
 and a boot and sign-in screen. Open it at **your-link/os/**, for example
 `https://nova-browser-xxxx.onrender.com/os/`, or pick **Open Nova OS** in the browser's ⋮ menu.
 
-- **Looks:** Modern Light, Modern Dark and Windows XP (change it in Settings → Personalize)
+- **Looks:** Modern Light, Modern Dark, Windows XP, Retro 98 and Neon (change it in Settings → Personalize)
 - **Apps:**
   - Nova Browser
   - Neon Mini Games
-  - Files: folders, uploads and downloads
+  - Chat: rooms with friends
+  - Files
+  - Recycle Bin
   - Notepad
+  - Paint
+  - Music
   - Pictures
+  - Weather
+  - Calendar: with reminders
+  - Sticky Notes
   - Calculator
   - Terminal: type `help` to see its commands
   - Clock: alarms, a timer and a stopwatch
+  - Task Manager
   - Settings
+- **Desktop:**
+  - Right-click to add a sticky note, or a clock, weather or calendar widget.
+  - Drag a window to the screen edge to snap it to half or a quarter of the screen, or
+    drag it to the top to maximize it. Ctrl+Alt+arrows snap windows too.
+- **Quick settings:** click the 🌐🔊 icons in the taskbar for notifications, dark mode,
+  do not disturb, night light, volume and brightness.
+- **Chat:** make a room and send the 6-letter code to a friend. Everyone needs to open Nova OS
+  on your Nova link. Chat uses the same Supabase project as the online games, and
+  messages are only kept on each person's computer.
 - **Account:** set your name, picture and an optional sign-in password in Settings → Account.
   This password only protects the Nova OS screen. It isn't real security.
-- Your files and settings are saved in the browser on that computer, so they don't sync
-  between devices.
+- Your files and settings are saved in the browser on that computer.
 
 ---
 

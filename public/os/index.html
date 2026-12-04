@@ -6,20 +6,25 @@
   <title>Nova OS</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/os/os.css">
+  <script src="/vendor/supabase/supabase.js" defer></script>
   <script src="/os/os.js" defer></script>
+  <script src="/os/os-extra.js" defer></script>
 </head>
 <body>
 <div id="os" data-theme="modern">
   <div id="desktop">
     <div id="wallpaper"></div>
     <div id="icons"></div>
-    <div id="windows"></div>
+    <div id="widgets"></div>
+    <div id="windows"><div id="snap" hidden></div></div>
   </div>
   <div id="taskbar"></div>
   <div id="startmenu" hidden></div>
+  <div id="action" hidden></div>
   <div id="ctx" class="menu" hidden></div>
   <div id="toasts"></div>
   <div id="modals"></div>
+  <div id="screen"></div><div id="nightlight"></div>
   <div id="login" hidden></div>
   <div id="boot" hidden></div>
 </div>
