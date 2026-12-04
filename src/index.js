@@ -9,6 +9,10 @@ import fastifyStatic from "@fastify/static";
 import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
 import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
+import { createRequire } from "node:module";
+import { dirname } from "node:path";
+const require = createRequire(import.meta.url);
+const html2canvasPath = dirname(require.resolve("html2canvas/dist/html2canvas.min.js"));
 
 const publicPath = fileURLToPath(new URL("../public/", import.meta.url));
 
@@ -40,8 +44,11 @@ const fastify = Fastify({
   serverFactory: (handler) =>
     createServer()
       .on("request", (req, res) => {
-        res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
-        res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+        // isolation headers are only needed by the browser page, not by Nova OS or the games
+        if (!/^\/(os|games)(\/|$|\?)/.test(req.url)) {
+          res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+          res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
+        }
         handler(req, res);
       })
       .on("upgrade", (req, socket, head) => {
@@ -60,13 +67,17 @@ fastify.addHook("onRequest", async (req, reply) => {
 });
 
 fastify.get("/healthz", async () => ({ ok: true }));
+fastify.get("/os", async (req, reply) => reply.redirect("/os/"));
+fastify.get("/games", async (req, reply) => reply.redirect("/games/"));
 
 fastify.post("/login", async (req, reply) => {
   const pw = String((req.body && req.body.password) || "");
   const a = createHash("sha256").update("nova:" + pw).digest("hex");
   if (PASSWORD && a === TOKEN) {
-    const secure = (req.headers["x-forwarded-proto"] || "").includes("https") ? "; Secure" : "";
-    reply.header("Set-Cookie", `${COOKIE}=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure}`);
+    // On https use SameSite=None so the password also works when Nova is shown inside another page (nova-browser.html)
+    const https = (req.headers["x-forwarded-proto"] || "").includes("https");
+    const flags = https ? "SameSite=None; Secure; Partitioned" : "SameSite=Lax";
+    reply.header("Set-Cookie", `${COOKIE}=${TOKEN}; Path=/; HttpOnly; Max-Age=31536000; ${flags}`);
     return reply.redirect("/");
   }
   return reply.redirect("/login.html?wrong=1");
@@ -76,6 +87,7 @@ fastify.register(fastifyStatic, { root: publicPath, decorateReply: true });
 fastify.register(fastifyStatic, { root: scramjetPath, prefix: "/scram/", decorateReply: false });
 fastify.register(fastifyStatic, { root: libcurlPath, prefix: "/libcurl/", decorateReply: false });
 fastify.register(fastifyStatic, { root: baremuxPath, prefix: "/baremux/", decorateReply: false });
+fastify.register(fastifyStatic, { root: html2canvasPath, prefix: "/vendor/", decorateReply: false });
 fastify.setNotFoundHandler((req, reply) => reply.code(404).type("text/plain").send("Not found"));
 
 const shutdown = () => { fastify.close(); process.exit(0); };

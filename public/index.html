@@ -6,19 +6,22 @@
   <title>Nova Browser</title>
   <link rel="icon" href="/favicon.svg">
   <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/themes.css">
   <script src="/scram/scramjet.all.js"></script>
   <script src="/baremux/index.js"></script>
+  <script src="/vendor/html2canvas.min.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
 <div id="app">
-  <!-- Retro title bar (only shown in the Retro 98 theme) -->
+  <!-- Title bar (shown in the Retro 98 and Windows XP themes) -->
   <div id="titlebar">
     <img src="/favicon.svg" alt="" class="tb-ico">
     <span id="titletext">Nova Navigator</span>
     <div class="winbtns">
-      <button class="winbtn" data-act="fullscreen" title="Full screen"><svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="1" width="8" height="2" fill="currentColor"/></svg></button>
-      <button class="winbtn" data-act="close-tab" title="Close tab"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      <button class="winbtn wb-min" data-act="new-tab" title="New tab"><svg viewBox="0 0 10 10"><path d="M5 1.5v7M1.5 5h7" stroke="currentColor" stroke-width="1.8"/></svg></button>
+      <button class="winbtn wb-max" data-act="fullscreen" title="Full screen"><svg viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="7" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="1" width="8" height="2" fill="currentColor"/></svg></button>
+      <button class="winbtn wb-close" data-act="close-tab" title="Close tab"><svg viewBox="0 0 10 10"><path d="M2 2l6 6M8 2l-6 6" stroke="currentColor" stroke-width="1.8"/></svg></button>
     </div>
   </div>
 
@@ -38,27 +41,51 @@
       <div id="omni">
         <span id="omni-ico"></span>
         <input id="addr" type="text" spellcheck="false" autocomplete="off" placeholder="Search or type a web address">
+        <button id="b-zoom" class="omni-btn" title="Zoom (click to reset)" hidden></button>
+        <button id="b-star" class="omni-btn" title="Bookmark this page (Ctrl+D)"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.5 6 .7-4.5 4.1 1.2 5.9L12 16.8l-5.3 2.9 1.2-5.9-4.5-4.1 6-.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>
       </div>
+      <button id="b-go" title="Go"><svg viewBox="0 0 24 24"><path d="M5 12h12M12 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Go</button>
     </div>
     <div id="throbber" title="Nova Navigator"><div class="orb"><span>N</span></div></div>
     <button class="tb" id="b-menu" title="Menu"><svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/></svg><span class="tb-label">Menu</span></button>
+  </div>
+  <div id="bookbar" hidden></div>
+  <div id="findbar" hidden>
+    <input id="find-in" placeholder="Find on page" spellcheck="false" autocomplete="off">
+    <span id="find-count"></span>
+    <button id="find-prev" title="Previous (Shift+Enter)"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="find-next" title="Next (Enter)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <button id="find-close" title="Close (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </div>
   <div id="progress"><div></div></div>
 
   <div id="views"></div>
 
-  <div id="statusbar"><span id="status-text">Done</span><span class="sb-cell" id="status-zone">🌐 Internet</span></div>
+  <div id="statusbar"><span id="status-text">Done</span><span class="sb-cell" id="status-zoom"></span><span class="sb-cell" id="status-zone">🌐 Internet</span></div>
 
-  <div id="menu" hidden>
+  <div id="menu" class="popmenu" hidden>
     <button data-act="new-tab">New tab<kbd>Alt+T</kbd></button>
-    <button data-act="dup-tab">Duplicate tab</button>
+    <button data-act="reopen">Reopen closed tab<kbd>Alt+Shift+T</kbd></button>
     <hr>
-    <button data-act="fullscreen">Full screen<kbd>F11</kbd></button>
+    <button data-act="history">History<kbd>Ctrl+H</kbd></button>
+    <button data-act="bookmarks">Bookmarks<kbd>Ctrl+Shift+O</kbd></button>
+    <button data-act="toggle-bar"><span id="bar-label">Show bookmarks bar</span><kbd>Ctrl+Shift+B</kbd></button>
+    <hr>
+    <div class="zoomrow"><span>Zoom</span><div><button data-act="zoom-out" data-keep="1" title="Zoom out (Ctrl+−)">−</button><span id="zoom-val">100%</span><button data-act="zoom-in" data-keep="1" title="Zoom in (Ctrl++)">+</button><button data-act="fullscreen" title="Full screen (F11)" class="fsb">⛶</button></div></div>
+    <hr>
+    <button data-act="find">Find on page<kbd>Ctrl+F</kbd></button>
+    <button data-act="screenshot">Take a screenshot</button>
+    <button data-act="print">Print…<kbd>Ctrl+P</kbd></button>
+    <button data-act="copy-link">Copy page link</button>
+    <button data-act="open-real">Open page in a real tab</button>
+    <hr>
+    <button data-act="os" id="m-os">Open Nova OS 🖥️</button>
     <button data-act="theme">Switch theme</button>
-    <hr>
     <button data-act="settings">Settings</button>
     <button data-act="about">About Nova</button>
   </div>
+  <div id="ctxmenu" class="popmenu" hidden></div>
+  <div id="preview" hidden><div class="pv-img"></div><div class="pv-t"></div><div class="pv-u"></div></div>
   <div id="toasts"></div>
 </div>
 </body>

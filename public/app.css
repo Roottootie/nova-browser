@@ -86,8 +86,8 @@ svg { display: block; }
 
 /* ---------- Menu & toasts ---------- */
 #menu { position: fixed; z-index: 50; min-width: 230px; background: var(--menu); color: var(--fg); border-radius: 8px; box-shadow: var(--shadow); padding: 6px 0; }
-#menu button { display: flex; width: 100%; border: 0; background: none; padding: 8px 18px; text-align: left; cursor: pointer; justify-content: space-between; gap: 20px; }
-#menu button:hover { background: var(--card-hover); }
+#menu > button { display: flex; width: 100%; border: 0; background: none; padding: 8px 18px; text-align: left; cursor: pointer; justify-content: space-between; gap: 20px; }
+#menu > button:hover { background: var(--card-hover); }
 #menu kbd { font: 12px var(--font); color: var(--fg-dim); }
 #menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
 #toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
@@ -232,9 +232,9 @@ html[data-theme="retro"] #statusbar > span { box-shadow: inset -1px -1px #fff, i
 html[data-theme="retro"] #status-text { flex: 1; min-width: 0; }
 html[data-theme="retro"] #status-zone { width: 130px; }
 html[data-theme="retro"] #menu { border-radius: 0; box-shadow: var(--bevel-out), 2px 2px 0 rgba(0,0,0,.3); padding: 3px; color: #000; }
-html[data-theme="retro"] #menu button { padding: 4px 20px; }
-html[data-theme="retro"] #menu button:hover { background: #000080; color: #fff; }
-html[data-theme="retro"] #menu button:hover kbd { color: #fff; }
+html[data-theme="retro"] #menu > button { padding: 4px 20px; }
+html[data-theme="retro"] #menu > button:hover { background: #000080; color: #fff; }
+html[data-theme="retro"] #menu > button:hover kbd { color: #fff; }
 html[data-theme="retro"] #menu hr { border-top: 1px solid #808080; border-bottom: 1px solid #fff; margin: 3px 2px; }
 html[data-theme="retro"] .toast { border-radius: 0; background: #ffffe1; color: #000; box-shadow: 1px 1px 0 #000, inset 0 0 0 1px #000; }
 
@@ -285,3 +285,4 @@ html[data-theme="retro"] .theme-card { border-radius: 0; border: 0; box-shadow: 
 html[data-theme="retro"] .theme-card.on { box-shadow: var(--bevel-in); outline: 1px dotted #000; outline-offset: -6px; }
 html[data-theme="retro"] .accents { opacity: .4; pointer-events: none; }
 html[data-theme="retro"] .about-box a { color: #0000ee; }
+#status-zoom:empty { display: none; }

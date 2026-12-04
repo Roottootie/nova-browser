@@ -1,7 +1,8 @@
 # Nova Browser
 
-A web browser that runs inside a web page. It has tabs, a new tab page with shortcuts,
-settings, and three looks: **Chrome Light**, **Chrome Dark** and **Retro 98**.
+A web browser that runs inside a web page. It has tabs, bookmarks, history, a new tab page
+with a clock, weather and wallpapers, and four looks: **Chrome Light**, **Chrome Dark**,
+**Retro 98** and **Windows XP**.
 
 Websites are loaded through your own small server (using
 [Scramjet](https://github.com/MercuryWorkshop/scramjet) and wisp), so sites like Google,
@@ -75,30 +76,77 @@ Then open http://localhost:8080.
 ## Using Nova
 | Shortcut | What it does |
 |---|---|
-| Alt+T | New tab |
-| Alt+W | Close tab |
+| Alt+T / Alt+W | New tab / close tab |
+| Alt+Shift+T | Reopen the tab you just closed |
+| Alt+1 … Alt+9 | Switch tabs |
 | Alt+L | Go to the address bar |
 | Alt+← / Alt+→ | Back / forward |
 | F5 | Reload the page |
-| Alt+1 … Alt+9 | Switch tabs |
+| Ctrl+F | Find on page |
+| Ctrl+D | Bookmark the page |
+| Ctrl+H | History |
+| Ctrl+Shift+O | All bookmarks |
+| Ctrl+Shift+B | Show or hide the bookmarks bar |
+| Ctrl + / Ctrl − / Ctrl+0 | Zoom in / zoom out / reset zoom |
+| Ctrl+P | Print |
 | F11 | Full screen |
 
-You can also drag tabs to reorder them, middle-click a tab to close it, and double-click
-the empty part of the tab bar to open a new tab.
+**Tabs:**
+- Drag tabs to reorder them.
+- Middle-click a tab to close it.
+- Right-click a tab to pin, mute, duplicate or close tabs.
+- A speaker icon appears on tabs that are playing sound. Click it to mute that tab.
+- Hover over a tab to see a preview of it.
 
-**Settings** (menu ⋮ → Settings) has:
-- Theme and accent color
-- Search engine (Google, DuckDuckGo, Bing, Brave, Startpage)
+**The ⋮ menu** has:
+- History and bookmarks
+- Zoom
+- Find on page, a screenshot of the page, and print
+- Copy the link, or open the page in a real tab
+- Themes
+
+**The new tab page** shows a clock and the weather. You can change the wallpaper or upload
+your own picture in Settings.
+
+If a site can't be reached, you can play **Star Jump** while you wait.
+
+**Settings** also has:
+- Four themes: Chrome Light, Chrome Dark, Retro 98 and Windows XP
+- Accent color
+- Search engine
 - What the Home button opens
-- Whether to continue where you left off
-- An option to ask before closing
-- Clear cookies
+- Continue where you left off
+- Default zoom
+- Clear history and clear cookies
 
 ### What might not work
 - Netflix, Disney+ and other protected video won't play.
 - Discord voice and video calls may not connect. Text chat should be fine.
 - Some sign-ins (Google accounts especially) can be blocked or ask for extra checks.
 - Some very complicated sites can be slow or partly broken.
+
+---
+
+## Nova OS
+Nova OS is a desktop that runs in the page: windows, a taskbar, a start menu, wallpapers,
+and a boot and sign-in screen. Open it at **your-link/os/**, for example
+`https://nova-browser-xxxx.onrender.com/os/`, or pick **Open Nova OS** in the browser's ⋮ menu.
+
+- **Looks:** Modern Light, Modern Dark and Windows XP (change it in Settings → Personalize)
+- **Apps:**
+  - Nova Browser
+  - Neon Mini Games
+  - Files: folders, uploads and downloads
+  - Notepad
+  - Pictures
+  - Calculator
+  - Terminal: type `help` to see its commands
+  - Clock: alarms, a timer and a stopwatch
+  - Settings
+- **Account:** set your name, picture and an optional sign-in password in Settings → Account.
+  This password only protects the Nova OS screen. It isn't real security.
+- Your files and settings are saved in the browser on that computer, so they don't sync
+  between devices.
 
 ---
 
