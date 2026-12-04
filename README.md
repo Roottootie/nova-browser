@@ -156,7 +156,7 @@ and a boot and sign-in screen. Open it at **your-link/os/**, for example
   - To-Do, Piano, Camera, Voice Recorder, Videos
   - Unit Converter, Password Generator, Typing Test, Narrator (reads text out loud), Character Map
   - Run box and a Keyboard Shortcuts list
-- **Game Hub:** Neon Dash, Neon Arena, Minesweeper, Solitaire, Snake, 2048, Tic-Tac-Toe, Memory Match,
+- **Game Hub:** your full Neon Dash Online and Neon Arena (the hub edits their own settings), plus Minesweeper, Solitaire, Snake, 2048, Tic-Tac-Toe, Memory Match,
   Breakout, Sudoku and Nova Flap. Pick a game to change its settings (speed, size, rules, colors and
   more) or try a preset. The ⚙ button on any game window opens its settings. Best scores are saved.
 - **Desktop:**

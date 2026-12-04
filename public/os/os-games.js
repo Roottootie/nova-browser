@@ -23,9 +23,15 @@
      ===================================================================== */
   const GAMES = {};
   const def = (id, cfg) => { GAMES[id] = Object.assign({ presets: {}, fmtBest: (v) => v, bestKey: () => id, color: "#7a5cff" }, cfg); };
-  const opts = (id) => { const o = {}, saved = store.get("gopt:" + id, {}); GAMES[id].schema.forEach((f) => { o[f.k] = f.k in saved ? saved[f.k] : f.def; }); return o; };
-  const saveOpts = (id, patch) => { store.set("gopt:" + id, Object.assign(store.get("gopt:" + id, {}), patch)); emit("gameopts", id); };
-  const resetOpts = (id) => { store.set("gopt:" + id, {}); emit("gameopts", id); };
+  const rawExt = (G) => { try { return JSON.parse(localStorage.getItem(G.ext.key) || "{}") || {}; } catch { return {}; } };
+  const opts = (id) => { const G = GAMES[id], o = {}, saved = G.ext ? G.ext.read(rawExt(G)) : store.get("gopt:" + id, {}); G.schema.forEach((f) => { o[f.k] = f.k in saved ? saved[f.k] : f.def; }); return o; };
+  const saveOpts = (id, patch) => {
+    const G = GAMES[id];
+    if (G.ext) { const o = Object.assign(opts(id), patch); try { localStorage.setItem(G.ext.key, JSON.stringify(G.ext.write(o, rawExt(G)))); } catch { /* ignore */ } }
+    else store.set("gopt:" + id, Object.assign(store.get("gopt:" + id, {}), patch));
+    emit("gameopts", id);
+  };
+  const resetOpts = (id) => { const G = GAMES[id]; if (G.ext) { const d = {}; G.schema.forEach((f) => (d[f.k] = f.def)); saveOpts(id, d); } else { store.set("gopt:" + id, {}); emit("gameopts", id); } };
   N.gameOpts = opts; N.GAMES = GAMES;
 
   /* every game window gets a ⚙ button and restarts when its settings change */
@@ -45,55 +51,60 @@
      GAME DEFINITIONS (schemas + presets)
      ===================================================================== */
   const THEMES4 = [["classic", "Classic"], ["dark", "Dark"], ["ocean", "Ocean"], ["candy", "Candy"], ["neon", "Neon"]];
-  def("neondash", { name: "Neon Dash", isNew: true, color: "#00f3ff", desc: "Jump over spikes and land on blocks as the neon world rushes toward you. Switch to Ship mode to fly through pillars.", controls: "Space, ↑ or click to jump (hold to keep jumping). Ship mode: hold to fly up.",
-    fmtBest: (v) => v + " m", bestKey: (o) => "neondash:" + o.mode,
+  /* ---- Your full games (Neon Dash Online and Neon Arena). The hub edits the games' own saved settings. ---- */
+  const DASH_TOG = ["autojump", "buffer", "autopause", "hitbox", "attempt", "pstats", "shake", "particles", "bgfx", "musicsync", "ghost", "vibrate", "fps", "muted"];
+  def("neondash", { name: "Neon Dash", full: true, color: "#00f3ff", sub: "Your full game", desc: "Your Neon Dash Online: levels, the level editor, online leaderboards, characters and everything else.", controls: "Space, ↑ or click to jump · Esc to pause · settings are also inside the game",
+    bestKey: () => "none",
+    ext: { key: "neonDashSettings_v1",
+      read: (raw) => { const o = {}; ["master", "sfx", "music"].forEach((k) => { if (isFinite(+raw[k]) && k in raw) o[k] = +raw[k]; }); DASH_TOG.forEach((k) => { if (k in raw) o[k] = !!+raw[k]; }); return o; },
+      write: (o, raw) => { ["master", "sfx", "music"].forEach((k) => (raw[k] = +o[k])); DASH_TOG.forEach((k) => { raw[k] = k === "muted" ? !!o[k] : o[k] ? 1 : 0; }); return raw; } },
     schema: [
-      { sec: "Game", k: "mode", l: "Mode", t: "select", def: "cube", o: [["cube", "🟦 Cube (jump)"], ["ship", "🚀 Ship (fly)"]] },
-      { sec: "Game", k: "speed", l: "Speed", t: "range", min: 3, max: 12, step: 0.5, def: 6 },
-      { sec: "Game", k: "speedUp", l: "Get faster as you go", t: "toggle", def: true },
-      { sec: "Game", k: "density", l: "Obstacles", t: "range", min: 1, max: 10, step: 1, def: 5, hint: "How close together the obstacles are" },
-      { sec: "Game", k: "length", l: "Level length", t: "select", def: 0, o: [[0, "Endless"], [300, "300 m"], [600, "600 m"], [1000, "1000 m"], [2000, "2000 m"]] },
-      { sec: "Game", k: "practice", l: "Practice mode", t: "toggle", def: false, hint: "Crashing doesn't end your run" },
-      { sec: "Physics", k: "gravity", l: "Gravity", t: "range", min: 0.4, max: 1.6, step: 0.05, def: 0.9 },
-      { sec: "Physics", k: "jump", l: "Jump power", t: "range", min: 8, max: 18, step: 0.5, def: 12.5 },
-      { sec: "Look", k: "shape", l: "Player", t: "select", def: "square", o: [["square", "Square"], ["circle", "Ball"], ["triangle", "Triangle"], ["emoji", "Emoji"]] },
-      { sec: "Look", k: "emoji", l: "Player emoji", t: "text", def: "😎", max: 4, show: (o) => o.shape === "emoji" },
-      { sec: "Look", k: "pcolor", l: "Player color", t: "color", def: "#00f3ff" },
-      { sec: "Look", k: "theme", l: "World color", t: "select", def: "pink", o: [["pink", "Hot pink"], ["cyan", "Cyan"], ["lime", "Lime"], ["sunset", "Sunset"], ["purple", "Purple"], ["rainbow", "🌈 Rainbow"]] },
-      { sec: "Look", k: "trail", l: "Glowing trail", t: "toggle", def: true },
-      { sec: "Look", k: "pulse", l: "Pulse to the beat", t: "toggle", def: true },
+      { sec: "Sound", k: "master", l: "Master volume", t: "range", min: 0, max: 1, step: 0.05, def: 0.8, pct: true },
+      { sec: "Sound", k: "sfx", l: "Sound effects", t: "range", min: 0, max: 1, step: 0.05, def: 1, pct: true },
+      { sec: "Sound", k: "music", l: "Music", t: "range", min: 0, max: 1, step: 0.05, def: 0.35, pct: true },
+      { sec: "Sound", k: "muted", l: "Mute everything", t: "toggle", def: false },
+      { sec: "Gameplay", k: "autojump", l: "Hold to keep jumping", t: "toggle", def: true, hint: "Holding the button jumps again the moment you land" },
+      { sec: "Gameplay", k: "buffer", l: "Jump buffer", t: "toggle", def: true, hint: "A tap just before landing still counts" },
+      { sec: "Gameplay", k: "autopause", l: "Pause when the window loses focus", t: "toggle", def: true },
+      { sec: "Gameplay", k: "hitbox", l: "Show hitboxes", t: "toggle", def: false, hint: "Handy in Practice mode" },
+      { sec: "Gameplay", k: "attempt", l: "Attempt counter", t: "toggle", def: true },
+      { sec: "Gameplay", k: "pstats", l: "Count me as a player", t: "toggle", def: true, hint: "Lets the game owner see how many people play" },
+      { sec: "Visuals", k: "shake", l: "Screen shake", t: "toggle", def: true },
+      { sec: "Visuals", k: "particles", l: "Particles", t: "toggle", def: true },
+      { sec: "Visuals", k: "bgfx", l: "Background scenery", t: "toggle", def: true },
+      { sec: "Visuals", k: "musicsync", l: "Screen pulses to the beat", t: "toggle", def: false },
+      { sec: "Visuals", k: "ghost", l: "Ghost runner (race the fastest online run)", t: "toggle", def: true },
+      { sec: "Visuals", k: "vibrate", l: "Controller vibration", t: "toggle", def: true },
+      { sec: "Visuals", k: "fps", l: "Show FPS", t: "toggle", def: false },
     ],
-    presets: { Easy: { speed: 5, density: 3, speedUp: false, mode: "cube" }, Normal: { speed: 6, density: 5, speedUp: true, mode: "cube" }, Hard: { speed: 9, density: 8, speedUp: true, mode: "cube" }, Ship: { mode: "ship", speed: 6, density: 5 }, Practice: { practice: true, length: 1000 } } });
+    presets: { "Full effects": { shake: true, particles: true, bgfx: true, musicsync: true }, "Fast (school laptop)": { particles: false, bgfx: false, shake: false, musicsync: false }, "Practice helper": { hitbox: true, autojump: true, buffer: true, attempt: true }, Quiet: { music: 0, sfx: 0.5, muted: false } } });
 
-  def("arena", { name: "Neon Arena", isNew: true, color: "#ff2bd6", desc: "Survive wave after wave of neon enemies. Grab power-ups, keep your combo going and defeat the boss every 5 waves.", controls: "WASD or arrows to move · aim with the mouse · hold click (or Space) to shoot · P to pause",
-    fmtBest: (v) => v.toLocaleString() + " pts",
+  const AR_MODES = [["ffa", "Free-for-all"], ["tdm", "Team Deathmatch"], ["duel", "1v1 Duel"], ["koth", "Hardpoint"], ["dom", "Domination"], ["elim", "Team Elimination"], ["infect", "Infected"], ["jugg", "Juggernaut"], ["lms", "Last Man Standing"], ["gun", "Gun Game"], ["oitc", "One in the Chamber"], ["insta", "Instagib"], ["roulette", "Roulette"], ["snipe", "Snipers Only"], ["shotty", "Shotgun Mayhem"], ["sidearm", "Sidearms Only"], ["blades", "Blade Party"], ["rockets", "Rocket Arena"], ["lowgrav", "Low Gravity"], ["heads", "Headshots Only"], ["vamp", "Vampire"], ["speed", "Speed Demon"], ["grapple", "Grapple Frenzy"]];
+  const AR_TOG = { invert: 0, showfps: 0, qa: 0, blood: 0, dmgn: 0, kc: 1, mev: 1, brk: 1, mveh: 1, mm: 0 };
+  def("arena", { name: "Neon Arena", full: true, color: "#ff2bd6", sub: "Your full game", desc: "Your Neon Arena: the 3D shooter with online matches, all the maps, modes, vehicles, loadouts and campaign.", controls: "WASD to move · mouse to aim · click to shoot · Esc to pause · settings are also inside the game",
+    bestKey: () => "none",
+    ext: { key: "neonArena_v1",
+      read: (raw) => { const o = {}; ["sens", "fov", "vol"].forEach((k) => { if (k in raw && isFinite(+raw[k])) o[k] = +raw[k]; }); if (raw.cross) o.cross = raw.cross; if (raw.mode) o.mode = raw.mode; if ("q" in raw || "lite" in raw) o.q = raw.lite ? -1 : +raw.q || 0; Object.keys(AR_TOG).forEach((k) => { if (k in raw) o[k] = !!+raw[k]; }); return o; },
+      write: (o, raw) => { raw.sens = +o.sens; raw.fov = +o.fov; raw.vol = +o.vol; raw.cross = o.cross; raw.mode = o.mode; raw.lite = +o.q < 0 ? 1 : 0; raw.q = Math.max(0, +o.q); Object.keys(AR_TOG).forEach((k) => (raw[k] = o[k] ? 1 : 0)); return raw; } },
     schema: [
-      { sec: "Player", k: "hp", l: "Health", t: "range", min: 1, max: 10, step: 1, def: 5 },
-      { sec: "Player", k: "speed", l: "Move speed", t: "range", min: 1.5, max: 6, step: 0.25, def: 3.2 },
-      { sec: "Player", k: "fireRate", l: "Shots per second", t: "range", min: 2, max: 20, step: 1, def: 7 },
-      { sec: "Player", k: "bulletSpeed", l: "Bullet speed", t: "range", min: 4, max: 16, step: 1, def: 9 },
-      { sec: "Player", k: "damage", l: "Bullet damage", t: "range", min: 1, max: 5, step: 1, def: 1 },
-      { sec: "Player", k: "spread", l: "Gun", t: "select", def: 1, o: [[1, "Single shot"], [2, "Double shot"], [3, "Triple shot"], [5, "Shotgun (5)"]] },
-      { sec: "Player", k: "autoFire", l: "Auto-aim & fire", t: "toggle", def: false, hint: "Shoots the closest enemy for you" },
-      { sec: "Enemies", k: "enemySpeed", l: "Enemy speed", t: "range", min: 0.5, max: 2, step: 0.1, def: 1, u: "×" },
-      { sec: "Enemies", k: "enemyHp", l: "Enemy toughness", t: "range", min: 0.5, max: 3, step: 0.25, def: 1, u: "×" },
-      { sec: "Enemies", k: "waveSize", l: "Enemies in wave 1", t: "range", min: 2, max: 20, step: 1, def: 5 },
-      { sec: "Enemies", k: "waveGrowth", l: "Extra enemies each wave", t: "range", min: 0, max: 8, step: 1, def: 2 },
-      { sec: "Enemies", k: "startWave", l: "Start at wave", t: "range", min: 1, max: 20, step: 1, def: 1 },
-      { sec: "Enemies", k: "mix", l: "Enemy types", t: "select", def: "all", o: [["all", "All types"], ["noshoot", "No shooters"], ["chasers", "Chasers only"]] },
-      { sec: "Enemies", k: "bosses", l: "Boss every 5 waves", t: "toggle", def: true },
-      { sec: "Extras", k: "powerups", l: "Power-ups", t: "toggle", def: true, hint: "❤️ heal · ⚡ rapid fire · ✦ triple shot · 🛡️ shield · 💣 bomb" },
-      { sec: "Extras", k: "dropChance", l: "Power-up drop chance", t: "range", min: 0, max: 50, step: 1, def: 12, u: "%", show: (o) => o.powerups },
-      { sec: "Extras", k: "layout", l: "Arena", t: "select", def: "open", o: [["open", "Open"], ["pillars", "Pillars"], ["ring", "Ring of blocks"]] },
-      { sec: "Extras", k: "shake", l: "Screen shake", t: "toggle", def: true },
-      { sec: "Extras", k: "particles", l: "Explosions", t: "select", def: 10, o: [[4, "Small"], [10, "Normal"], [24, "Huge"]] },
-      { sec: "Look", k: "pcolor", l: "Your color", t: "color", def: "#00f3ff" },
-      { sec: "Look", k: "bcolor", l: "Bullet color", t: "color", def: "#ffe14d" },
-      { sec: "Look", k: "etheme", l: "Enemy colors", t: "select", def: "neon", o: [["neon", "Neon"], ["fire", "Fire"], ["ice", "Ice"], ["toxic", "Toxic"], ["mono", "White"]] },
-      { sec: "Look", k: "bg", l: "Background", t: "select", def: "grid", o: [["grid", "Neon grid"], ["space", "Space"], ["plain", "Plain"]] },
+      { sec: "Controls", k: "sens", l: "Mouse sensitivity", t: "range", min: 0.2, max: 3, step: 0.05, def: 1 },
+      { sec: "Controls", k: "fov", l: "Field of view", t: "range", min: 70, max: 110, step: 1, def: 90, u: "°" },
+      { sec: "Controls", k: "invert", l: "Invert mouse Y", t: "toggle", def: false },
+      { sec: "Controls", k: "vol", l: "Volume", t: "range", min: 0, max: 1, step: 0.05, def: 0.6, pct: true },
+      { sec: "Match", k: "mode", l: "Quick Play mode", t: "select", def: "ffa", o: AR_MODES },
+      { sec: "Match", k: "kc", l: "Killcam", t: "toggle", def: true },
+      { sec: "Match", k: "mev", l: "Map events", t: "toggle", def: true },
+      { sec: "Match", k: "brk", l: "Breakable crates", t: "toggle", def: true },
+      { sec: "Match", k: "mveh", l: "Vehicles", t: "toggle", def: true },
+      { sec: "Look", k: "cross", l: "Crosshair color", t: "color", def: "#00f3ff" },
+      { sec: "Look", k: "mm", l: "Minimap", t: "toggle", def: false },
+      { sec: "Look", k: "dmgn", l: "Damage numbers", t: "toggle", def: false },
+      { sec: "Look", k: "blood", l: "Blood effects", t: "toggle", def: false },
+      { sec: "Graphics", k: "q", l: "Graphics quality", t: "select", def: 0, o: [[-1, "Potato (fastest, for Chromebooks)"], [0, "Low"], [1, "Medium"], [2, "High"], [3, "Ultra"], [4, "Extreme"], [5, "MAX (gaming PC)"]] },
+      { sec: "Graphics", k: "qa", l: "Lower graphics automatically if it gets laggy", t: "toggle", def: false },
+      { sec: "Graphics", k: "showfps", l: "Show FPS", t: "toggle", def: false },
     ],
-    presets: { Easy: { hp: 8, enemySpeed: 0.7, autoFire: true, waveSize: 4, waveGrowth: 1 }, Normal: { hp: 5, enemySpeed: 1, autoFire: false, waveSize: 5, waveGrowth: 2, fireRate: 7, spread: 1 }, Hard: { hp: 3, enemySpeed: 1.4, waveSize: 8, waveGrowth: 3, enemyHp: 1.5 }, "Bullet hell": { fireRate: 20, spread: 5, waveSize: 15, waveGrowth: 5 }, "Boss rush": { startWave: 5, bosses: true, hp: 8 } } });
-
+    presets: { Chromebook: { q: -1, qa: true, blood: false }, Balanced: { q: 1, qa: true }, Pretty: { q: 3, qa: false }, "Gaming PC": { q: 5, qa: false }, "Low gravity party": { mode: "lowgrav" }, "Snipers only": { mode: "snipe" } } });
   def("minesweeper", { name: "Minesweeper", color: "#64748b", desc: "Clear the field without digging up a mine. Numbers tell you how many mines touch that square.", controls: "Click to dig · right-click to flag · click a number to clear around it",
     fmtBest: (v) => v + "s", bestKey: (o) => "minesweeper:" + (o.level === "custom" ? `${o.rows}x${o.cols}x${o.mines}` : o.level),
     schema: [
@@ -233,15 +244,15 @@
      GAME HUB
      ===================================================================== */
   const ORDER = ["neondash", "arena", "minesweeper", "solitaire", "snake", "g2048", "tictactoe", "memory", "breakout", "sudoku", "flap"];
-  const bestText = (g) => { const G = GAMES[g], b = best(G.bestKey(opts(g))); if (G.bestKey(opts(g)) === "none") return "Play a friend or the computer"; return b == null ? "Not played yet" : "Best: " + G.fmtBest(b); };
+  const bestText = (g) => { const G = GAMES[g], b = best(G.bestKey(opts(g))); if (G.bestKey(opts(g)) === "none") return G.sub || "Play a friend or the computer"; return b == null ? "Not played yet" : "Best: " + G.fmtBest(b); };
   APPS.arcade = { name: "Game Hub", icon: I.arcade, single: true, reuse(w, id) { if (id && w.select) w.select(id); }, open(id) {
     const w = openWindow({ app: "arcade", title: "Game Hub", icon: I.arcade, w: 980, h: 640, minW: 600, minH: 420 });
     w.body.classList.add("ghub");
     let cur = GAMES[id] ? id : GAMES[store.get("ghCur", "")] ? store.get("ghCur") : "neondash";
     w.body.innerHTML = `<aside class="gh-side"><div class="gh-brand">🕹️ Game Hub</div><div class="gh-list"></div><button class="gh-item gh-more" data-g="games">${I.games}<span>Neon Mini Games<small>87 more games</small></span></button><label class="gh-snd"><input type="checkbox" ${store.get("gameSound", true) ? "checked" : ""}> 🔊 Game sounds</label></aside><section class="gh-main"></section>`;
     const list = $(".gh-list", w.body), main = $(".gh-main", w.body);
-    const drawList = () => { list.innerHTML = ORDER.map((g) => `<button class="gh-item ${g === cur ? "on" : ""}" data-g="${g}">${I[g]}<span>${esc(GAMES[g].name)}<small>${esc(bestText(g))}</small></span>${GAMES[g].isNew ? "<em>NEW</em>" : ""}</button>`).join(""); };
-    const fmtVal = (f, v) => (f.step && f.step < 1 ? (+v).toFixed(f.step < 0.1 ? 2 : 1) : v) + (f.u || "");
+    const drawList = () => { list.innerHTML = ORDER.map((g) => `<button class="gh-item ${g === cur ? "on" : ""}" data-g="${g}">${I[g]}<span>${esc(GAMES[g].name)}<small>${esc(bestText(g))}</small></span>${GAMES[g].full ? "<em class=\"full\">FULL</em>" : ""}</button>`).join(""); };
+    const fmtVal = (f, v) => f.pct ? Math.round(v * 100) + "%" : (f.step && f.step < 1 ? (+v).toFixed(f.step < 0.1 ? 2 : 1) : v) + (f.u || "");
     function field(f, o) {
       const v = o[f.k], hint = f.hint ? `<small>${esc(f.hint)}</small>` : "";
       if (f.t === "range") return `<label class="gh-f"><span>${esc(f.l)}<b>${fmtVal(f, v)}</b>${hint}</span><input type="range" data-k="${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${v}"></label>`;
@@ -254,10 +265,10 @@
       const G = GAMES[cur], o = opts(cur), keep = main.scrollTop;
       const secs = {}; G.schema.forEach((f) => { if (f.show && !f.show(o)) return; (secs[f.sec] = secs[f.sec] || []).push(f); });
       const presetOn = (p) => Object.entries(G.presets[p]).every(([k, v]) => String(o[k]) === String(v));
-      main.innerHTML = `<div class="gh-hero" style="--gc:${G.color}">${I[cur]}<div class="gh-info"><h2>${esc(G.name)}${G.isNew ? " <em>NEW</em>" : ""}</h2><p>${esc(G.desc)}</p><p class="gh-ctrl">🎮 ${esc(G.controls)}</p></div><div class="gh-play"><button class="btn primary gh-go">▶ Play</button><small>${esc(bestText(cur))}</small></div></div>
+      main.innerHTML = `<div class="gh-hero" style="--gc:${G.color}">${I[cur]}<div class="gh-info"><h2>${esc(G.name)}${G.full ? ' <em class="full">FULL GAME</em>' : ""}</h2><p>${esc(G.desc)}</p><p class="gh-ctrl">🎮 ${esc(G.controls)}</p></div><div class="gh-play"><button class="btn primary gh-go">▶ Play</button><small>${esc(bestText(cur))}</small></div></div>
         <div class="gh-presets"><span>Presets</span>${Object.keys(G.presets).map((p) => `<button data-p="${esc(p)}" class="${presetOn(p) ? "on" : ""}">${esc(p)}</button>`).join("")}</div>
         <div class="gh-form">${Object.entries(secs).map(([s, fs]) => `<fieldset><legend>${esc(s)}</legend>${fs.map((f) => field(f, o)).join("")}</fieldset>`).join("")}</div>
-        <div class="gh-foot"><span>Changes save right away. Any open ${esc(G.name)} window starts a new game with them.</span><button class="btn" data-a="scores">Reset best scores</button><button class="btn" data-a="defaults">Reset to defaults</button></div>`;
+        <div class="gh-foot"><span>${G.full ? `These are ${esc(G.name)}'s own settings, the same ones in its settings menu. If the game is open, it will offer to reload.` : `Changes save right away. Any open ${esc(G.name)} window starts a new game with them.`}</span>${G.full ? "" : '<button class="btn" data-a="scores">Reset best scores</button>'}<button class="btn" data-a="defaults">Reset to defaults</button></div>`;
       main.scrollTop = keep;
     }
     function select(g) { cur = g; store.set("ghCur", g); drawList(); main.scrollTop = 0; drawMain(); }
@@ -287,290 +298,22 @@
   } };
 
   /* =====================================================================
-     NEON DASH
+     YOUR FULL GAMES: Neon Dash Online and Neon Arena, run inside a window
      ===================================================================== */
-  const HUES = { pink: 315, cyan: 185, lime: 110, sunset: 18, purple: 268 };
-  APPS.neondash = { name: "Neon Dash", icon: I.neondash, group: GRP, open() {
-    const w = gameWin("neondash", { w: 860, h: 500, minW: 520, minH: 340 });
-    w.body.classList.add("ndash"); w.body.innerHTML = `<canvas></canvas>`;
-    const cv = $("canvas", w.body), g = cv.getContext("2d");
-    let W = 800, H = 440, O, raf = 0, st, held = false, attempts = 0, frame = 0;
-    const PX = 160, PS = 30;
-    const size = () => { W = cv.width = Math.max(300, w.body.clientWidth); H = cv.height = Math.max(200, w.body.clientHeight); };
-    const gy = () => H - 70; // ground line (screen y)
-    const ceilAlt = () => gy() - 40; // highest altitude in ship mode
-    function reset() {
-      O = opts("neondash"); size(); attempts++;
-      st = { dist: 0, alt: 0, vy: 0, ground: true, rot: 0, obs: [], nextX: 700, state: "ready", trail: [], parts: [], crashes: 0, msg: "" };
-      if (O.mode === "ship") st.alt = ceilAlt() / 2;
-    }
-    const spd = () => O.speed * (O.speedUp ? 1 + Math.min(0.7, st.dist / 40000) : 1);
-    function gen() {
-      while (st.nextX < st.dist + W + 300) {
-        const x = st.nextX, d = O.density;
-        if (O.mode === "ship") {
-          const top = ceilAlt() + PS, gap = clamp(210 - d * 11, 90, 220), lo = 10 + Math.random() * (top - gap - 20);
-          st.obs.push({ x, w: 44, t: "block", b: -10, h: lo + 10 }, { x, w: 44, t: "block", b: lo + gap, h: top - lo - gap + 40 });
-          if (d > 5 && Math.random() < 0.4) st.obs.push({ x: x + 44 + 60, w: 30, t: "spike", b: 0, h: 30 });
-          st.nextX += Math.max(150, 380 - d * 22 + Math.random() * 140) * Math.sqrt(spd() / 6);
-          continue;
-        }
-        const air = (2 * O.jump / O.gravity) * spd(), minGap = air * 0.75 + 60;
-        const pats = ["spike", "spike", "spike2", "block", "stairs", "platform", "blockspike"]; if (d >= 4) pats.push("spike3", "tall"); if (d >= 7) pats.push("spike3", "spike2");
-        const p = pats[rnd(pats.length)]; let used = 30;
-        if (p === "spike") st.obs.push({ x, w: 30, t: "spike", b: 0, h: 30 });
-        else if (p === "spike2") { st.obs.push({ x, w: 60, t: "spike", b: 0, h: 30 }); used = 60; }
-        else if (p === "spike3") { st.obs.push({ x, w: 90, t: "spike", b: 0, h: 30 }); used = 90; }
-        else if (p === "block") { const bw = 30 * (1 + rnd(3)); st.obs.push({ x, w: bw, t: "block", b: 0, h: 30 }); used = bw; }
-        else if (p === "tall") { st.obs.push({ x, w: 30, t: "block", b: 0, h: 30 }, { x: x + 30, w: 60, t: "block", b: 0, h: 60 }); used = 90; }
-        else if (p === "stairs") { st.obs.push({ x, w: 60, t: "block", b: 0, h: 30 }, { x: x + 60, w: 60, t: "block", b: 0, h: 60 }, { x: x + 120, w: 30, t: "spike", b: 0, h: 30 }); used = 150; }
-        else if (p === "platform") { st.obs.push({ x, w: 30, t: "block", b: 0, h: 30 }, { x: x + 30, w: 150, t: "block", b: 50, h: 20 }, { x: x + 60, w: 90, t: "spike", b: 0, h: 30 }); used = 180; }
-        else { st.obs.push({ x, w: 90, t: "block", b: 0, h: 30 }, { x: x + 30, w: 30, t: "spike", b: 30, h: 30 }); used = 90; }
-        st.nextX += used + Math.max(minGap, (440 - d * 30) * (spd() / 6)) + Math.random() * (200 - d * 12);
-      }
-      st.obs = st.obs.filter((o) => o.x + o.w > st.dist - 50);
-    }
-    function crash() {
-      for (let i = 0; i < 30; i++) st.parts.push({ x: PX + 15, y: gy() - st.alt - 15, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.7) * 10, life: 40 + rnd(30) });
-      snd("error");
-      if (O.practice) { st.crashes++; st.obs = st.obs.filter((o) => o.x > st.dist + PX + 500 || o.x + o.w < st.dist + PX - 10); st.alt = O.mode === "ship" ? ceilAlt() / 2 : 0; st.vy = 0; st.flash = 20; return; }
-      st.state = "over"; st.overAt = performance.now();
-      const m = Math.floor(st.dist / 30); st.newBest = best("neondash:" + O.mode, m);
-    }
-    function step() {
-      const s = spd(); st.dist += s; frame++;
-      const pw = st.dist + PX, prev = st.alt;
-      if (O.mode === "ship") {
-        st.vy += held ? 0.55 : -O.gravity * 0.55; st.vy = clamp(st.vy, -8, 8); st.alt += st.vy;
-        if (st.alt < 0) { st.alt = 0; st.vy = 0; } if (st.alt > ceilAlt()) { st.alt = ceilAlt(); st.vy = 0; }
-        st.rot = clamp(-st.vy * 4, -35, 35);
-        for (const o of st.obs) { if (o.x > pw + PS || o.x + o.w < pw) continue; const pad = o.t === "spike" ? 7 : 2; if (pw + PS - pad > o.x + (o.t === "spike" ? 7 : 0) && pw + pad < o.x + o.w - (o.t === "spike" ? 7 : 0) && st.alt + 3 < o.b + o.h - (o.t === "spike" ? 10 : 0) && st.alt + PS - 3 > o.b) return crash(); }
-      } else {
-        if (st.ground && held) { st.vy = O.jump; st.ground = false; snd("tick"); }
-        st.vy -= O.gravity; st.alt += st.vy;
-        let floor = 0;
-        for (const o of st.obs) {
-          if (o.x > pw + PS || o.x + o.w < pw) continue;
-          if (o.t === "spike") { if (pw + PS > o.x + 8 && pw < o.x + o.w - 8 && st.alt < o.b + o.h - 12 && st.alt + PS > o.b + 2) return crash(); continue; }
-          const top = o.b + o.h;
-          if (prev >= top - 1 && st.alt <= top + 0.01) floor = Math.max(floor, top);
-          else if (st.alt < top - 1 && st.alt + PS > o.b + 1) return crash();
-        }
-        if (st.alt <= floor && st.vy <= 0) { st.alt = floor; st.vy = 0; st.ground = true; } else st.ground = false;
-        if (st.ground) st.rot = Math.round(st.rot / 90) * 90; else st.rot += 5 + s * 0.4;
-      }
-      if (O.trail) { st.trail.push({ x: st.dist, y: st.alt }); if (st.trail.length > 18) st.trail.shift(); }
-      if (O.length && st.dist / 30 >= O.length) { st.state = "won"; st.overAt = performance.now(); best("neondash:" + O.mode, Math.floor(st.dist / 30)); snd("start"); toast(`You beat the ${O.length} m level${O.practice ? ` with ${st.crashes} crashes` : ""}! 🎉`, "Neon Dash"); }
-      gen();
-    }
-    function draw() {
-      const hue = O.theme === "rainbow" ? (st.dist / 8) % 360 : HUES[O.theme], G0 = gy();
-      const beat = O.pulse ? Math.max(0, Math.cos(frame / 8 % (Math.PI * 2))) * 0.5 : 0;
-      const bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, `hsl(${hue},70%,${6 + beat * 4}%)`); bg.addColorStop(1, `hsl(${hue + 40},80%,${14 + beat * 5}%)`); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-      g.strokeStyle = `hsla(${hue},100%,60%,.12)`; g.lineWidth = 1;
-      const off = (st.dist * 0.4) % 60; for (let x = -off; x < W; x += 60) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, G0); g.stroke(); }
-      for (let y = G0 - 60; y > 0; y -= 60) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
-      g.fillStyle = `hsla(${hue},80%,8%,1)`; g.fillRect(0, G0, W, H - G0);
-      g.shadowBlur = 14; g.shadowColor = `hsl(${hue},100%,60%)`; g.strokeStyle = `hsl(${hue},100%,65%)`; g.lineWidth = 3; g.beginPath(); g.moveTo(0, G0); g.lineTo(W, G0); g.stroke();
-      if (O.mode === "ship") { g.beginPath(); g.moveTo(0, G0 - ceilAlt() - PS); g.lineTo(W, G0 - ceilAlt() - PS); g.stroke(); }
-      for (const o of st.obs) {
-        const sx = o.x - st.dist; if (sx > W || sx + o.w < 0) continue;
-        const y1 = G0 - o.b - o.h, y2 = G0 - o.b;
-        if (o.t === "spike") { g.fillStyle = `hsla(${hue},100%,55%,.25)`; g.strokeStyle = `hsl(${hue},100%,70%)`; g.lineWidth = 2; for (let k = 0; k < o.w; k += 30) { g.beginPath(); g.moveTo(sx + k, y2); g.lineTo(sx + k + 15, y1); g.lineTo(sx + k + 30, y2); g.closePath(); g.fill(); g.stroke(); } }
-        else { g.fillStyle = `hsla(${hue},70%,12%,.95)`; g.fillRect(sx, y1, o.w, o.h); g.strokeStyle = `hsl(${hue + 30},100%,65%)`; g.lineWidth = 2; g.strokeRect(sx + 1, y1 + 1, o.w - 2, o.h - 2); }
-      }
-      g.shadowBlur = 0;
-      if (O.trail) st.trail.forEach((t, i) => { g.fillStyle = O.pcolor; g.globalAlpha = i / st.trail.length * 0.35; const s2 = PS * (0.4 + i / st.trail.length * 0.5); g.fillRect(t.x - st.dist + PX + (PS - s2) / 2 - (st.dist - t.x) * 0, G0 - t.y - PS / 2 - s2 / 2, s2, s2); }); g.globalAlpha = 1;
-      if (st.state !== "over") {
-        g.save(); g.translate(PX + PS / 2, G0 - st.alt - PS / 2); g.rotate(st.rot * Math.PI / 180);
-        g.shadowBlur = 18; g.shadowColor = O.pcolor; g.fillStyle = O.pcolor; g.strokeStyle = "#fff"; g.lineWidth = 2;
-        if (st.flash > 0 && st.flash-- % 4 < 2) g.globalAlpha = 0.3;
-        if (O.mode === "ship") { g.beginPath(); g.moveTo(17, 0); g.lineTo(-15, -12); g.lineTo(-8, 0); g.lineTo(-15, 12); g.closePath(); g.fill(); g.stroke(); }
-        else if (O.shape === "circle") { g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fill(); g.stroke(); g.beginPath(); g.moveTo(-15, 0); g.lineTo(15, 0); g.stroke(); }
-        else if (O.shape === "triangle") { g.beginPath(); g.moveTo(0, -16); g.lineTo(15, 13); g.lineTo(-15, 13); g.closePath(); g.fill(); g.stroke(); }
-        else if (O.shape === "emoji") { g.shadowBlur = 0; g.font = "28px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(O.emoji, 0, 2); }
-        else { g.fillRect(-15, -15, 30, 30); g.strokeRect(-14, -14, 28, 28); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(-7, -7, 14, 14); }
-        g.restore(); g.globalAlpha = 1;
-      }
-      st.parts.forEach((p) => { p.x += p.vx; p.y += p.vy; p.vy += 0.3; p.life--; g.fillStyle = O.pcolor; g.globalAlpha = Math.max(0, p.life / 60); g.fillRect(p.x, p.y, 5, 5); }); g.globalAlpha = 1; st.parts = st.parts.filter((p) => p.life > 0);
-      const m = Math.floor(st.dist / 30);
-      g.fillStyle = "#fff"; g.font = "bold 20px system-ui, sans-serif"; g.textAlign = "left"; g.fillText(`${m} m`, 16, 30);
-      g.font = "13px system-ui, sans-serif"; g.globalAlpha = 0.7; g.fillText(`Attempt ${attempts}${O.practice ? ` · ${st.crashes} crashes` : ""} · Best ${best("neondash:" + O.mode) || 0} m`, 16, 50); g.globalAlpha = 1;
-      if (O.length) { g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(W / 2 - 150, 16, 300, 8); g.fillStyle = `hsl(${hue},100%,65%)`; g.fillRect(W / 2 - 150, 16, 300 * Math.min(1, m / O.length), 8); }
-      g.textAlign = "center";
-      const big = (t, y, sz = 34) => { g.font = `800 ${sz}px system-ui, sans-serif`; g.shadowBlur = 16; g.shadowColor = `hsl(${hue},100%,60%)`; g.fillStyle = "#fff"; g.fillText(t, W / 2, y); g.shadowBlur = 0; };
-      if (st.state === "ready") { big("NEON DASH", H / 2 - 40, 44); g.font = "16px system-ui, sans-serif"; g.fillText(O.mode === "ship" ? "Hold Space or the mouse to fly up" : "Press Space or click to jump", W / 2, H / 2); }
-      if (st.state === "over") { big(st.newBest ? "NEW BEST! 🏆" : "CRASHED!", H / 2 - 30); g.font = "16px system-ui, sans-serif"; g.fillText(`${m} m — press Space or click to try again`, W / 2, H / 2 + 6); }
-      if (st.state === "won") { big("LEVEL COMPLETE! 🎉", H / 2 - 30); g.font = "16px system-ui, sans-serif"; g.fillText("Press Space or click to play again", W / 2, H / 2 + 6); }
-      if (st.state === "paused") big("PAUSED", H / 2);
-    }
-    function loop() { raf = requestAnimationFrame(loop); if (!w.el.isConnected) return cancelAnimationFrame(raf); if (st.state === "play") step(); else if (st.state === "ready") frame++; draw(); }
-    const press = () => {
-      held = true;
-      if (st.state === "ready") st.state = "play";
-      else if ((st.state === "over" || st.state === "won") && performance.now() - st.overAt > 400) { reset(); st.state = "play"; }
-      else if (st.state === "paused") st.state = "play";
-    };
-    cv.addEventListener("pointerdown", (e) => { e.preventDefault(); press(); });
-    const up = () => { held = false; }; addEventListener("pointerup", up);
-    const ku = (e) => { if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") held = false; }; addEventListener("keyup", ku);
-    w.onKey = (e) => { if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") { e.preventDefault(); if (!e.repeat) press(); } if (e.code === "KeyP" && (st.state === "play" || st.state === "paused")) st.state = st.state === "play" ? "paused" : "play"; };
-    w.onResize = () => size();
-    w.restart = () => { attempts = 0; reset(); };
-    w.onClose = () => { cancelAnimationFrame(raf); removeEventListener("pointerup", up); removeEventListener("keyup", ku); return true; };
-    attempts = 0; reset(); requestAnimationFrame(() => { size(); loop(); }); return w;
-  } };
-
-  /* =====================================================================
-     NEON ARENA
-     ===================================================================== */
-  const ECOL = {
-    neon: { chaser: "#ff2bd6", dasher: "#ffe14d", tank: "#a855f7", splitter: "#00f3ff", mini: "#67e8f9", shooter: "#fb923c", boss: "#ff3b5c" },
-    fire: { chaser: "#ef4444", dasher: "#fbbf24", tank: "#b91c1c", splitter: "#f97316", mini: "#fdba74", shooter: "#facc15", boss: "#ff0040" },
-    ice: { chaser: "#60a5fa", dasher: "#e0f2fe", tank: "#1d4ed8", splitter: "#22d3ee", mini: "#a5f3fc", shooter: "#818cf8", boss: "#38bdf8" },
-    toxic: { chaser: "#84cc16", dasher: "#facc15", tank: "#15803d", splitter: "#a3e635", mini: "#d9f99d", shooter: "#eab308", boss: "#4ade80" },
-    mono: { chaser: "#f5f5f5", dasher: "#d4d4d4", tank: "#a3a3a3", splitter: "#e5e5e5", mini: "#fafafa", shooter: "#cfcfcf", boss: "#ffffff" },
-  };
-  const ETYPES = { chaser: { r: 12, hp: 1, sp: 1.5, pts: 10, sides: 4 }, dasher: { r: 9, hp: 1, sp: 2.7, pts: 15, sides: 3 }, tank: { r: 20, hp: 5, sp: 0.8, pts: 40, sides: 4 }, splitter: { r: 15, hp: 2, sp: 1.3, pts: 25, sides: 0 }, mini: { r: 8, hp: 1, sp: 2.1, pts: 5, sides: 0 }, shooter: { r: 13, hp: 2, sp: 1.2, pts: 30, sides: 6 }, boss: { r: 42, hp: 40, sp: 0.7, pts: 500, sides: 8 } };
-  const PUPS = { heal: "❤️", rapid: "⚡", triple: "✦", shield: "🛡️", nuke: "💣" };
-  APPS.arena = { name: "Neon Arena", icon: I.arena, group: GRP, open() {
-    const w = gameWin("arena", { w: 900, h: 620, minW: 520, minH: 380 });
-    w.body.classList.add("narena"); w.body.innerHTML = `<canvas></canvas>`;
-    const cv = $("canvas", w.body), g = cv.getContext("2d");
-    let W = 860, H = 560, O, st, raf = 0, mouse = { x: 0, y: 0, down: false }, stars = [];
-    const size = () => { W = cv.width = Math.max(300, w.body.clientWidth); H = cv.height = Math.max(200, w.body.clientHeight); stars = Array.from({ length: 120 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() })); buildWalls(); };
-    function buildWalls() {
-      if (!st) return; st.walls = [];
-      if (O.layout === "pillars") [[0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]].forEach(([a, b]) => st.walls.push({ x: W * a, y: H * b, r: Math.min(W, H) * 0.07 }));
-      if (O.layout === "ring") for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; st.walls.push({ x: W / 2 + Math.cos(a) * Math.min(W, H) * 0.33, y: H / 2 + Math.sin(a) * Math.min(W, H) * 0.33, r: 22 }); }
-    }
-    function reset() {
-      O = opts("arena"); O.spread = +O.spread; O.particles = +O.particles;
-      st = { p: { x: W / 2, y: H / 2, r: 13, hp: O.hp, inv: 60, cd: 0, ang: -Math.PI / 2 }, bullets: [], eb: [], foes: [], pups: [], parts: [], queue: [], wave: O.startWave - 1, score: 0, combo: 0, comboT: 0, pw: { rapid: 0, triple: 0, shield: 0 }, state: "ready", banner: 0, shake: 0, t: 0, kills: 0, walls: [] };
-      size(); nextWave();
-    }
-    function nextWave() {
-      st.wave++; st.banner = 120; const n = O.waveSize + (st.wave - 1) * O.waveGrowth;
-      let pool = ["chaser"]; if (O.mix !== "chasers") { if (st.wave >= 2) pool.push("dasher"); if (st.wave >= 3) pool.push("tank"); if (st.wave >= 4) pool.push("splitter"); if (st.wave >= 5 && O.mix !== "noshoot") pool.push("shooter"); }
-      for (let i = 0; i < n; i++) st.queue.push({ type: pool[rnd(pool.length)], at: st.t + 100 + i * Math.max(12, 45 - st.wave * 2) });
-      if (O.bosses && st.wave % 5 === 0) st.queue.push({ type: "boss", at: st.t + 160 });
-    }
-    function spawn(type) {
-      const T = ETYPES[type], side = rnd(4), m = 30;
-      const x = side === 0 ? -m : side === 1 ? W + m : Math.random() * W, y = side === 2 ? -m : side === 3 ? H + m : Math.random() * H;
-      st.foes.push({ type, x, y, r: T.r, hp: Math.ceil(T.hp * O.enemyHp * (type === "boss" ? 1 + st.wave / 10 : 1)), max: 0, sp: T.sp * O.enemySpeed * (0.9 + Math.random() * 0.2), cd: 60 + rnd(60), hit: 0, a: Math.random() * 6, wob: Math.random() * 6 });
-      st.foes[st.foes.length - 1].max = st.foes[st.foes.length - 1].hp;
-    }
-    const boom = (x, y, col, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, s = 1 + Math.random() * 4; st.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 30 + rnd(25), col }); } };
-    const pushOut = (o) => { for (const c of st.walls) { const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy), min = c.r + o.r; if (d < min && d > 0) { o.x = c.x + dx / d * min; o.y = c.y + dy / d * min; } } };
-    function hurt() { const p = st.p; if (p.inv > 0) return; if (st.pw.shield > 0) { st.pw.shield = 0; p.inv = 40; snd("tick"); return; } p.hp--; p.inv = 70; if (O.shake) st.shake = 12; snd("error"); boom(p.x, p.y, O.pcolor, 12); if (p.hp <= 0) { st.state = "over"; st.overAt = performance.now(); st.newBest = best("arena", st.score); boom(p.x, p.y, O.pcolor, 40); } }
-    function kill(f, i) {
-      st.foes.splice(i, 1); st.kills++; st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.comboT = 100;
-      const mult = Math.min(8, 1 + Math.floor(st.combo / 4)); st.score += ETYPES[f.type].pts * mult;
-      boom(f.x, f.y, ECOL[O.etheme][f.type], f.type === "boss" ? O.particles * 4 : O.particles); snd("tick");
-      if (f.type === "splitter") for (let k = 0; k < 2; k++) { spawn("mini"); const m = st.foes[st.foes.length - 1]; m.x = f.x + (k ? 10 : -10); m.y = f.y; }
-      if (f.type === "boss") { if (O.shake) st.shake = 20; st.pups.push({ x: f.x, y: f.y, k: "heal", life: 900 }); }
-      if (O.powerups && Math.random() * 100 < O.dropChance) { const ks = Object.keys(PUPS); st.pups.push({ x: f.x, y: f.y, k: ks[rnd(ks.length)], life: 600 }); }
-    }
-    function step() {
-      st.t++; const p = st.p;
-      // move
-      let mx = 0, my = 0; const K = hiddenKeys;
-      if (K.has("KeyA") || K.has("ArrowLeft")) mx--; if (K.has("KeyD") || K.has("ArrowRight")) mx++; if (K.has("KeyW") || K.has("ArrowUp")) my--; if (K.has("KeyS") || K.has("ArrowDown")) my++;
-      if (mx || my) { const l = Math.hypot(mx, my); p.x += mx / l * O.speed; p.y += my / l * O.speed; }
-      p.x = clamp(p.x, p.r, W - p.r); p.y = clamp(p.y, p.r, H - p.r); pushOut(p);
-      // aim & shoot
-      let target = null;
-      if (O.autoFire && !mouse.down) { let bd = 1e9; for (const f of st.foes) { const d = Math.hypot(f.x - p.x, f.y - p.y); if (d < bd && f.x > -10 && f.x < W + 10 && f.y > -10 && f.y < H + 10) { bd = d; target = f; } } if (target) p.ang = Math.atan2(target.y - p.y, target.x - p.x); }
-      else p.ang = Math.atan2(mouse.y - p.y, mouse.x - p.x);
-      p.cd--;
-      const firing = mouse.down || K.has("Space") || (O.autoFire && target);
-      if (firing && p.cd <= 0) {
-        const rate = O.fireRate * (st.pw.rapid > 0 ? 2 : 1); p.cd = 60 / rate;
-        const n = Math.max(O.spread, st.pw.triple > 0 ? O.spread + 2 : 0), spread = n > 1 ? 0.13 * (n > 3 ? 1.4 : 1) : 0;
-        for (let k = 0; k < n; k++) { const a = p.ang + (k - (n - 1) / 2) * spread; st.bullets.push({ x: p.x + Math.cos(a) * 16, y: p.y + Math.sin(a) * 16, vx: Math.cos(a) * O.bulletSpeed, vy: Math.sin(a) * O.bulletSpeed, life: 110 }); }
-      }
-      // spawns
-      st.queue = st.queue.filter((q) => { if (q.at <= st.t) { spawn(q.type); return false; } return true; });
-      // bullets
-      for (const b of st.bullets) { b.x += b.vx; b.y += b.vy; b.life--; if (b.x < -20 || b.y < -20 || b.x > W + 20 || b.y > H + 20) b.life = 0; for (const c of st.walls) if (Math.hypot(b.x - c.x, b.y - c.y) < c.r) { b.life = 0; boom(b.x, b.y, O.bcolor, 2); } }
-      for (const b of st.eb) { b.x += b.vx; b.y += b.vy; b.life--; for (const c of st.walls) if (Math.hypot(b.x - c.x, b.y - c.y) < c.r) b.life = 0; if (Math.hypot(b.x - p.x, b.y - p.y) < p.r + 4) { b.life = 0; hurt(); } }
-      // foes
-      for (let i = st.foes.length - 1; i >= 0; i--) {
-        const f = st.foes[i], dx = p.x - f.x, dy = p.y - f.y, d = Math.hypot(dx, dy) || 1; f.a += 0.03; f.hit = Math.max(0, f.hit - 1);
-        let vx = dx / d * f.sp, vy = dy / d * f.sp;
-        if (f.type === "dasher") { f.wob += 0.15; vx += -dy / d * Math.sin(f.wob) * 1.6; vy += dx / d * Math.sin(f.wob) * 1.6; }
-        if (f.type === "shooter" && d < 230) { vx = -vx * 0.6; vy = -vy * 0.6; }
-        if (f.type === "shooter" || f.type === "boss") { if (--f.cd <= 0) { if (f.type === "boss") { for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2 + f.a; st.eb.push({ x: f.x, y: f.y, vx: Math.cos(a) * 2.6, vy: Math.sin(a) * 2.6, life: 260 }); } f.cd = 150; } else { st.eb.push({ x: f.x, y: f.y, vx: dx / d * 3.3, vy: dy / d * 3.3, life: 220 }); f.cd = 110 + rnd(60); } } }
-        f.x += vx; f.y += vy; pushOut(f);
-        for (const b of st.bullets) if (b.life > 0 && Math.hypot(b.x - f.x, b.y - f.y) < f.r + 4) { b.life = 0; f.hp -= O.damage; f.hit = 6; f.x -= dx / d * 3; f.y -= dy / d * 3; if (f.hp <= 0) { kill(f, i); break; } }
-        if (st.foes[i] === f && d < f.r + p.r) { hurt(); f.x -= dx / d * 30; f.y -= dy / d * 30; }
-      }
-      st.bullets = st.bullets.filter((b) => b.life > 0); st.eb = st.eb.filter((b) => b.life > 0 && b.x > -30 && b.y > -30 && b.x < W + 30 && b.y < H + 30);
-      // pickups
-      for (const u of st.pups) { u.life--; if (Math.hypot(u.x - p.x, u.y - p.y) < p.r + 14) { u.life = 0; snd("start");
-        if (u.k === "heal") p.hp = Math.min(O.hp, p.hp + 1); else if (u.k === "nuke") { for (let i = st.foes.length - 1; i >= 0; i--) if (st.foes[i].type !== "boss") kill(st.foes[i], i); else st.foes[i].hp -= 10; st.eb = []; if (O.shake) st.shake = 18; } else st.pw[u.k] = u.k === "shield" ? 600 : 480; } }
-      st.pups = st.pups.filter((u) => u.life > 0);
-      for (const k in st.pw) st.pw[k] = Math.max(0, st.pw[k] - 1);
-      p.inv = Math.max(0, p.inv - 1); st.comboT = Math.max(0, st.comboT - 1); if (!st.comboT) st.combo = 0;
-      if (st.banner > 0) st.banner--;
-      if (!st.foes.length && !st.queue.length) { st.score += st.wave * 50; nextWave(); }
-    }
-    function poly(x, y, r, sides, a) { g.beginPath(); if (!sides) g.arc(x, y, r, 0, 7); else for (let k = 0; k <= sides; k++) { const t = a + k / sides * Math.PI * 2; k ? g.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r) : g.moveTo(x + Math.cos(t) * r, y + Math.sin(t) * r); } g.closePath(); }
-    function draw() {
-      g.save(); g.fillStyle = "#07031a"; g.fillRect(0, 0, W, H);
-      if (st.shake > 0) { g.translate((Math.random() - 0.5) * st.shake, (Math.random() - 0.5) * st.shake); st.shake *= 0.88; if (st.shake < 0.5) st.shake = 0; }
-      if (O.bg === "grid") { g.strokeStyle = "rgba(122,92,255,.13)"; g.lineWidth = 1; for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); } }
-      if (O.bg === "space") for (const s of stars) { g.fillStyle = `rgba(255,255,255,${0.2 + s.z * 0.6})`; g.fillRect(s.x, s.y, 1 + s.z * 1.5, 1 + s.z * 1.5); }
-      g.strokeStyle = "rgba(122,92,255,.6)"; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2);
-      for (const c of st.walls) { g.fillStyle = "rgba(122,92,255,.18)"; g.strokeStyle = "#7a5cff"; g.lineWidth = 2; g.beginPath(); g.arc(c.x, c.y, c.r, 0, 7); g.fill(); g.stroke(); }
-      for (const u of st.pups) { if (u.life < 120 && u.life % 10 < 5) continue; g.font = "22px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.fillText(PUPS[u.k], u.x, u.y + Math.sin(st.t / 10) * 3); }
-      g.globalCompositeOperation = "lighter";
-      for (const pt of st.parts) { pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.95; pt.vy *= 0.95; pt.life--; g.fillStyle = pt.col; g.globalAlpha = Math.max(0, pt.life / 55); g.fillRect(pt.x - 2, pt.y - 2, 4, 4); }
-      g.globalAlpha = 1; st.parts = st.parts.filter((pt) => pt.life > 0);
-      g.fillStyle = O.bcolor; for (const b of st.bullets) { g.beginPath(); g.arc(b.x, b.y, 3.2, 0, 7); g.fill(); }
-      g.fillStyle = "#ff5a7a"; for (const b of st.eb) { g.beginPath(); g.arc(b.x, b.y, 4, 0, 7); g.fill(); }
-      for (const f of st.foes) {
-        const col = f.hit ? "#ffffff" : ECOL[O.etheme][f.type], sides = ETYPES[f.type].sides;
-        g.strokeStyle = col; g.fillStyle = col; g.lineWidth = f.type === "boss" ? 3 : 2;
-        g.globalAlpha = 0.18; poly(f.x, f.y, f.r, sides, f.a); g.fill(); g.globalAlpha = 1; poly(f.x, f.y, f.r, sides, f.a); g.stroke();
-        if (f.type === "boss" || f.type === "tank") { g.globalAlpha = 0.6; poly(f.x, f.y, f.r * 0.55, sides, -f.a * 1.5); g.stroke(); g.globalAlpha = 1; }
-        if (f.max > 1 && f.hp < f.max) { g.fillStyle = "rgba(255,255,255,.2)"; g.fillRect(f.x - f.r, f.y - f.r - 9, f.r * 2, 3); g.fillStyle = col; g.fillRect(f.x - f.r, f.y - f.r - 9, f.r * 2 * f.hp / f.max, 3); }
-      }
-      g.globalCompositeOperation = "source-over";
-      const p = st.p;
-      if (st.state !== "over" && !(p.inv > 0 && p.inv % 8 < 4)) {
-        g.save(); g.translate(p.x, p.y); g.rotate(p.ang); g.shadowBlur = 18; g.shadowColor = O.pcolor; g.fillStyle = O.pcolor;
-        g.beginPath(); g.moveTo(17, 0); g.lineTo(-11, -11); g.lineTo(-6, 0); g.lineTo(-11, 11); g.closePath(); g.fill(); g.restore();
-        if (st.pw.shield > 0) { g.strokeStyle = "rgba(125,211,252,.8)"; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.y, p.r + 9 + Math.sin(st.t / 6) * 1.5, 0, 7); g.stroke(); }
-      }
-      if (!O.autoFire && st.state === "play") { g.strokeStyle = "rgba(255,255,255,.6)"; g.lineWidth = 1.5; g.beginPath(); g.arc(mouse.x, mouse.y, 8, 0, 7); g.moveTo(mouse.x - 13, mouse.y); g.lineTo(mouse.x - 4, mouse.y); g.moveTo(mouse.x + 4, mouse.y); g.lineTo(mouse.x + 13, mouse.y); g.stroke(); }
-      g.restore();
-      // HUD
-      g.textBaseline = "alphabetic"; g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 18px system-ui, sans-serif"; g.fillText(st.score.toLocaleString(), 16, 30);
-      g.font = "13px system-ui, sans-serif"; g.globalAlpha = 0.75; g.fillText(`Wave ${st.wave} · ${st.kills} kills · Best ${(best("arena") || 0).toLocaleString()}`, 16, 50); g.globalAlpha = 1;
-      for (let k = 0; k < O.hp; k++) { g.fillStyle = k < p.hp ? O.pcolor : "rgba(255,255,255,.15)"; g.fillRect(W - 24 - k * 18, 18, 13, 13); }
-      const mult = Math.min(8, 1 + Math.floor(st.combo / 4)); if (st.combo > 1) { g.textAlign = "right"; g.font = "bold 15px system-ui, sans-serif"; g.fillStyle = "#ffe14d"; g.fillText(`${st.combo} combo${mult > 1 ? " · ×" + mult : ""}`, W - 16, 52); }
-      g.textAlign = "left"; let px = 16; for (const [k, ic] of [["rapid", "⚡"], ["triple", "✦"], ["shield", "🛡️"]]) if (st.pw[k] > 0) { g.font = "15px system-ui, sans-serif"; g.fillStyle = "#fff"; g.fillText(`${ic} ${Math.ceil(st.pw[k] / 60)}s`, px, H - 16); px += 64; }
-      g.textAlign = "center";
-      const big = (t, y, sz = 40) => { g.font = `800 ${sz}px system-ui, sans-serif`; g.shadowBlur = 18; g.shadowColor = "#ff2bd6"; g.fillStyle = "#fff"; g.fillText(t, W / 2, y); g.shadowBlur = 0; };
-      if (st.banner > 0 && st.state === "play") { g.globalAlpha = Math.min(1, st.banner / 30); big(st.wave % 5 === 0 && O.bosses ? `WAVE ${st.wave} · BOSS!` : `WAVE ${st.wave}`, H / 2 - 60, 34); g.globalAlpha = 1; }
-      if (st.state === "ready") { big("NEON ARENA", H / 2 - 30, 46); g.font = "15px system-ui, sans-serif"; g.fillText("WASD to move · aim with the mouse · hold click to shoot", W / 2, H / 2 + 6); g.fillText("Click to start", W / 2, H / 2 + 30); }
-      if (st.state === "paused") { big("PAUSED", H / 2); g.font = "15px system-ui, sans-serif"; g.fillText("Press P to keep playing", W / 2, H / 2 + 30); }
-      if (st.state === "over") { g.fillStyle = "rgba(7,3,26,.6)"; g.fillRect(0, 0, W, H); big(st.newBest ? "NEW BEST! 🏆" : "GAME OVER", H / 2 - 40); g.font = "17px system-ui, sans-serif"; g.fillStyle = "#fff"; g.fillText(`${st.score.toLocaleString()} points · wave ${st.wave} · ${st.kills} kills`, W / 2, H / 2); g.font = "14px system-ui, sans-serif"; g.fillText("Click to play again", W / 2, H / 2 + 30); }
-    }
-    function loop() { raf = requestAnimationFrame(loop); if (!w.el.isConnected) return cancelAnimationFrame(raf); if (st.state === "play") step(); draw(); }
-    const pos = (e) => { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; };
-    cv.addEventListener("pointermove", pos);
-    cv.addEventListener("pointerdown", (e) => { pos(e); if (st.state === "ready") { st.state = "play"; return; } if (st.state === "over") { if (performance.now() - st.overAt > 600) { reset(); st.state = "play"; } return; } if (st.state === "paused") { st.state = "play"; return; } mouse.down = true; });
-    cv.addEventListener("contextmenu", (e) => e.preventDefault());
-    const up = () => { mouse.down = false; }; addEventListener("pointerup", up);
-    w.onKey = (e) => { if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) { e.preventDefault(); hiddenKeys.add(e.code); if (st.state === "ready") st.state = "play"; } if (e.code === "KeyP" && (st.state === "play" || st.state === "paused")) st.state = st.state === "play" ? "paused" : "play"; };
-    w.onResize = () => size();
-    w.restart = () => reset();
-    w.onClose = () => { cancelAnimationFrame(raf); removeEventListener("pointerup", up); return true; };
-    reset(); requestAnimationFrame(() => { size(); st.p.x = W / 2; st.p.y = H / 2; loop(); }); return w;
-  } };
+  function fullGame(id, file, size) {
+    APPS[id] = { name: GAMES[id].name, icon: I[id], group: GRP, single: true, open() {
+      const w = gameWin(id, Object.assign({ minW: 520, minH: 360 }, size));
+      w.body.classList.add("gframe");
+      w.body.innerHTML = `<div class="gf-bar" hidden><span>⚙ You changed this game's settings.</span><button class="btn primary" data-a="reload">Reload game</button><button class="btn" data-a="later">Later</button></div><iframe src="${file}" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" title="${esc(GAMES[id].name)}"></iframe>`;
+      const f = $("iframe", w.body), bar = $(".gf-bar", w.body);
+      bar.addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; bar.hidden = true; if (a.dataset.a === "reload") f.contentWindow.location.reload(); });
+      w.restart = () => { bar.hidden = false; };
+      w.onFocus = () => setTimeout(() => { try { f.contentWindow.focus(); } catch { /* ignore */ } }, 0);
+      return w;
+    } };
+  }
+  fullGame("neondash", "/games/neon-dash.html", { w: 1080, h: 680 });
+  fullGame("arena", "/games/neon-arena.html", { w: 1180, h: 720 });
 
   /* =====================================================================
      MINESWEEPER

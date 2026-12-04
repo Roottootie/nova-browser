@@ -1124,3 +1124,7 @@ kbd { display: inline-block; padding: 1px 6px; border-radius: 4px; border: 1px s
 .sdk-grid { grid-template-columns: repeat(9, var(--sc, 40px)); } .sdk-c { width: var(--sc, 40px); height: var(--sc, 40px); font-size: calc(var(--sc, 40px) * .48); color: var(--sa, var(--accent)); }
 .sdk-c.peer { background: color-mix(in srgb, var(--sa, var(--accent)) 8%, var(--body-bg)); } .sdk-c.same { background: color-mix(in srgb, var(--sa, var(--accent)) 22%, var(--body-bg)); } .sdk-c.sel { background: color-mix(in srgb, var(--sa, var(--accent)) 34%, var(--body-bg)); }
 .sdk-c.given { color: var(--win-fg); } .sdk-c.bad { color: #e11d48; }
+.gframe { display: flex; flex-direction: column; background: #000; overflow: hidden; }
+.gframe iframe { flex: 1; width: 100%; border: 0; background: #000; }
+.gf-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #2b1a6b; color: #fff; font-size: 12.5px; } .gf-bar[hidden] { display: none; } .gf-bar span { flex: 1; }
+.gh-item em.full, .gh-info h2 em.full { background: #00b8c4; }
