@@ -181,6 +181,17 @@ and a boot and sign-in screen. Open it at **your-link/os/**, for example
 
 ---
 
+## Content filter
+
+Nova Browser (and the browser inside Nova OS) has a content filter that runs on the server, so it can't be turned off from someone's computer:
+
+- **Blocked sites:** a list of adult websites and words in `src/filter.js`. Blocked sites show a "This site is blocked" page.
+- **Family-safe DNS:** website names are looked up with Cloudflare for Families (`1.1.1.3`), which blocks adult and malware sites automatically.
+- **SafeSearch:** forced on for Google, Bing, DuckDuckGo and YouTube (YouTube uses Restricted Mode, moderate).
+- **No raw IP addresses:** typing an IP address instead of a website name is blocked, so the list can't be skipped that way.
+
+To block more sites, add a variable on Render named `BLOCKED_SITES` with the sites separated by commas, for example `BLOCKED_SITES=example.com,another-site.net`, then save (Render restarts the server).
+
 ## Credits
 Built on [Scramjet](https://github.com/MercuryWorkshop/scramjet), bare-mux, libcurl-transport
 and wisp-js by Mercury Workshop, which are licensed under AGPL-3.0. This project uses the

@@ -10,6 +10,7 @@ import { scramjetPath } from "@mercuryworkshop/scramjet/path";
 import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
 import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
 import { createRequire } from "node:module";
+import { HOSTNAME_BLACKLIST, filteredLookup } from "./filter.js";
 import { dirname } from "node:path";
 const require = createRequire(import.meta.url);
 const html2canvasPath = dirname(require.resolve("html2canvas/dist/html2canvas.min.js"));
@@ -39,7 +40,10 @@ Object.assign(wisp.options, {
   // Only used for local testing. Never turn on in production.
   allow_loopback_ips: process.env.NOVA_ALLOW_LOOPBACK === "1",
   allow_private_ips: process.env.NOVA_ALLOW_LOOPBACK === "1",
-  dns_servers: (process.env.DNS_SERVERS || "1.1.1.1,1.0.0.1").split(","),
+  // Content filter (see filter.js): blocked sites, family-safe DNS and forced SafeSearch.
+  hostname_blacklist: HOSTNAME_BLACKLIST,
+  dns_method: filteredLookup,
+  allow_direct_ip: false, // typing a raw IP address would skip the site list
 });
 
 const fastify = Fastify({
@@ -69,6 +73,8 @@ fastify.addHook("onRequest", async (req, reply) => {
 });
 
 fastify.get("/healthz", async () => ({ ok: true }));
+// the browser page uses this list to show a friendly "blocked" page (the real blocking happens in wisp)
+fastify.get("/filter-list.json", async () => ({ patterns: HOSTNAME_BLACKLIST.map((r) => r.source) }));
 fastify.get("/os", async (req, reply) => reply.redirect("/os/"));
 fastify.get("/games", async (req, reply) => reply.redirect("/games/"));
 
