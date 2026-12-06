@@ -1327,7 +1327,7 @@ const JUMPS = [
 ];
 
 const ICONS = ['Classic', 'Stripes', 'Core', 'Cross', 'Creeper', 'Visor', 'Smile', 'Bolt', 'Skull', 'Target', 'Star', 'Heart', 'Diamond', 'Grid', 'Alien', 'Eye', 'Ring', 'Arrow', 'Ghost', 'Yin'];
-const SHIPS = ['Dart', 'Jet', 'UFO', 'Cruiser', 'Needle', 'Wing'];
+const SHIPS = ['Dart', 'Jet', 'UFO', 'Cruiser', 'Needle', 'Wing', 'Falcon', 'Saucer', 'Glider', 'Rocket', 'Stealth', 'Blade'];
 const TRAILS = ['Ribbon', 'Sparkles', 'Fire', 'Ghost', 'Lightning', 'Rainbow',
   'Comet', 'Twin', 'Pixels', 'Bubbles', 'Snow', 'Smoke', 'Stars', 'Hearts', 'Binary', 'Embers',
   'Leaves', 'Confetti', 'Petals', 'Coins', 'Ash', 'Plasma', 'Glitch', 'Meteor', 'Galaxy', 'Frost', 'Toxic', 'Ink',
@@ -3963,6 +3963,9 @@ function czAura(c, size, t) {
   else if (cz.aura === 'flames') { for (let i = 0; i < 7; i++) { const a = i * 0.9 + t * 3, u = ((t * 1.6 + i * 0.37) % 1); const x = Math.sin(a) * 13 * s - 6 * s * u, y = 14 * s - u * 36 * s; c.globalAlpha = 1 - u; c.fillStyle = u < 0.5 ? '#ffcc33' : '#ff4a1a'; c.beginPath(); c.moveTo(x - 5 * s, y + 8 * s); c.quadraticCurveTo(x, y - 12 * s * (1 - u), x + 5 * s, y + 8 * s); c.closePath(); c.fill(); } }
   else if (cz.aura === 'sparkles') { for (let i = 0; i < 8; i++) { const a = t * 1.5 + i * 0.785, r = (26 + 6 * Math.sin(t * 3 + i)) * s; c.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 5 + i * 2)); c.fillStyle = i % 2 ? '#ffffff' : state.c1; const x = Math.cos(a) * r, y = Math.sin(a) * r, q = 3 * s; c.beginPath(); c.moveTo(x, y - q * 1.6); c.lineTo(x + q * 0.5, y); c.lineTo(x, y + q * 1.6); c.lineTo(x - q * 0.5, y); c.closePath(); c.fill(); } }
   else if (cz.aura === 'shadow') { for (let i = 0; i < 3; i++) { c.globalAlpha = 0.28 - i * 0.07; c.fillStyle = '#1a0020'; c.strokeStyle = '#ff2244'; c.lineWidth = 1.5; c.beginPath(); for (let k = 0; k < 12; k++) { const a = k * 0.5236, r = (24 + i * 6 + 5 * Math.sin(t * 4 + k * 2 + i)) * s; const x = Math.cos(a) * r, y = Math.sin(a) * r; if (k) c.lineTo(x, y); else c.moveTo(x, y); } c.closePath(); c.fill(); if (i === 0) c.stroke(); } }
+  else if (cz.aura === 'electric') { c.lineWidth = 2; for (let i = 0; i < 5; i++) { const base = t * 3 + i * 1.256; c.strokeStyle = i % 2 ? '#8fe3ff' : '#ffffff'; c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 6 + i)); c.beginPath(); let r = 20 * s; c.moveTo(Math.cos(base) * r, Math.sin(base) * r); for (let k = 1; k <= 4; k++) { const a = base + k * 0.22; r = (20 + (k % 2 ? 9 : -4) + 3 * Math.sin(t * 9 + k + i)) * s; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); } }
+  else if (cz.aura === 'orbit') { for (let i = 0; i < 5; i++) { const a = t * 2.2 + i * 1.256, r = 28 * s; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.6; c.globalAlpha = 0.85; c.fillStyle = i % 2 ? state.c1 : state.c2; c.beginPath(); c.arc(x, y, 3.2 * s, 0, 6.283); c.fill(); } }
+  else if (cz.aura === 'petals') { for (let i = 0; i < 7; i++) { const u = ((t * 0.7 + i * 0.3) % 1); const a = i * 0.9 + t; const x = Math.cos(a) * 24 * s, y = -20 * s + u * 44 * s; c.globalAlpha = 0.9 * (1 - u * 0.5); c.fillStyle = i % 2 ? '#ff9ec7' : '#ffc2dd'; c.save(); c.translate(x, y); c.rotate(a * 2); c.beginPath(); c.ellipse(0, 0, 5 * s, 2.4 * s, 0, 0, 6.283); c.fill(); c.restore(); } }
 }
 function czHat(c, size) {
   const s = size / 36, top = -size / 2 - 1;
@@ -3978,6 +3981,11 @@ function czHat(c, size) {
     case 'party': poly([[-10, 0], [0, -26], [10, 0]], '#33ccff'); c.strokeStyle = '#ffdd00'; c.beginPath(); c.moveTo(-6, -9); c.lineTo(6, -9); c.moveTo(-3, -17); c.lineTo(3, -17); c.stroke(); c.fillStyle = '#ff44aa'; c.beginPath(); c.arc(0, -27, 3.5, 0, 6.283); c.fill(); break;
     case 'wizard': poly([[-20, 1], [20, 1], [0, 1]], '#5522aa'); poly([[-11, 1], [0, -32], [11, 1]], '#6a2fd0'); c.fillStyle = '#ffdd00'; c.beginPath(); c.arc(0, -13, 3, 0, 6.283); c.fill(); break;
     case 'tophat': poly([[-18, 1], [18, 1], [18, -3], [-18, -3]], '#15151f'); poly([[-11, -3], [11, -3], [11, -24], [-11, -24]], '#15151f'); c.fillStyle = '#cc1133'; c.fillRect(-11, -9, 22, 4); break;
+    case 'beanie': c.fillStyle = state.c2; c.beginPath(); c.arc(0, 1, 13, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = state.c1; c.fillRect(-14, -1, 28, 4); c.strokeRect(-14, -1, 28, 4); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, -15, 4, 0, 6.283); c.fill(); c.stroke(); break;
+    case 'horns': poly([[-13, 2], [-17, -16], [-7, -3]], '#d93b3b'); poly([[13, 2], [17, -16], [7, -3]], '#d93b3b'); break;
+    case 'flower': c.fillStyle = '#ff6ec7'; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.beginPath(); c.arc(Math.cos(a) * 7, -8 + Math.sin(a) * 7, 4.5, 0, 6.283); c.fill(); c.stroke(); } c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(0, -8, 4, 0, 6.283); c.fill(); c.stroke(); break;
+    case 'starhat': c.fillStyle = '#ffe14d'; c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 5 : 12; const a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * rr, -11 + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); break;
+    case 'mohawk': c.fillStyle = state.c1; for (let k = -2; k <= 2; k++) { const h = 20 - Math.abs(k) * 4; poly([[k * 6 - 3, 2], [k * 6, -h], [k * 6 + 3, 2]], k % 2 ? state.c2 : state.c1); } break;
   }
   c.restore();
 }
@@ -4494,6 +4502,18 @@ function drawPlayer0(c, x, y, size, rot, mode) {
       c.moveTo(-22, -2); c.lineTo(26, 5); c.lineTo(-4, 18); c.lineTo(-14, 7);
     } else if (ship === 'UFO') {
       c.ellipse(0, 8, 24, 8, 0, 0, Math.PI * 2);
+    } else if (ship === 'Falcon') {
+      c.moveTo(-24, 0); c.lineTo(28, 5); c.lineTo(2, 16); c.lineTo(-10, 9); c.lineTo(-24, 13);
+    } else if (ship === 'Saucer') {
+      c.ellipse(0, 7, 28, 6, 0, 0, Math.PI * 2);
+    } else if (ship === 'Glider') {
+      c.moveTo(-20, -6); c.lineTo(26, 6); c.lineTo(-20, 18); c.lineTo(-8, 6);
+    } else if (ship === 'Rocket') {
+      c.moveTo(-18, 3); c.lineTo(28, 7); c.lineTo(-6, 11); c.lineTo(-10, 18); c.lineTo(-18, 12);
+    } else if (ship === 'Stealth') {
+      c.moveTo(-22, 0); c.lineTo(28, 7); c.lineTo(0, 15); c.lineTo(-8, 7);
+    } else if (ship === 'Blade') {
+      c.moveTo(-26, 4); c.lineTo(32, 6); c.lineTo(-8, 11); c.lineTo(-2, 16); c.lineTo(-16, 10);
     } else {
       c.rect(-22, 0, 44, 14);
     }
@@ -12103,8 +12123,8 @@ menuFxLoop();
 
 // ---------- Style (patch 28) ----------
 const CZ_KEY = 'neonDashStyle_v1';
-const CZ_HATS = [['none', 'None'], ['crown', 'Crown'], ['headphones', 'Headphones'], ['halo', 'Halo'], ['cap', 'Cap'], ['antenna', 'Antenna'], ['bow', 'Bow'], ['party', 'Party hat'], ['wizard', 'Wizard hat'], ['tophat', 'Top hat']];
-const CZ_AURAS = [['none', 'None'], ['glow', 'Glow'], ['ring', 'Rings'], ['flames', 'Flames'], ['sparkles', 'Sparkles'], ['shadow', 'Shadow']];
+const CZ_HATS = [['none', 'None'], ['crown', 'Crown'], ['headphones', 'Headphones'], ['halo', 'Halo'], ['cap', 'Cap'], ['antenna', 'Antenna'], ['bow', 'Bow'], ['party', 'Party hat'], ['wizard', 'Wizard hat'], ['tophat', 'Top hat'], ['beanie', 'Beanie'], ['horns', 'Horns'], ['flower', 'Flower'], ['starhat', 'Star'], ['mohawk', 'Mohawk']];
+const CZ_AURAS = [['none', 'None'], ['glow', 'Glow'], ['ring', 'Rings'], ['flames', 'Flames'], ['sparkles', 'Sparkles'], ['shadow', 'Shadow'], ['electric', 'Electric'], ['orbit', 'Orbit'], ['petals', 'Petals']];
 const CZ_DEATHS = [['default', 'Classic'], ['shatter', 'Shatter'], ['blades', 'Blades'], ['confetti', 'Confetti'], ['rings', 'Rings'], ['smoke', 'Smoke'], ['pixels', 'Pixels'], ['lightning', 'Lightning'], ['burst', 'Burst'], ['nova', 'Nova'], ['spiral', 'Spiral']];
 function czSanitize(o) {
   o = o && typeof o === 'object' ? o : {};
