@@ -1326,11 +1326,12 @@ const JUMPS = [
   { id: 'double', label: 'Double Jump', jumpVel: -12.2, gravity: 0.62, doubleJump: true }
 ];
 
-const ICONS = ['Classic', 'Stripes', 'Core', 'Cross', 'Creeper', 'Visor', 'Smile', 'Bolt', 'Skull', 'Target', 'Star', 'Heart'];
+const ICONS = ['Classic', 'Stripes', 'Core', 'Cross', 'Creeper', 'Visor', 'Smile', 'Bolt', 'Skull', 'Target', 'Star', 'Heart', 'Diamond', 'Grid', 'Alien', 'Eye', 'Ring', 'Arrow', 'Ghost', 'Yin'];
 const SHIPS = ['Dart', 'Jet', 'UFO', 'Cruiser', 'Needle', 'Wing'];
 const TRAILS = ['Ribbon', 'Sparkles', 'Fire', 'Ghost', 'Lightning', 'Rainbow',
   'Comet', 'Twin', 'Pixels', 'Bubbles', 'Snow', 'Smoke', 'Stars', 'Hearts', 'Binary', 'Embers',
   'Leaves', 'Confetti', 'Petals', 'Coins', 'Ash', 'Plasma', 'Glitch', 'Meteor', 'Galaxy', 'Frost', 'Toxic', 'Ink',
+  'Aurora', 'Magma', 'Prism', 'Fireflies', 'Shards', 'Hologram', 'Honey', 'Nebula', 'Acid', 'Candy',
   'Spooky', 'Harvest', 'Snowfall', 'Cupid', 'Blossom', 'Sunbeam'];
 const LINE_TRAILS = ['Ribbon', 'Ghost', 'Lightning', 'Rainbow', 'Comet', 'Twin'];
 const PART_TRAILS = {
@@ -1354,6 +1355,16 @@ const PART_TRAILS = {
   Frost: { n: 1, vx: -0.5, vy: 0.5, size: [5, 8], decay: 0.025, shape: 'diamond', pal: ['#c8f1ff', '#9fe0ff', '#ffffff'] },
   Toxic: { n: 1, vx: -0.4, vy: -0.9, size: [4, 8], decay: 0.022, shape: 'bubble', pal: ['#8cff3d', '#4cd62b'] },
   Ink: { n: 2, vx: -0.4, vy: 0.2, size: [4, 7], decay: 0.026, shape: 'circle', pal: ['#241040', '#3d1c70', '#120826'] },
+  Aurora: { n: 2, vx: -0.4, vy: -0.2, size: [5, 10], decay: 0.022, shape: 'glow', pal: ['#00ffa3', '#00c3ff', '#a56bff', '#39ff88'] },
+  Magma: { n: 2, vx: -0.7, vy: -0.3, size: [4, 9], decay: 0.035, shape: 'glow', pal: ['#ff3300', '#ff8a00', '#ffd21a'] },
+  Prism: { n: 2, vx: -0.5, vy: 0, size: [4, 8], decay: 0.028, shape: 'diamond', pal: ['#ff4d4d', '#ffd24d', '#4dff72', '#4dd2ff', '#b14dff'] },
+  Fireflies: { n: 1, vx: -0.3, vy: -0.4, size: [3, 6], decay: 0.018, shape: 'glow', pal: ['#eaff6b', '#b6ff3d', '#ffffb0'] },
+  Shards: { n: 2, vx: -0.9, vy: 0, size: [4, 9], decay: 0.03, shape: 'diamond', pal: ['#bdefff', '#79d0ff', '#ffffff'] },
+  Hologram: { n: 2, vx: -0.6, vy: 0, size: [6, 13], decay: 0.05, shape: 'glitch', pal: ['#00ffe0', '#ff39d8', '#9affff'] },
+  Honey: { n: 1, vx: -0.4, vy: -0.6, size: [5, 8], decay: 0.022, shape: 'bubble', pal: ['#ffbf1a', '#ffd766', '#ffaa00'] },
+  Nebula: { n: 2, vx: -0.5, vy: -0.1, size: [3, 7], decay: 0.022, shape: 'star', pal: ['#8a4dff', '#4d7cff', '#ff6bd6', '#ffffff'] },
+  Acid: { n: 2, vx: -0.6, vy: -0.7, size: [4, 8], decay: 0.028, shape: 'bubble', pal: ['#aaff00', '#66dd22', '#ccff88'] },
+  Candy: { n: 2, vx: -0.5, vy: 0.3, size: [4, 7], decay: 0.026, shape: 'circle', pal: ['#ff6ec7', '#9b7bff', '#6be5ff', '#fff07a'] },
   Spooky: { n: 2, vx: -0.6, vy: -0.7, size: [4, 8], decay: 0.03, shape: 'glow', pal: ['#ff7a00', '#9d00ff', '#ffffff'] },
   Harvest: { n: 1, vx: -0.5, vy: 0.8, size: [6, 9], decay: 0.02, shape: 'leaf', pal: ['#d9822b', '#b8501e', '#e8b04a'] },
   Snowfall: { n: 2, vx: -0.4, vy: 1.0, size: [2, 4], decay: 0.02, shape: 'circle', pal: ['#ffffff', '#dff4ff'] },
@@ -3918,6 +3929,9 @@ function dfxSpawn(list, k, wx, wy, c1, c2) {
   else if (k === 'smoke') for (let i = 0; i < 18; i++) list.push({ k: 'puff', wx: wx, wy: wy, vx: (R() - 0.5) * 3, vy: -1 - R() * 2, s: 8 + R() * 10, life: 0.9, dec: 0.014, col: '#8a8ea4' });
   else if (k === 'pixels') for (let ix = 0; ix < 6; ix++) for (let iy = 0; iy < 6; iy++) { const ox = (ix - 2.5) * 6, oy = (iy - 2.5) * 6; list.push({ k: 'sq', wx: wx + ox, wy: wy + oy, vx: ox * 0.35 + (R() - 0.5) * 2, vy: oy * 0.35 - R() * 3, rot: 0, vr: 0, s: 6, life: 1, dec: 0.018, col: (ix + iy) % 2 ? c1 : c2, g: 0.35 }); }
   else if (k === 'lightning') for (let i = 0; i < 7; i++) list.push({ k: 'bolt', wx: wx, wy: wy, ang: i * Math.PI * 2 / 7 + R() * 0.5, len: 70 + R() * 60, seed: R() * 99, life: 1, dec: 0.06, col: i % 2 ? '#ffffff' : '#7ad8ff' });
+  else if (k === 'burst') for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, sp = 7 + R() * 9; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: a, vr: (R() - 0.5) * 0.6, s: 3 + R() * 5, life: 1, dec: 0.022, col: cols[i % 3], g: 0.12 }); }
+  else if (k === 'nova') { for (let i = 0; i < 3; i++) list.push({ k: 'ring', wx: wx, wy: wy, r: 2, vr: 5 + i * 3, life: 1, dec: 0.02 + i * 0.004, col: cols[i] }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, rot: 0, vr: 0, s: 3, life: 1, dec: 0.03, col: '#ffffff', g: 0 }); } }
+  else if (k === 'spiral') for (let i = 0; i < 30; i++) { const a = i * 0.7, sp = 2 + i * 0.32; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: a, vr: 0.2, s: 4 + R() * 3, life: 1, dec: 0.02, col: cols[i % 3], g: 0 }); }
 }
 function dfxStep(list) {
   for (let i = list.length - 1; i >= 0; i--) {
@@ -4402,6 +4416,34 @@ function drawPlayer0(c, x, y, size, rot, mode) {
       c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? hs * 0.3 : hs * 0.75; const a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr + 1); } c.closePath(); c.fill();
     } else if (icon === 'Heart') {
       c.beginPath(); c.moveTo(0, hs * 0.6); c.bezierCurveTo(-hs * 1.0, -hs * 0.1, -hs * 0.5, -hs * 0.8, 0, -hs * 0.25); c.bezierCurveTo(hs * 0.5, -hs * 0.8, hs * 1.0, -hs * 0.1, 0, hs * 0.6); c.fill();
+    } else if (icon === 'Diamond') {
+      c.beginPath(); c.moveTo(0, -hs * 0.72); c.lineTo(hs * 0.72, 0); c.lineTo(0, hs * 0.72); c.lineTo(-hs * 0.72, 0); c.closePath(); c.fill();
+      c.fillStyle = state.c1; c.beginPath(); c.moveTo(0, -hs * 0.34); c.lineTo(hs * 0.34, 0); c.lineTo(0, hs * 0.34); c.lineTo(-hs * 0.34, 0); c.closePath(); c.fill();
+    } else if (icon === 'Grid') {
+      const g = hs * 0.52; for (let gx = -1; gx <= 1; gx += 2) for (let gy = -1; gy <= 1; gy += 2) c.fillRect(gx * g - g * 0.46, gy * g - g * 0.46, g * 0.92, g * 0.92);
+    } else if (icon === 'Alien') {
+      c.beginPath(); c.ellipse(0, hs * 0.1, hs * 0.5, hs * 0.62, 0, 0, 6.283); c.fill();
+      c.fillStyle = '#070a1a';
+      c.beginPath(); c.ellipse(-hs * 0.22, hs * 0.08, hs * 0.14, hs * 0.22, 0.5, 0, 6.283); c.fill();
+      c.beginPath(); c.ellipse(hs * 0.22, hs * 0.08, hs * 0.14, hs * 0.22, -0.5, 0, 6.283); c.fill();
+    } else if (icon === 'Eye') {
+      c.beginPath(); c.ellipse(0, 0, hs * 0.72, hs * 0.44, 0, 0, 6.283); c.fill();
+      c.fillStyle = state.c1; c.beginPath(); c.arc(0, 0, hs * 0.26, 0, 6.283); c.fill();
+      c.fillStyle = state.c2; c.beginPath(); c.arc(0, 0, hs * 0.12, 0, 6.283); c.fill();
+    } else if (icon === 'Ring') {
+      c.beginPath(); c.arc(0, 0, hs * 0.68, 0, 6.283); c.fill();
+      c.fillStyle = state.c1; c.beginPath(); c.arc(0, 0, hs * 0.38, 0, 6.283); c.fill();
+    } else if (icon === 'Arrow') {
+      c.beginPath(); c.moveTo(-hs * 0.5, -hs * 0.5); c.lineTo(hs * 0.3, 0); c.lineTo(-hs * 0.5, hs * 0.5); c.lineTo(-hs * 0.5, hs * 0.22); c.lineTo(-hs * 0.05, 0); c.lineTo(-hs * 0.5, -hs * 0.22); c.closePath(); c.fill();
+    } else if (icon === 'Ghost') {
+      c.beginPath(); c.arc(0, -hs * 0.1, hs * 0.52, Math.PI, 0); c.lineTo(hs * 0.52, hs * 0.5);
+      for (let gw = 2; gw >= -2; gw--) c.lineTo(gw * hs * 0.26, hs * (gw % 2 ? 0.34 : 0.5));
+      c.closePath(); c.fill();
+      c.fillStyle = '#070a1a'; c.beginPath(); c.arc(-hs * 0.2, -hs * 0.12, 3.5, 0, 6.283); c.arc(hs * 0.2, -hs * 0.12, 3.5, 0, 6.283); c.fill();
+    } else if (icon === 'Yin') {
+      c.beginPath(); c.arc(0, 0, hs * 0.72, -Math.PI / 2, Math.PI / 2); c.arc(0, hs * 0.36, hs * 0.36, Math.PI / 2, -Math.PI / 2, true); c.arc(0, -hs * 0.36, hs * 0.36, Math.PI / 2, -Math.PI / 2); c.closePath(); c.fill();
+      c.beginPath(); c.arc(0, -hs * 0.36, hs * 0.12, 0, 6.283); c.fill();
+      c.fillStyle = state.c1; c.beginPath(); c.arc(0, hs * 0.36, hs * 0.12, 0, 6.283); c.fill();
     }
   } else if (mode === 'wave') {
     c.rotate(rot);
@@ -12063,7 +12105,7 @@ menuFxLoop();
 const CZ_KEY = 'neonDashStyle_v1';
 const CZ_HATS = [['none', 'None'], ['crown', 'Crown'], ['headphones', 'Headphones'], ['halo', 'Halo'], ['cap', 'Cap'], ['antenna', 'Antenna'], ['bow', 'Bow'], ['party', 'Party hat'], ['wizard', 'Wizard hat'], ['tophat', 'Top hat']];
 const CZ_AURAS = [['none', 'None'], ['glow', 'Glow'], ['ring', 'Rings'], ['flames', 'Flames'], ['sparkles', 'Sparkles'], ['shadow', 'Shadow']];
-const CZ_DEATHS = [['default', 'Classic'], ['shatter', 'Shatter'], ['blades', 'Blades'], ['confetti', 'Confetti'], ['rings', 'Rings'], ['smoke', 'Smoke'], ['pixels', 'Pixels'], ['lightning', 'Lightning']];
+const CZ_DEATHS = [['default', 'Classic'], ['shatter', 'Shatter'], ['blades', 'Blades'], ['confetti', 'Confetti'], ['rings', 'Rings'], ['smoke', 'Smoke'], ['pixels', 'Pixels'], ['lightning', 'Lightning'], ['burst', 'Burst'], ['nova', 'Nova'], ['spiral', 'Spiral']];
 function czSanitize(o) {
   o = o && typeof o === 'object' ? o : {};
   const has = (list, v) => list.some(x => x[0] === v);
