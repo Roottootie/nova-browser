@@ -1026,6 +1026,13 @@
             <div class="btn-row" id="color2-buttons"></div>
           </div>
         </div>
+        <div class="panel">
+          <h3>Quick Looks</h3>
+          <div class="btn-row" id="combo-presets"></div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button id="btn-randomize-look" style="background:#ffcc00;border-color:#ffcc00;color:#1a1400;font-weight:700;">&#127922; Surprise me</button>
+          </div>
+        </div>
       </div>
     </div>
     <button class="btn-play" id="btn-close-garage" style="margin-top:14px;">SAVE & BACK</button>
@@ -3637,6 +3644,35 @@ function initUI() {
     c2Wrap.appendChild(s2);
   });
 
+  const COMBOS = [
+    ['#00f3ff', '#ff00ea'], ['#00ff66', '#ffdd00'], ['#ff4444', '#ffdd00'],
+    ['#9d00ff', '#00f3ff'], ['#ff00ea', '#ffffff'], ['#ff8800', '#ff4444'],
+    ['#00ff66', '#00f3ff'], ['#ffffff', '#9d00ff']
+  ];
+  const cpWrap = $('combo-presets');
+  if (cpWrap) COMBOS.forEach(cmb => {
+    const b = document.createElement('div');
+    b.className = 'color-swatch';
+    b.style.background = 'linear-gradient(135deg,' + cmb[0] + ' 0 50%,' + cmb[1] + ' 50% 100%)';
+    b.title = cmb[0] + ' + ' + cmb[1];
+    b.onclick = () => { state.c1 = cmb[0]; state.c2 = cmb[1]; refreshButtons(); };
+    cpWrap.appendChild(b);
+  });
+  const rnd = $('btn-randomize-look');
+  if (rnd) rnd.onclick = () => {
+    const pick = (k, arr) => { const ok = arr.map((n, i) => isUnlocked(k, n) ? i : -1).filter(i => i >= 0); return ok.length ? ok[Math.floor(Math.random() * ok.length)] : 0; };
+    state.icon = pick('icon', ICONS);
+    state.ship = pick('ship', SHIPS);
+    state.trail = pick('trail', TRAILS);
+    const i1 = Math.floor(Math.random() * COLORS.length);
+    let i2 = Math.floor(Math.random() * COLORS.length);
+    if (i2 === i1) i2 = (i2 + 1) % COLORS.length;
+    state.c1 = COLORS[i1]; state.c2 = COLORS[i2];
+    if (typeof previewPlayer !== 'undefined' && previewPlayer) previewPlayer.trailHistory = [];
+    refreshButtons();
+    if (typeof sfx === 'function') sfx('cp');
+  };
+
   rebuildLevelButtons();
 }
 
@@ -3895,6 +3931,20 @@ function burst(wx, wy, n, colors, power) {
       vy: (Math.random() - 0.8) * power,
       size: 3 + Math.random() * 5,
       life: 1, decay: 0.022 + Math.random() * 0.02,
+      color: colors[(Math.random() * colors.length) | 0]
+    });
+  }
+}
+// Low, outward "dust" kick for jumps and landings. dirY: -1 kicks up (jump), +1 settles down (land).
+function groundFx(wx, wy, dirY, n, colors) {
+  if (!settings.particles) return;
+  for (let i = 0; i < n; i++) {
+    particles.push({
+      wx: wx + (Math.random() - 0.5) * 18, wy: wy,
+      vx: (Math.random() - 0.5) * 6,
+      vy: dirY * (0.6 + Math.random() * 1.8),
+      size: 2 + Math.random() * 3.5,
+      life: 1, decay: 0.05 + Math.random() * 0.03,
       color: colors[(Math.random() * colors.length) | 0]
     });
   }
@@ -4834,6 +4884,7 @@ function collideAt(wx, jCfg, wave) {
 
 function simPlayer(dx, prevWorldX, worldX, jCfg, sCfg, lvl) {
   const wave = player.mode === 'wave';
+  const wasGround = player.onGround;
   if (player.slopeT > 0) player.slopeT--;
   // Mid-Air Orb Tap
   if (keys.buf > 0 && !wave) {
@@ -4914,6 +4965,8 @@ function simPlayer(dx, prevWorldX, worldX, jCfg, sCfg, lvl) {
     if (wantJump && (player.onGround || player.jumpsLeft > 0)) {
       keys.buf = 0;
       stats.jumps++;
+      const feetJ = player.grav > 0 ? player.y + player.size : player.y;
+      groundFx(worldX + player.size / 2, feetJ, player.grav > 0 ? 1 : -1, 5, ['#e8e8f0', '#ffffff', state.c2]);
       player.vy = jCfg.jumpVel * G;
       player.onGround = false;
       player.jumpsLeft--;
@@ -4985,6 +5038,10 @@ function simPlayer(dx, prevWorldX, worldX, jCfg, sCfg, lvl) {
     if (!collideAt(wx, jCfg, wave)) return false;
   }
   if (player.slopeT === 1) { if (player.slopeRise > 0) player.vy = Math.min(player.vy, -player.slopeRise); player.slopeT = 0; player.slopeRise = 0; }
+  if ((player.mode === 'cube' || player.mode === 'ball') && player.onGround && !wasGround && !player.dead) {
+    const feetL = player.grav > 0 ? player.y + player.size : player.y;
+    groundFx(worldX + player.size / 2, feetL, player.grav > 0 ? -1 : 1, 7, ['#dcdce8', '#ffffff', state.c1]);
+  }
   return true;
 }
 
