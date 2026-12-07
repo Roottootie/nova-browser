@@ -1407,7 +1407,8 @@ const WAVE_BOX = 18;
 let twin = null, isTwinPass = false, curDx = 0, runDir = 1, xTarget = 160;
 let player = {
   x: 160, y: GROUND_Y - 36, size: 36, vy: 0, rot: 0,
-  onGround: true, jumpsLeft: 1, mode: 'cube', trailHistory: [], portalMult: 1.0, dead: false, grav: 1
+  onGround: true, jumpsLeft: 1, mode: 'cube', trailHistory: [], portalMult: 1.0, dead: false, grav: 1,
+  sqT: 0, sqAmt: 0
 };
 
 let previewPlayer = {
@@ -4341,16 +4342,17 @@ function updateAndDrawTrail(c, p, camOffsetX, mode) {
 }
 
 // ---------- Draw Character ----------
-function drawPlayer(c, x, y, size, rot, mode) {
-  if (!czOn || (cz.hat === 'none' && cz.aura === 'none')) { drawPlayer0(c, x, y, size, rot, mode); return; }
+function drawPlayer(c, x, y, size, rot, mode, sq) {
+  if (!czOn || (cz.hat === 'none' && cz.aura === 'none')) { drawPlayer0(c, x, y, size, rot, mode, sq); return; }
   const t = Date.now() / 1000;
   if (cz.aura !== 'none') { c.save(); c.translate(x + size / 2, y + size / 2); czAura(c, size, t); c.restore(); }
-  drawPlayer0(c, x, y, size, rot, mode);
+  drawPlayer0(c, x, y, size, rot, mode, sq);
   if (cz.hat !== 'none') { c.save(); c.translate(x + size / 2, y + size / 2); if (mode !== 'wave') c.rotate(rot); czHat(c, size); c.restore(); }
 }
-function drawPlayer0(c, x, y, size, rot, mode) {
+function drawPlayer0(c, x, y, size, rot, mode, sq) {
   c.save();
   c.translate(x + size / 2, y + size / 2);
+  if (sq && sq !== 1) { c.scale(1 + (1 - sq) * 0.6, sq); }
 
   if (mode === 'ufo') {
     c.rotate(rot);
@@ -4885,6 +4887,7 @@ function collideAt(wx, jCfg, wave) {
 function simPlayer(dx, prevWorldX, worldX, jCfg, sCfg, lvl) {
   const wave = player.mode === 'wave';
   const wasGround = player.onGround;
+  if (player.sqT > 0) player.sqT--;
   if (player.slopeT > 0) player.slopeT--;
   // Mid-Air Orb Tap
   if (keys.buf > 0 && !wave) {
@@ -4967,6 +4970,7 @@ function simPlayer(dx, prevWorldX, worldX, jCfg, sCfg, lvl) {
       stats.jumps++;
       const feetJ = player.grav > 0 ? player.y + player.size : player.y;
       groundFx(worldX + player.size / 2, feetJ, player.grav > 0 ? 1 : -1, 5, ['#e8e8f0', '#ffffff', state.c2]);
+      player.sqT = 8; player.sqAmt = 0.26;
       player.vy = jCfg.jumpVel * G;
       player.onGround = false;
       player.jumpsLeft--;
@@ -5041,6 +5045,7 @@ function simPlayer(dx, prevWorldX, worldX, jCfg, sCfg, lvl) {
   if ((player.mode === 'cube' || player.mode === 'ball') && player.onGround && !wasGround && !player.dead) {
     const feetL = player.grav > 0 ? player.y + player.size : player.y;
     groundFx(worldX + player.size / 2, feetL, player.grav > 0 ? -1 : 1, 7, ['#dcdce8', '#ffffff', state.c1]);
+    player.sqT = 9; player.sqAmt = -0.32;
   }
   return true;
 }
@@ -5635,11 +5640,13 @@ function drawRunner(p, alt) {
   let c1 = state.c1, c2 = state.c2;
   if (alt) { state.c1 = c2; state.c2 = c1; }
   if (mods && (mm('rainbow') || mods.party)) { const rb = modRainbow(); state.c1 = rb[0]; state.c2 = rb[1]; }
+  let pSq = 1;
+  if (p.sqT > 0 && (p.mode === 'cube' || p.mode === 'ball')) pSq = 1 + p.sqAmt * (p.sqT / 9);
   if (p.grav < 0) {
     const cy = p.y + p.size / 2;
     ctx.translate(0, cy); ctx.scale(1, -1); ctx.translate(0, -cy);
-    drawPlayer(ctx, p.x, p.y, p.size, -p.rot, p.mode);
-  } else drawPlayer(ctx, p.x, p.y, p.size, p.rot, p.mode);
+    drawPlayer(ctx, p.x, p.y, p.size, -p.rot, p.mode, pSq);
+  } else drawPlayer(ctx, p.x, p.y, p.size, p.rot, p.mode, pSq);
   modFace(ctx, p.x, p.y, p.size, p.grav < 0 ? -p.rot : p.rot, p.mode);
   state.c1 = c1; state.c2 = c2;
   ctx.restore();
