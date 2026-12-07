@@ -14123,6 +14123,485 @@ reg({
 })();
 
 
+/* ===================== NEW GAMES — batch 3 (20 games) ===================== */
+(() => {
+  const R = (n) => Math.floor(Math.random() * n);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const TAU = Math.PI * 2;
+  const bg = (g, W, H, c1, c2) => { const gd = g.createLinearGradient(0, 0, 0, H); gd.addColorStop(0, c1 || NEON.bg2); gd.addColorStop(1, c2 || NEON.bg); g.fillStyle = gd; g.fillRect(0, 0, W, H); };
+  const rr = (g, x, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = R(i + 1);[a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function btnLayout(W, H, labels) { const n = labels.length, cols = n <= 3 ? n : 2, rows = Math.ceil(n / cols); const pad = 14, bw = (W - pad * (cols + 1)) / cols, bh = Math.min(66, (H * 0.42 - pad * (rows + 1)) / rows), y0 = H - rows * (bh + pad) - 8; return labels.map((lb, i) => { const r = Math.floor(i / cols), c = i % cols; return { x: pad + c * (bw + pad), y: y0 + r * (bh + pad), w: bw, h: bh, label: lb, i }; }); }
+  const hitBtn = (btns, x, y) => btns.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  function drawBtns(g, btns, colors) { btns.forEach((b, i) => { g.fillStyle = 'rgba(255,255,255,0.05)'; rr(g, b.x, b.y, b.w, b.h, 12); g.fill(); g.lineWidth = 2.5; g.strokeStyle = (colors && colors[i]) || NEON.line; rr(g, b.x, b.y, b.w, b.h, 12); g.stroke(); neonText(g, b.label, b.x + b.w / 2, b.y + b.h / 2, Math.min(24, b.h * 0.42), (colors && colors[i]) || NEON.fg); }); }
+
+  /* 1 — Align Arcs */
+  reg({
+    id: 'nm_align', name: 'Align Arcs', cat: 'arcade', order: 233, color: NEON.cy, keywords: 'align arcs timing rotate overlap ring tap rhythm',
+    desc: 'Two arcs spin around a ring at different speeds. Tap the moment they overlap. Ten targets, shrinking arcs.',
+    help: '<ul><li>An outer and inner arc each spin around the ring.</li><li>Tap or press Space when they line up. The closer the overlap, the more points.</li><li>Ten targets — the arcs get smaller and faster. Miss and the combo resets.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' pts',
+    icon(g, W, H, t) { const cx = W / 2, cy = H / 2, r = Math.min(W, H) * 0.3; g.strokeStyle = NEON.cy; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, r, t, t + 1); g.stroke(); g.strokeStyle = NEON.pk; g.beginPath(); g.arc(cx, cy, r, -t * 1.7, -t * 1.7 + 1); g.stroke(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const N = 10; let a1 = 0, a2 = Math.PI, s1 = 2.2, s2 = -3.1, arc = 0.7, round = 0, score = 0, combo = 0, over = false, msg = 'Tap when the arcs overlap', flash = 0, flashOk = false;
+      function tap() { if (over) return; let d = Math.abs(((a1 - a2 + Math.PI) % TAU + TAU) % TAU - Math.PI); if (d <= arc) { const acc = 1 - d / arc; combo++; const pts = Math.round(50 + acc * 100) * (1 + Math.floor(combo / 3) * 0.5); score += Math.round(pts); sfx('score'); flashOk = true; msg = acc > 0.8 ? 'PERFECT!' : 'Nice!'; PT.burst(C.w / 2, C.h * 0.5, NEON.cy, 20, 220); } else { combo = 0; sfx('error'); flashOk = false; msg = 'Missed'; } flash = 0.3; round++; if (round >= N) { over = true; api.after(400, () => api.end({ score, title: score + ' points', sub: 'Arc aligner' })); } else { arc = Math.max(0.3, 0.7 - round * 0.04); s1 = (2.2 + round * 0.2) * (Math.random() < 0.5 ? 1 : -1); s2 = -(3.1 + round * 0.2) * (Math.random() < 0.5 ? 1 : -1); } }
+      api.key(e => { if (e.code === 'Space') { e.preventDefault(); tap(); } });
+      api.on(C.cv, 'pointerdown', () => tap());
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h, cx = W / 2, cy = H * 0.52, r = Math.min(W, H) * 0.3; PT.update(dt); if (flash > 0) flash -= dt; if (!over) { a1 = (a1 + s1 * dt) % TAU; a2 = (a2 + s2 * dt) % TAU; }
+        bg(g, W, H); g.strokeStyle = NEON.line; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke();
+        g.strokeStyle = NEON.cy; g.lineWidth = 10; glow(g, NEON.cy, 8); g.beginPath(); g.arc(cx, cy, r, a1 - arc / 2, a1 + arc / 2); g.stroke(); noGlow(g);
+        g.strokeStyle = NEON.pk; g.lineWidth = 10; glow(g, NEON.pk, 8); g.beginPath(); g.arc(cx, cy, r - 16, a2 - arc / 2, a2 + arc / 2); g.stroke(); noGlow(g);
+        neonText(g, 'Target ' + Math.min(round + 1, N) + '/' + N, W / 2, H * 0.1, 18, NEON.yl); neonText(g, score + ' pts', W / 2, H * 0.18, 18, NEON.fg); if (combo > 1) smallText(g, 'Combo x' + combo, W / 2, cy, 16, NEON.gr);
+        if (msg) smallText(g, msg, W / 2, cy + r + 28, 15, flashOk ? NEON.gr : NEON.dim); smallText(g, 'Tap / Space', W / 2, H - 22, 13, NEON.dim); PT.draw(g); api.status('Target ' + Math.min(round + 1, N) + '/' + N + ' · ' + score); });
+      return {};
+    },
+  });
+
+  /* 2 — Quick Commands */
+  reg({
+    id: 'nm_bopit', name: 'Quick Commands', cat: 'arcade', order: 234, color: NEON.pk, keywords: 'bop it commands react tap hold wait swipe follow fast',
+    desc: 'Do what the screen says — TAP, HOLD, WAIT, or arrow — before the bar runs out. Keep the streak alive.',
+    help: '<ul><li>Follow the command shown: <b>TAP</b> (click), <b>HOLD</b> (hold ~half a second), <b>WAIT</b> (do nothing), or <b>◄ / ►</b> (arrow key or tap that side).</li><li>Each command has less time than the last.</li><li>One wrong or late move ends the run. Score is your streak.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best streak ' + v,
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, ['TAP', 'HOLD', 'WAIT', '►'][Math.floor(t) % 4], W / 2, H / 2, Math.min(30, W / 4), NEON.pk); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const CMDS = ['TAP', 'HOLD', 'WAIT', 'LEFT', 'RIGHT'];
+      let cmd = 'TAP', t = 1.4, limit = 1.4, score = 0, over = false, holdT = 0, done = false, msg = '', flash = 0, flashOk = false;
+      function next() { cmd = CMDS[R(CMDS.length)]; limit = Math.max(0.7, 1.4 - score * 0.03); t = limit; holdT = 0; done = false; }
+      next();
+      function succeed() { if (done) return; done = true; score++; sfx('score'); flash = 0.15; flashOk = true; PT.burst(C.w / 2, C.h * 0.4, NEON.pk, 14, 180); api.after(180, () => { if (!over) next(); }); }
+      function fail(m) { if (over || done) return; over = true; done = true; sfx('lose'); msg = m || 'Wrong!'; api.end({ score, title: 'Streak of ' + score, sub: m || 'Wrong move' }); }
+      function doAct(a) { if (over || done) return; if (cmd === 'WAIT') { fail('You moved on WAIT'); return; } if (cmd === 'TAP' && a === 'tap') succeed(); else if (cmd === 'LEFT' && a === 'left') succeed(); else if (cmd === 'RIGHT' && a === 'right') succeed(); else if (cmd === 'HOLD' && a === 'hold') { /* handled by holdT */ } else if (a === 'tap' && cmd === 'HOLD') { /* ignore quick tap; needs hold */ } else fail('Wrong move'); }
+      api.key(e => { if (e.code === 'ArrowLeft') doAct('left'); else if (e.code === 'ArrowRight') doAct('right'); else if (e.code === 'Space') { e.preventDefault(); if (cmd === 'HOLD') { holding = true; } else doAct('tap'); } }, e => { if (e.code === 'Space') holding = false; });
+      let holding = false, pdown = false;
+      api.on(C.cv, 'pointerdown', e => { pdown = true; if (cmd === 'HOLD') return; const p = ptr(C.cv, e); if (cmd === 'LEFT' || cmd === 'RIGHT') doAct(p.x < C.w / 2 ? 'left' : 'right'); else doAct('tap'); });
+      api.on(C.cv, 'pointerup', () => { pdown = false; });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (flash > 0) flash -= dt;
+        if (!over && !done) { t -= dt; if (cmd === 'HOLD' && (holding || pdown)) { holdT += dt; if (holdT >= 0.5) succeed(); } if (t <= 0) { if (cmd === 'WAIT') succeed(); else fail('Too slow'); } }
+        bg(g, W, H); if (flash > 0) { g.fillStyle = flashOk ? 'rgba(255,43,214,0.12)' : 'rgba(255,59,92,0.14)'; g.fillRect(0, 0, W, H); }
+        neonText(g, 'Streak ' + score, W / 2, H * 0.12, 20, NEON.fg);
+        const disp = cmd === 'LEFT' ? '◄ LEFT' : cmd === 'RIGHT' ? 'RIGHT ►' : cmd; neonText(g, disp, W / 2, H * 0.4, Math.min(56, W / 5), cmd === 'WAIT' ? NEON.yl : cmd === 'HOLD' ? NEON.or : NEON.pk);
+        if (cmd === 'HOLD') { g.fillStyle = NEON.line; g.fillRect(W * 0.25, H * 0.52, W * 0.5, 8); g.fillStyle = NEON.or; g.fillRect(W * 0.25, H * 0.52, W * 0.5 * Math.min(1, holdT / 0.5), 8); }
+        const bw = W * 0.6 * (t / limit); g.fillStyle = NEON.line; g.fillRect(W * 0.2, H * 0.62, W * 0.6, 6); g.fillStyle = t / limit < 0.3 ? NEON.rd : NEON.cy; g.fillRect(W * 0.2, H * 0.62, Math.max(0, bw), 6);
+        smallText(g, cmd === 'HOLD' ? 'Hold Space / screen' : cmd === 'WAIT' ? 'Do nothing!' : 'Go!', W / 2, H - 24, 14, NEON.dim); PT.draw(g); api.status('Streak ' + score); });
+      return {};
+    },
+  });
+
+  /* 3 — Arrow Flow */
+  reg({
+    id: 'nm_arrows', name: 'Arrow Flow', cat: 'arcade', order: 235, color: NEON.gr, keywords: 'arrows rhythm direction press flow music dance ddr tap',
+    desc: 'Arrows rise toward the line. Hit the matching direction right as they cross. Forty seconds of flow.',
+    help: '<ul><li>Arrows scroll up toward the target line.</li><li>Press the matching arrow key (or tap the matching screen quarter) as each one reaches the line.</li><li>Good timing scores more. Forty seconds — chase a high score.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' pts',
+    icon(g, W, H, t) { bg(g, W, H); const dirs = ['↑', '↓', '◄', '►']; dirs.forEach((d, i) => neonText(g, d, W * (0.25 + i * 0.17), H * 0.5, 22, [NEON.gr, NEON.cy, NEON.pk, NEON.yl][i])); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const DIRS = ['up', 'down', 'left', 'right'], SYM = { up: '▲', down: '▼', left: '◄', right: '►' }, COL = { up: NEON.gr, down: NEON.cy, left: NEON.pk, right: NEON.yl };
+      let time = 40, score = 0, combo = 0, notes = [], spawnT = 0, over = false, fb = '', fbT = 0;
+      api.key(e => { const m = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.code]; if (m) { e.preventDefault(); hit(m); } });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e), W = C.w, H = C.h; let d; if (p.x < W * 0.3) d = 'left'; else if (p.x > W * 0.7) d = 'right'; else d = p.y < H / 2 ? 'up' : 'down'; hit(d); });
+      function hit(d) { if (over) return; const line = C.h * 0.8; let best = null, bd = 1e9; notes.forEach(n => { if (n.dir === d && !n.hit) { const dd = Math.abs(n.y - line); if (dd < 60 && dd < bd) { bd = dd; best = n; } } }); if (best) { best.hit = 1; const acc = 1 - bd / 60; combo++; const pts = Math.round(40 + acc * 60); score += pts; sfx('score'); fb = acc > 0.7 ? 'PERFECT' : 'GOOD'; fbT = 0.4; PT.burst(best.x, line, COL[d], 14, 180); } else { combo = 0; sfx('tick'); fb = 'MISS'; fbT = 0.3; } }
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h, line = H * 0.8; PT.update(dt); if (fbT > 0) fbT -= dt;
+        if (!over) { time -= dt; spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(0.42, 0.9 - (40 - time) * 0.01); const d = DIRS[R(4)]; notes.push({ dir: d, x: W * (0.2 + DIRS.indexOf(d) * 0.2), y: H + 20 }); } for (let i = notes.length - 1; i >= 0; i--) { const n = notes[i]; n.y -= 230 * dt; if (n.y < -30) { if (!n.hit) combo = 0; notes.splice(i, 1); } } if (time <= 0) { over = true; api.end({ score, title: score + ' points', sub: 'Keep the flow' }); } }
+        bg(g, W, H, '#0b1226', '#07061a');
+        DIRS.forEach(d => { const x = W * (0.2 + DIRS.indexOf(d) * 0.2); g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.strokeStyle = COL[d]; g.lineWidth = 2; g.beginPath(); g.arc(x, line, 22, 0, TAU); g.stroke(); });
+        notes.forEach(n => { if (n.hit) return; neonText(g, SYM[n.dir], n.x, n.y, 30, COL[n.dir]); });
+        neonText(g, Math.ceil(time) + 's', W * 0.3, H * 0.08, 20, time < 6 ? NEON.rd : NEON.yl); neonText(g, '' + score, W * 0.7, H * 0.08, 20, NEON.gr); if (fbT > 0) neonText(g, fb, W / 2, line - 50, 22, fb === 'MISS' ? NEON.rd : NEON.gr); if (combo > 2) smallText(g, 'x' + combo, W / 2, H * 0.08, 16, NEON.cy); PT.draw(g); api.status(Math.ceil(time) + 's · ' + score); });
+      return {};
+    },
+  });
+
+  /* 4 — Ladder Climb */
+  reg({
+    id: 'nm_climb', name: 'Ladder Climb', cat: 'arcade', order: 236, color: NEON.or, keywords: 'climb ladder up reaction left right rungs fast ascend',
+    desc: 'Climb forever by grabbing the next rung — left or right. Pick the wrong side and you fall. Gets faster.',
+    help: '<ul><li>The next rung is on the left or right. Press <b>◄/►</b> (or <b>A/D</b>), or tap that side, to grab it.</li><li>Each grab climbs one rung and the next side is random.</li><li>Grab the wrong side (or hesitate too long up high) and you fall. Score is rungs climbed.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' rungs',
+    icon(g, W, H, t) { bg(g, W, H); for (let i = 0; i < 4; i++) { const side = i % 2; g.fillStyle = NEON.or; rr(g, W * (side ? 0.56 : 0.28), H * 0.2 + i * H * 0.18, W * 0.16, 10, 4); g.fill(); } },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let rungs = 0, over = false, next = R(2), climbT = 0, limit = 1.4, anim = 0, upcoming = [];
+      for (let i = 0; i < 8; i++) upcoming.push(R(2));
+      function grab(side) { if (over) return; if (side === upcoming[0]) { rungs++; sfx('tick'); anim = 1; upcoming.shift(); upcoming.push(R(2)); climbT = 0; limit = Math.max(0.42, 1.4 - rungs * 0.02); PT.burst(C.w * (side ? 0.68 : 0.32), C.h * 0.62, NEON.or, 8, 140, 0.4); } else { fall(); } }
+      function fall() { over = true; sfx('boom'); PT.burst(C.w / 2, C.h * 0.62, NEON.rd, 26, 240); api.end({ score: rungs, title: rungs + ' rungs', sub: 'Took a tumble' }); }
+      api.key(e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') grab(0); if (e.code === 'ArrowRight' || e.code === 'KeyD') grab(1); });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e); grab(p.x < C.w / 2 ? 0 : 1); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (anim > 0) anim -= dt * 5; if (!over && rungs > 4) { climbT += dt; if (climbT > limit) fall(); }
+        bg(g, W, H, '#1a1026', '#07061a');
+        g.strokeStyle = NEON.line; g.lineWidth = 6; g.beginPath(); g.moveTo(W * 0.3, 0); g.lineTo(W * 0.3, H); g.moveTo(W * 0.7, 0); g.lineTo(W * 0.7, H); g.stroke();
+        for (let i = 0; i < 6; i++) { const side = upcoming[i], y = H * 0.62 - i * H * 0.15 + Math.max(0, anim) * H * 0.15; if (y < -20 || y > H + 20) continue; g.fillStyle = i === 0 ? NEON.or : 'rgba(255,138,43,0.4)'; if (i === 0) glow(g, NEON.or, 10); rr(g, side ? W * 0.52 : W * 0.3, y - 6, W * 0.18, 12, 5); g.fill(); noGlow(g); }
+        g.fillStyle = NEON.cy; glow(g, NEON.cy, 12); g.beginPath(); g.arc(W * (upcoming[0] ? 0.61 : 0.39), H * 0.62 + 20, 13, 0, TAU); g.fill(); noGlow(g);
+        if (rungs > 4) { const bw = W * 0.5 * (1 - climbT / limit); g.fillStyle = NEON.rd; g.fillRect(W * 0.25, H * 0.9, Math.max(0, bw), 5); }
+        neonText(g, '' + rungs, W / 2, H * 0.1, 26, NEON.or); smallText(g, 'Grab the glowing rung: ◄ / ►', W / 2, H - 22, 13, NEON.dim); PT.draw(g); api.status(rungs + ' rungs'); });
+      return {};
+    },
+  });
+
+  /* 5 — Perfect Park */
+  reg({
+    id: 'nm_park', name: 'Perfect Park', cat: 'arcade', order: 237, color: NEON.gr, keywords: 'park car stop zone precision brake timing drive',
+    desc: 'Drive the car forward and brake so it stops inside the zone. The zone shrinks each level. Ten levels.',
+    help: '<ul><li>Hold to drive forward; release to brake. Stop the car fully inside the green zone.</li><li>Overshoot or stop short and you lose a life. The zone gets smaller each level.</li><li>Three lives. Score is levels parked.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' levels',
+    icon(g, W, H, t) { bg(g, W, H); g.strokeStyle = NEON.gr; g.lineWidth = 2; g.strokeRect(W * 0.6, H * 0.4, W * 0.28, H * 0.2); g.fillStyle = NEON.cy; rr(g, W * 0.2 + Math.sin(t * 2) * 10, H * 0.42, W * 0.22, H * 0.16, 5); g.fill(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let x = 0.05, vel = 0, driving = false, level = 0, lives = 3, over = false, zone = 0.18, zoneX = 0.7, msg = 'Hold to drive, release to stop', settled = false, result = '';
+      function setup() { zone = Math.max(0.05, 0.18 - level * 0.013); zoneX = rnd(0.55, 0.8); x = 0.05; vel = 0; driving = false; settled = false; result = ''; msg = 'Hold to drive, release to stop'; }
+      setup();
+      function press() { if (over || settled) return; driving = true; }
+      function release() { driving = false; }
+      api.key(e => { if (e.code === 'Space') { e.preventDefault(); press(); } }, e => { if (e.code === 'Space') release(); });
+      api.on(C.cv, 'pointerdown', press); api.on(C.cv, 'pointerup', release); api.on(C.cv, 'pointerleave', release);
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt);
+        if (!over && !settled) { if (driving) vel = Math.min(0.55, vel + 0.9 * dt); else vel *= Math.pow(0.08, dt); x += vel * dt; if (x > 1.1) { settled = true; result = 'over'; }
+          if (!driving && vel < 0.01 && x > 0.1) { settled = true; const front = x + 0.06; const zl = zoneX, zr = zoneX + zone; result = (x >= zl - 0.02 && front <= zr + 0.02) ? 'ok' : (front > zr ? 'over' : 'short'); }
+          if (settled) { if (result === 'ok') { level++; sfx('score'); msg = 'Parked! Level ' + level; PT.burst((zoneX + zone / 2) * W, H * 0.5, NEON.gr, 24, 220); if (level >= 10) { over = true; api.after(500, () => api.end({ score: level, title: 'All 10 parked!', sub: 'Master parker' })); } else api.after(650, () => { if (!over) setup(); }); } else { lives--; sfx('error'); msg = result === 'over' ? 'Overshot!' : 'Stopped short!'; if (lives <= 0) { over = true; api.after(500, () => api.end({ score: level, title: level + ' levels parked', sub: 'Out of lives' })); } else api.after(800, () => { if (!over) setup(); }); } } }
+        bg(g, W, H, '#10131f', '#07061a'); const roadY = H * 0.5;
+        g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(0, roadY - 30, W, 70);
+        g.fillStyle = 'rgba(57,255,136,0.2)'; g.fillRect(zoneX * W, roadY - 26, zone * W, 62); g.strokeStyle = NEON.gr; g.lineWidth = 2; g.setLineDash([6, 6]); g.strokeRect(zoneX * W, roadY - 26, zone * W, 62); g.setLineDash([]);
+        const cx = x * W; g.fillStyle = result === 'ok' ? NEON.gr : result ? NEON.rd : NEON.cy; glow(g, g.fillStyle, 10); rr(g, cx, roadY - 18, W * 0.1, 44, 7); g.fill(); noGlow(g);
+        neonText(g, 'Level ' + Math.min(level + 1, 10), W * 0.28, H * 0.12, 18, NEON.yl); smallText(g, '♥ '.repeat(Math.max(0, lives)), W * 0.72, H * 0.12, 18, NEON.rd); smallText(g, msg, W / 2, H * 0.72, 16, NEON.dim); PT.draw(g); api.status('Level ' + Math.min(level + 1, 10) + ' · ' + lives + ' lives'); });
+      return {};
+    },
+  });
+
+  /* 6 — Sumo Push */
+  reg({
+    id: 'nm_sumo', name: 'Sumo Push', cat: 'arcade', order: 238, color: NEON.rd, keywords: 'sumo push mash shove ring out versus bot strength',
+    desc: 'Mash to shove the rival out of the ring. Win by pushing them over the edge — best of three.',
+    help: '<ul><li>Tap or press Space fast to push forward.</li><li>Whoever has more push moves the contact point toward the other; shove the rival out of the ring to win the round.</li><li>Best of three. The bot pushes back harder if you are ahead.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best score ' + v,
+    icon(g, W, H, t) { bg(g, W, H); g.strokeStyle = NEON.line; g.lineWidth = 3; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.34, 0, TAU); g.stroke(); const o = Math.sin(t * 3) * 20; g.fillStyle = NEON.cy; g.beginPath(); g.arc(W / 2 - 20 + o, H / 2, 14, 0, TAU); g.fill(); g.fillStyle = NEON.rd; g.beginPath(); g.arc(W / 2 + 20 + o, H / 2, 14, 0, TAU); g.fill(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let pos = 0, wins = 0, bwins = 0, round = 1, over = false, roundOver = false, msg = 'Mash to push!', botStr = 0.42;
+      function pull() { if (over || roundOver) return; pos += 0.05; sfx('tick'); check(); }
+      function check() { if (pos >= 1) { wins++; roundOver = true; msg = 'You shove them out!'; sfx('win'); PT.burst(C.w * 0.82, C.h / 2, NEON.gr, 28, 240); nextRound(); } else if (pos <= -1) { bwins++; roundOver = true; msg = 'Pushed out!'; sfx('lose'); nextRound(); } }
+      function nextRound() { if (wins >= 2 || bwins >= 2) { over = true; api.after(900, () => api.end({ winner: wins > bwins ? 0 : 1, title: wins > bwins ? 'You win the bout!' : 'Bot wins', sub: 'You ' + wins + ' – ' + bwins + ' Bot', score: wins })); return; } api.after(1100, () => { round++; pos = 0; roundOver = false; botStr = 0.42 + (wins - bwins) * 0.1; msg = 'Round ' + round + ' — mash!'; }); }
+      api.key(e => { if (e.code === 'Space') { e.preventDefault(); pull(); } });
+      api.on(C.cv, 'pointerdown', () => pull());
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h, cx = W / 2, cy = H / 2, Rr = Math.min(W, H) * 0.36; PT.update(dt); if (!over && !roundOver) { pos -= botStr * dt * (0.9 + Math.random() * 0.5); check(); }
+        bg(g, W, H); g.fillStyle = 'rgba(255,255,255,0.03)'; g.beginPath(); g.arc(cx, cy, Rr, 0, TAU); g.fill(); g.strokeStyle = NEON.line; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, Rr, 0, TAU); g.stroke();
+        const contact = cx + pos * Rr * 0.7; g.fillStyle = NEON.cy; glow(g, NEON.cy, 12); g.beginPath(); g.arc(contact - 18, cy, 18, 0, TAU); g.fill(); noGlow(g); g.fillStyle = NEON.rd; glow(g, NEON.rd, 12); g.beginPath(); g.arc(contact + 18, cy, 18, 0, TAU); g.fill(); noGlow(g);
+        neonText(g, 'You ' + wins + ' – ' + bwins + ' Bot', W / 2, H * 0.14, 18, NEON.fg); smallText(g, msg, W / 2, H * 0.84, 16, NEON.dim); smallText(g, 'Mash Space / tap', W / 2, H - 22, 13, NEON.dim); PT.draw(g); api.status('Round ' + round + ' · ' + wins + '–' + bwins); });
+      return {};
+    },
+  });
+
+  /* 7 — Rotated or Mirrored */
+  reg({
+    id: 'nm_rotate', name: 'Rotated or Flipped?', cat: 'puzzle', order: 239, color: NEON.pu, keywords: 'mental rotation shape flip mirror spatial brain match reasoning',
+    desc: 'Two versions of a shape. Is the second just rotated, or secretly flipped? Decide fast, beat the clock.',
+    help: '<ul><li>Two copies of a random shape are shown.</li><li>If the right one is the same shape simply <b>rotated</b>, tap <b>ROTATED</b>. If it has been <b>mirror-flipped</b>, tap <b>FLIPPED</b>.</li><li>45 seconds. A wrong answer costs time. Score is correct calls.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' correct',
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, '⟳ / ⇄', W / 2, H / 2, Math.min(28, W / 5), NEON.pu); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let time = 45, score = 0, over = false, cells = [], rot = 0, flipped = false, btns = [], flash = 0, flashOk = false;
+      function makeShape() { const s = new Set(['0,0']); let cx = 0, cy = 0; for (let i = 0; i < 5; i++) { const d = [[1, 0], [-1, 0], [0, 1], [0, -1]][R(4)]; cx += d[0]; cy += d[1]; s.add(cx + ',' + cy); } return [...s].map(k => k.split(',').map(Number)); }
+      function round() { cells = makeShape(); rot = R(4); flipped = Math.random() < 0.5; const set = shuffle(['ROTATED', 'FLIPPED']); btns = null; curOpts = ['ROTATED', 'FLIPPED']; }
+      let curOpts = ['ROTATED', 'FLIPPED'];
+      round();
+      function transform(pts, r, flip) { return pts.map(([x, y]) => { if (flip) x = -x; for (let i = 0; i < r; i++) { const nx = -y, ny = x; x = nx; y = ny; } return [x, y]; }); }
+      function drawShape(g, pts, ox, oy, sz, col) { g.fillStyle = col; pts.forEach(([x, y]) => { rr(g, ox + x * sz - sz / 2, oy + y * sz - sz / 2, sz - 3, sz - 3, 4); g.fill(); }); }
+      api.on(C.cv, 'pointerdown', e => { if (over) return; const p = ptr(C.cv, e), b = hitBtn(btns || [], p.x, p.y); if (!b) return; const ans = curOpts[b.i]; const correct = flipped ? 'FLIPPED' : 'ROTATED'; if (ans === correct) { score++; sfx('score'); flash = 0.15; flashOk = true; PT.burst(p.x, p.y, NEON.pu, 14, 180); } else { time -= 3; sfx('error'); flash = 0.2; flashOk = false; } round(); });
+      api.loop(() => { const g = C.g, W = C.w, H = C.h; PT.update(0.016); if (flash > 0) flash -= 0.016; if (!over) { time -= 0.016; if (time <= 0) { time = 0; over = true; api.end({ score, title: score + ' correct', sub: 'Spatial ace' }); } }
+        bg(g, W, H); if (flash > 0) { g.fillStyle = flashOk ? 'rgba(155,92,255,0.12)' : 'rgba(255,59,92,0.14)'; g.fillRect(0, 0, W, H); }
+        neonText(g, Math.ceil(time) + 's', W * 0.3, H * 0.09, 20, time < 8 ? NEON.rd : NEON.yl); neonText(g, '' + score, W * 0.7, H * 0.09, 20, NEON.pu);
+        const sz = Math.min(W, H) * 0.09; drawShape(g, cells, W * 0.3, H * 0.34, sz, NEON.cy); drawShape(g, transform(cells, rot, flipped), W * 0.7, H * 0.34, sz, NEON.pk);
+        smallText(g, 'Same shape?', W / 2, H * 0.52, 15, NEON.dim);
+        btns = btnLayout(W, H, curOpts); drawBtns(g, btns, [NEON.gr, NEON.or]); api.status(Math.ceil(time) + 's · ' + score); });
+      return {};
+    },
+  });
+
+  /* 8 — N-Back */
+  reg({
+    id: 'nm_nback', name: 'N-Back', cat: 'puzzle', order: 240, color: NEON.cy, keywords: 'nback memory working brain match back symbol focus train',
+    desc: 'Symbols flash one by one. Tap MATCH when the current one is the same as the previous. A real brain workout.',
+    help: '<ul><li>Symbols appear one at a time. Tap <b>MATCH</b> whenever the current symbol is the same as the one <b>right before it</b> (1-back).</li><li>If it is different, do nothing — just wait for the next.</li><li>30 symbols. Score is correct calls minus mistakes.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v,
+    icon(g, W, H, t) { bg(g, W, H); const sy = ['◆', '●', '▲', '■']; neonText(g, sy[Math.floor(t) % 4], W / 2, H / 2, Math.min(44, W / 4), NEON.cy); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const SY = ['◆', '●', '▲', '■', '★', '✦'], TOTAL = 30;
+      let idx = 0, prev = -1, cur = -1, score = 0, answered = false, phase = 'show', showT = 0, over = false, isMatch = false, btns = [], msg = '', flash = 0, flashOk = false;
+      function nextSym() { if (idx >= TOTAL) { over = true; api.end({ score: Math.max(0, score), title: Math.max(0, score) + ' points', sub: '1-back complete' }); return; } prev = cur; if (prev >= 0 && Math.random() < 0.35) cur = prev; else { let c; do { c = R(SY.length); } while (c === prev && Math.random() < 0.6); cur = c; } isMatch = (cur === prev && idx > 0); answered = false; showT = 1.1; phase = 'show'; idx++; }
+      nextSym();
+      function claim() { if (over || answered || phase !== 'show') return; answered = true; if (isMatch) { score++; sfx('score'); flash = 0.15; flashOk = true; PT.burst(C.w / 2, C.h * 0.4, NEON.cy, 14, 180); msg = 'Match!'; } else { score--; sfx('error'); flash = 0.2; flashOk = false; msg = 'Not a match'; } }
+      api.key(e => { if (e.code === 'Space') { e.preventDefault(); claim(); } });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e), b = hitBtn(btns, p.x, p.y); if (b) claim(); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (flash > 0) flash -= dt;
+        if (phase === 'show' && !over) { showT -= dt; if (showT <= 0) { if (isMatch && !answered) { score--; msg = 'Missed a match'; } phase = 'gap'; api.after(220, () => { if (!over) nextSym(); }); } }
+        bg(g, W, H); if (flash > 0) { g.fillStyle = flashOk ? 'rgba(0,243,255,0.12)' : 'rgba(255,59,92,0.14)'; g.fillRect(0, 0, W, H); }
+        neonText(g, idx + '/' + TOTAL, W * 0.3, H * 0.1, 18, NEON.yl); neonText(g, 'Score ' + Math.max(0, score), W * 0.7, H * 0.1, 18, NEON.cy);
+        if (phase === 'show') neonText(g, SY[cur], W / 2, H * 0.38, Math.min(90, W / 4), NEON.cy);
+        if (msg) smallText(g, msg, W / 2, H * 0.52, 15, NEON.dim);
+        btns = btnLayout(W, H, ['MATCH (same as previous)']); drawBtns(g, btns, [NEON.gr]); api.status(idx + '/' + TOTAL + ' · ' + Math.max(0, score)); });
+      return {};
+    },
+  });
+
+  /* 9 — Bigger Number */
+  reg({
+    id: 'nm_compare', name: 'Bigger Number', cat: 'math', order: 241, color: NEON.yl, keywords: 'compare bigger greater number fast tap math reflex which',
+    desc: 'Two numbers flash up — tap the bigger one as fast as you can. Thirty seconds, no slip-ups.',
+    help: '<ul><li>Two numbers appear side by side. Tap the <b>bigger</b> one (or use <b>←/►</b>).</li><li>Right answers score; wrong ones cost time. Some get sneaky-close!</li><li>30 seconds. Score is correct picks.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' correct',
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, '47', W * 0.32, H / 2, 26, NEON.yl); neonText(g, '52', W * 0.68, H / 2, 26, NEON.gr); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let time = 30, score = 0, over = false, a = 0, b = 0, flash = 0, flashOk = false;
+      function round() { const mag = 10 + R(4) * 90; a = 1 + R(mag); do { b = 1 + R(mag); } while (b === a); }
+      round();
+      function pick(left) { if (over) return; const correct = (a > b) === left; if (correct) { score++; sfx('score'); flash = 0.12; flashOk = true; PT.burst(C.w * (left ? 0.32 : 0.68), C.h * 0.42, NEON.yl, 12, 160); } else { time -= 2; sfx('error'); flash = 0.2; flashOk = false; } round(); }
+      api.key(e => { if (e.code === 'ArrowLeft') pick(true); if (e.code === 'ArrowRight') pick(false); });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e); pick(p.x < C.w / 2); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (flash > 0) flash -= dt; if (!over) { time -= dt; if (time <= 0) { time = 0; over = true; api.end({ score, title: score + ' correct', sub: 'Quick eyes' }); } }
+        bg(g, W, H); if (flash > 0) { g.fillStyle = flashOk ? 'rgba(255,225,77,0.1)' : 'rgba(255,59,92,0.14)'; g.fillRect(0, 0, W, H); }
+        g.strokeStyle = NEON.line; g.lineWidth = 1; g.beginPath(); g.moveTo(W / 2, H * 0.2); g.lineTo(W / 2, H * 0.8); g.stroke();
+        neonText(g, '' + a, W * 0.3, H * 0.45, Math.min(70, W / 6), NEON.cy); neonText(g, '' + b, W * 0.7, H * 0.45, Math.min(70, W / 6), NEON.pk);
+        neonText(g, Math.ceil(time) + 's', W / 2, H * 0.12, 20, time < 6 ? NEON.rd : NEON.yl); neonText(g, '' + score, W / 2, H * 0.74, 20, NEON.fg); smallText(g, 'Tap the bigger number', W / 2, H - 22, 14, NEON.dim); PT.draw(g); api.status(Math.ceil(time) + 's · ' + score); });
+      return {};
+    },
+  });
+
+  /* 10 — Fill the Blank */
+  reg({
+    id: 'nm_missing', name: 'Fill the Blank', cat: 'math', order: 242, color: NEON.gr, keywords: 'missing number equation solve blank fill algebra math quick',
+    desc: 'One number is missing from the equation. Pick the value that makes it true. Twelve puzzles.',
+    help: '<ul><li>An equation has a blank, like <b>7 + ? = 12</b>.</li><li>Pick the number that makes it correct from the four choices.</li><li>Twelve puzzles, no timer. Score is how many you solve.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + '/12',
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, '7+?=12', W / 2, H / 2, Math.min(28, W / 5), NEON.gr); },
+    start(api) {
+      const C = api.canvas(); const ROUNDS = 12; let round = 0, score = 0, q = '', ans = 0, opts = [], btns = [], over = false, msg = '';
+      function make() { const op = ['+', '−', '×'][R(3)]; let a, b, res; if (op === '+') { a = 1 + R(20); b = 1 + R(20); res = a + b; } else if (op === '−') { a = 10 + R(30); b = 1 + R(a - 1); res = a - b; } else { a = 2 + R(9); b = 2 + R(9); res = a * b; } const which = R(3); if (which === 0) { q = '? ' + op + ' ' + b + ' = ' + res; ans = a; } else if (which === 1) { q = a + ' ' + op + ' ? = ' + res; ans = b; } else { q = a + ' ' + op + ' ' + b + ' = ?'; ans = res; } const set = new Set([ans]); while (set.size < 4) { const o = ans + (R(2) ? 1 : -1) * (1 + R(6)); if (o >= 0) set.add(o); } opts = shuffle([...set]); msg = ''; }
+      make();
+      api.on(C.cv, 'pointerdown', e => { if (over) return; const p = ptr(C.cv, e), b = hitBtn(btns, p.x, p.y); if (!b) return; if (opts[b.i] === ans) { score++; sfx('score'); msg = 'Correct!'; } else { sfx('error'); msg = 'It was ' + ans; } round++; if (round >= ROUNDS) { over = true; api.after(400, () => api.end({ score, title: score + ' / ' + ROUNDS, sub: 'Equation solver' })); } else api.after(550, () => { if (!over) make(); }); });
+      api.loop(() => { const g = C.g, W = C.w, H = C.h; bg(g, W, H); neonText(g, 'Puzzle ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS, W / 2, H * 0.1, 18, NEON.yl); neonText(g, 'Score ' + score, W / 2, H * 0.18, 16, NEON.fg); neonText(g, q, W / 2, H * 0.34, Math.min(46, W / 7), NEON.gr); if (msg) smallText(g, msg, W / 2, H * 0.44, 15, NEON.dim); btns = btnLayout(W, H, opts.map(String)); drawBtns(g, btns); api.status('Puzzle ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS); });
+      return {};
+    },
+  });
+
+  /* 11 — Round Off */
+  reg({
+    id: 'nm_roundest', name: 'Round Off', cat: 'math', order: 243, color: NEON.or, keywords: 'rounding round nearest ten hundred estimate math place value',
+    desc: 'Round the number to the nearest 10 or 100 and tap the answer. Fifteen rounds against the clock.',
+    help: '<ul><li>A number appears with an instruction like “nearest 10”.</li><li>Tap the correctly rounded value from the four choices.</li><li>Fifteen rounds. A wrong answer costs time. Score is correct rounds.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + '/15',
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, '47→50', W / 2, H / 2, Math.min(26, W / 5), NEON.or); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const ROUNDS = 15; let round = 0, score = 0, num = 0, to = 10, ans = 0, opts = [], btns = [], over = false, msg = '', time = 45;
+      function make() { to = Math.random() < 0.5 ? 10 : 100; num = to === 10 ? 11 + R(188) : 101 + R(1798); ans = Math.round(num / to) * to; const set = new Set([ans]); while (set.size < 4) { const o = ans + (R(2) ? 1 : -1) * to * (1 + R(2)); if (o >= 0) set.add(o); } opts = shuffle([...set]); msg = ''; }
+      make();
+      api.on(C.cv, 'pointerdown', e => { if (over) return; const p = ptr(C.cv, e), b = hitBtn(btns, p.x, p.y); if (!b) return; if (opts[b.i] === ans) { score++; sfx('score'); msg = 'Correct!'; PT.burst(p.x, p.y, NEON.or, 12, 160); } else { time -= 3; sfx('error'); msg = 'It was ' + ans; } round++; if (round >= ROUNDS) { over = true; api.after(350, () => api.end({ score, title: score + ' / ' + ROUNDS, sub: 'Rounding pro' })); } else api.after(450, () => { if (!over) make(); }); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (!over) { time -= dt; if (time <= 0) { over = true; api.end({ score, title: score + ' / ' + ROUNDS, sub: 'Time!' }); } }
+        bg(g, W, H); neonText(g, 'Round ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS + ' · ' + Math.ceil(time) + 's', W / 2, H * 0.1, 17, NEON.yl); neonText(g, '' + num, W / 2, H * 0.3, Math.min(60, W / 6), NEON.or); smallText(g, 'to the nearest ' + to, W / 2, H * 0.4, 16, NEON.dim); if (msg) smallText(g, msg, W / 2, H * 0.46, 15, NEON.gr); btns = btnLayout(W, H, opts.map(String)); drawBtns(g, btns); api.status('Round ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS); });
+      return {};
+    },
+  });
+
+  /* 12 — Reach the Target */
+  reg({
+    id: 'nm_target', name: 'Reach the Target', cat: 'math', order: 244, color: NEON.cy, keywords: 'target sum add numbers combine reach total math select',
+    desc: 'Tap numbers that add up to exactly the target. Hit it dead-on to score. Ten targets.',
+    help: '<ul><li>A target total is shown with a row of numbers.</li><li>Tap numbers to add them up. Reach the target exactly, then it locks in.</li><li>Go over and it resets the selection. Ten targets — score is how many you hit.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + '/10',
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, '= 15', W / 2, H * 0.3, 22, NEON.cy); [3, 5, 7].forEach((n, i) => neonText(g, '' + n, W * (0.3 + i * 0.2), H * 0.62, 20, NEON.fg)); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const ROUNDS = 10; let round = 0, score = 0, target = 0, nums = [], sel = [], sum = 0, over = false, msg = '', btns = [];
+      function make() { const cnt = 6; nums = []; for (let i = 0; i < cnt; i++) nums.push({ v: 1 + R(12), used: false }); const pick = shuffle(nums.slice()).slice(0, 2 + R(2)); target = pick.reduce((a, b) => a + b.v, 0); sel = []; sum = 0; msg = ''; }
+      make();
+      api.on(C.cv, 'pointerdown', e => { if (over) return; const p = ptr(C.cv, e), b = hitBtn(btns, p.x, p.y); if (!b) return; const nm = nums[b.i]; if (nm.used) return; nm.used = true; sum += nm.v; sfx('tick'); if (sum === target) { score++; sfx('score'); msg = 'Exact!'; PT.burst(C.w / 2, C.h * 0.3, NEON.cy, 24, 220); round++; if (round >= ROUNDS) { over = true; api.after(400, () => api.end({ score, title: score + ' / ' + ROUNDS, sub: 'On the nose' })); } else api.after(550, () => { if (!over) make(); }); } else if (sum > target) { msg = 'Over! Reset'; sfx('error'); nums.forEach(n => n.used = false); sum = 0; } });
+      api.loop(() => { const g = C.g, W = C.w, H = C.h; PT.update(0.016); bg(g, W, H); neonText(g, 'Target ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS, W / 2, H * 0.09, 17, NEON.yl); neonText(g, 'Reach ' + target, W / 2, H * 0.22, Math.min(44, W / 6), NEON.cy); neonText(g, 'Sum: ' + sum, W / 2, H * 0.33, 20, sum > target ? NEON.rd : NEON.gr); if (msg) smallText(g, msg, W / 2, H * 0.4, 15, NEON.dim); btns = btnLayout(W, H, nums.map(n => n.used ? '·' : '' + n.v)); drawBtns(g, btns, nums.map(n => n.used ? NEON.line : NEON.fg)); api.status('Target ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS + ' · ' + score); });
+      return {};
+    },
+  });
+
+  /* 13 — Sort the Bars */
+  reg({
+    id: 'nm_bubblesort', name: 'Sort the Bars', cat: 'puzzle', order: 245, color: NEON.pk, keywords: 'sort bars order swap ascending height arrange puzzle logic',
+    desc: 'Swap neighbouring bars until they line up shortest to tallest. Five boards — race the clock.',
+    help: '<ul><li>Tap a bar to swap it with the one on its right.</li><li>Arrange every bar from shortest (left) to tallest (right).</li><li>Clear five boards. Score is your total time — fewer swaps, faster finish.</li></ul>',
+    better: (a, b) => a < b, bestLabel: v => 'Best ' + v.toFixed(1) + 's',
+    icon(g, W, H, t) { bg(g, W, H); [0.3, 0.6, 0.45, 0.8].forEach((h, i) => { g.fillStyle = NEON.pk; rr(g, W * (0.26 + i * 0.14), H * (0.8 - h * 0.5), W * 0.1, h * H * 0.5, 3); g.fill(); }); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const BOARDS = 5; let board = 0, bars = [], time = 0, over = false, n = 5;
+      function setup() { n = 4 + board; bars = []; for (let i = 0; i < n; i++) bars.push(1 + i); do { shuffle(bars); } while (sorted()); }
+      function sorted() { for (let i = 1; i < bars.length; i++) if (bars[i] < bars[i - 1]) return false; return true; }
+      setup();
+      function barRect(i, W, H) { const m = 20, gw = (W - m * 2) / n; return { x: m + i * gw + 4, w: gw - 8 }; }
+      api.on(C.cv, 'pointerdown', e => { if (over) return; const p = ptr(C.cv, e), W = C.w, H = C.h; for (let i = 0; i < n - 1; i++) { const q = barRect(i, W, H); if (p.x >= q.x && p.x <= q.x + q.w + 8) { const t = bars[i]; bars[i] = bars[i + 1]; bars[i + 1] = t; sfx('tick'); if (sorted()) { board++; sfx('score'); if (board >= BOARDS) { over = true; api.end({ score: +time.toFixed(1), title: time.toFixed(1) + ' seconds', sub: 'Five boards sorted' }); } else setup(); } break; } } });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (!over) time += dt; bg(g, W, H);
+        const maxH = H * 0.6, base = H * 0.82; bars.forEach((v, i) => { const q = barRect(i, W, H), h = (v / n) * maxH; const ok = (i === 0 || bars[i] >= bars[i - 1]); g.fillStyle = sorted() ? NEON.gr : NEON.pk; glow(g, g.fillStyle, 6); rr(g, q.x, base - h, q.w, h, 5); g.fill(); noGlow(g); neonText(g, '' + v, q.x + q.w / 2, base - h - 12, 14, NEON.fg); });
+        neonText(g, 'Board ' + Math.min(board + 1, BOARDS) + '/' + BOARDS, W * 0.3, H * 0.1, 17, NEON.yl); neonText(g, time.toFixed(1) + 's', W * 0.7, H * 0.1, 18, NEON.pk); smallText(g, 'Tap a bar to swap it rightward', W / 2, H - 20, 13, NEON.dim); PT.draw(g); api.status('Board ' + Math.min(board + 1, BOARDS) + '/' + BOARDS + ' · ' + time.toFixed(1) + 's'); });
+      return {};
+    },
+  });
+
+  /* 14 — Shrinking Ring */
+  reg({
+    id: 'nm_rings', name: 'Shrinking Ring', cat: 'arcade', order: 246, color: NEON.cy, keywords: 'ring shrink timing tap circle target osu precision rhythm',
+    desc: 'A ring closes in on the target circle. Tap the instant they match. Fifteen rings, faster each time.',
+    help: '<ul><li>A big ring shrinks toward the fixed target circle.</li><li>Tap or press Space exactly when the ring meets the target — the closer, the more points.</li><li>Fifteen rings; they shrink faster as you go. Build a combo for bonus points.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' pts',
+    icon(g, W, H, t) { bg(g, W, H); const cx = W / 2, cy = H / 2; g.strokeStyle = NEON.gr; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 20, 0, TAU); g.stroke(); g.strokeStyle = NEON.cy; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, 20 + (Math.sin(t * 3) * 0.5 + 0.5) * 30, 0, TAU); g.stroke(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const N = 15; let round = 0, score = 0, combo = 0, r = 1, speed = 0.55, target = 0.28, over = false, done = false, msg = 'Tap when the ring matches', flash = 0, flashOk = false;
+      function newRing() { round++; if (round > N) { over = true; api.end({ score, title: score + ' points', sub: 'Ring timer' }); return; } r = 1; speed = 0.55 + round * 0.03; done = false; }
+      newRing();
+      function tap() { if (over || done) return; done = true; const d = Math.abs(r - target); if (d < 0.14) { const acc = 1 - d / 0.14; combo++; const pts = Math.round((40 + acc * 110) * (1 + Math.floor(combo / 3) * 0.3)); score += pts; sfx('score'); flashOk = true; msg = acc > 0.85 ? 'PERFECT!' : 'Good!'; PT.burst(C.w / 2, C.h * 0.5, NEON.cy, 20, 220); } else { combo = 0; sfx('error'); flashOk = false; msg = 'Off beat'; } flash = 0.3; api.after(350, () => { if (!over) newRing(); }); }
+      api.key(e => { if (e.code === 'Space') { e.preventDefault(); tap(); } });
+      api.on(C.cv, 'pointerdown', () => tap());
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h, cx = W / 2, cy = H * 0.52, base = Math.min(W, H) * 0.42; PT.update(dt); if (flash > 0) flash -= dt; if (!done && !over) { r -= speed * dt; if (r < -0.1) { done = true; combo = 0; sfx('error'); msg = 'Too late'; flash = 0.3; flashOk = false; api.after(300, () => { if (!over) newRing(); }); } }
+        bg(g, W, H); if (flash > 0) { g.fillStyle = flashOk ? 'rgba(0,243,255,0.1)' : 'rgba(255,59,92,0.12)'; g.fillRect(0, 0, W, H); }
+        g.strokeStyle = NEON.gr; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, base * target, 0, TAU); g.stroke();
+        if (r > -0.05) { g.strokeStyle = Math.abs(r - target) < 0.14 ? NEON.yl : NEON.cy; g.lineWidth = 5; glow(g, g.strokeStyle, 8); g.beginPath(); g.arc(cx, cy, base * Math.max(0.02, r), 0, TAU); g.stroke(); noGlow(g); }
+        neonText(g, 'Ring ' + Math.min(round, N) + '/' + N, W / 2, H * 0.1, 18, NEON.yl); neonText(g, score + ' pts', W / 2, H * 0.18, 18, NEON.fg); if (combo > 1) smallText(g, 'Combo x' + combo, W / 2, cy, 15, NEON.gr); if (msg) smallText(g, msg, W / 2, cy + base + 24, 15, flashOk ? NEON.gr : NEON.dim); PT.draw(g); api.status('Ring ' + Math.min(round, N) + '/' + N + ' · ' + score); });
+      return {};
+    },
+  });
+
+  /* 15 — 100m Mash */
+  reg({
+    id: 'nm_dash100', name: '100m Mash', cat: 'arcade', order: 247, color: NEON.gr, keywords: 'sprint mash run race dash alternate keys speed track 100m',
+    desc: 'Mash alternating keys (or tap left/right) to sprint 100 metres as fast as you can. Beat your best time.',
+    help: '<ul><li>Alternate <b>◄ and ►</b> (or <b>A/D</b>), or tap left then right, as fast as you can to run.</li><li>Alternating cleanly builds more speed than mashing one side.</li><li>Reach 100 m. Score is your time — lower is better. A pace runner shows the time to beat.</li></ul>',
+    better: (a, b) => a < b, bestLabel: v => 'Best ' + v.toFixed(2) + 's',
+    icon(g, W, H, t) { bg(g, W, H); g.fillStyle = NEON.gr; glow(g, NEON.gr, 10); g.beginPath(); g.arc(W * (0.2 + (t * 0.3 % 0.6)), H / 2, 12, 0, TAU); g.fill(); noGlow(g); g.strokeStyle = NEON.yl; g.setLineDash([4, 6]); g.beginPath(); g.moveTo(W * 0.85, 0); g.lineTo(W * 0.85, H); g.stroke(); g.setLineDash([]); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let dist = 0, time = 0, last = -1, vel = 0, over = false, pace = 0, started = false, msg = 'Alternate ◄ ► to run!';
+      function step(side) { if (over) return; if (!started) started = true; if (side !== last) { vel += 2.4; last = side; sfx('tick'); } else { vel += 0.4; } }
+      api.key(e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') step(0); if (e.code === 'ArrowRight' || e.code === 'KeyD') step(1); });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e); step(p.x < C.w / 2 ? 0 : 1); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt);
+        if (started && !over) { time += dt; vel *= Math.pow(0.12, dt); dist += vel * dt; pace += dt; if (dist >= 100) { over = true; dist = 100; api.end({ score: +time.toFixed(2), title: time.toFixed(2) + ' seconds', sub: 'You ran 100 m' }); } }
+        bg(g, W, H, '#0b1a12', '#07061a');
+        const trackY = H * 0.55, fx = W * 0.1 + (dist / 100) * W * 0.78; const px = W * 0.1 + (Math.min(100, pace * 6.5) / 100) * W * 0.78;
+        g.strokeStyle = NEON.yl; g.lineWidth = 3; g.setLineDash([5, 8]); g.beginPath(); g.moveTo(W * 0.88, H * 0.3); g.lineTo(W * 0.88, H * 0.75); g.stroke(); g.setLineDash([]);
+        g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.arc(px, trackY + 30, 9, 0, TAU); g.fill();
+        g.fillStyle = NEON.gr; glow(g, NEON.gr, 14); g.beginPath(); g.arc(fx, trackY, 13, 0, TAU); g.fill(); noGlow(g);
+        neonText(g, dist.toFixed(0) + ' m', W / 2, H * 0.2, 24, NEON.gr); neonText(g, time.toFixed(2) + 's', W / 2, H * 0.3, 18, NEON.yl); smallText(g, started ? 'Faster!' : msg, W / 2, H - 24, 14, NEON.dim); PT.draw(g); api.status(dist.toFixed(0) + ' m · ' + time.toFixed(2) + 's'); });
+      return {};
+    },
+  });
+
+  /* 16 — Color Catch */
+  reg({
+    id: 'nm_sortcatch', name: 'Color Catch', cat: 'arcade', order: 248, color: NEON.pk, keywords: 'catch color falling bin match sort avoid blocks target',
+    desc: 'Catch only the blocks that match your bin colour — let the rest fall. The target colour keeps changing.',
+    help: '<ul><li>Move the bin with the mouse/finger (or <b>←/►</b>).</li><li>Catch blocks that match the bin colour (+points). Catching a wrong colour costs a life.</li><li>The target colour changes every few seconds. Three lives — survive and score.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' pts',
+    icon(g, W, H, t) { bg(g, W, H); g.fillStyle = NEON.pk; rr(g, W / 2 - 20, H * 0.7, 40, 16, 4); g.fill(); g.fillStyle = NEON.pk; rr(g, W / 2 - 8, H * 0.3 + (t * 60 % (H * 0.3)), 16, 16, 3); g.fill(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const CC = [['#ff2bd6', 'Pink'], ['#00f3ff', 'Cyan'], ['#39ff88', 'Green'], ['#ffe14d', 'Yellow']];
+      let binX = 0.5, target = 0, blocks = [], spawnT = 0, score = 0, lives = 3, over = false, swapT = 4, keys = {};
+      api.key(e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = 1; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = 1; }, e => { if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.l = 0; if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.r = 0; });
+      api.on(C.cv, 'pointermove', e => { const p = ptr(C.cv, e); binX = p.x / C.w; });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e); binX = p.x / C.w; });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h, binY = H * 0.85; PT.update(dt);
+        if (!over) { if (keys.l) binX -= 0.5 * dt; if (keys.r) binX += 0.5 * dt; binX = Math.max(0.05, Math.min(0.95, binX));
+          swapT -= dt; if (swapT <= 0) { swapT = rnd(3.5, 6); target = R(CC.length); }
+          spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(0.5, 1 - score * 0.004); blocks.push({ x: rnd(0.08, 0.92), y: -0.05, c: R(CC.length), sp: rnd(0.4, 0.7) + score * 0.002 }); }
+          for (let i = blocks.length - 1; i >= 0; i--) { const b = blocks[i]; b.y += b.sp * dt; if (b.y >= 0.82 && b.y <= 0.9 && Math.abs(b.x - binX) < 0.09) { if (b.c === target) { score += 10; sfx('score'); PT.burst(b.x * W, binY, CC[b.c][0], 14, 180); } else { lives--; sfx('error'); PT.burst(b.x * W, binY, NEON.rd, 14, 180); if (lives <= 0) { over = true; api.end({ score, title: score + ' points', sub: 'Colour sorter' }); } } blocks.splice(i, 1); continue; } if (b.y > 1.05) blocks.splice(i, 1); } }
+        bg(g, W, H);
+        blocks.forEach(b => { g.fillStyle = CC[b.c][0]; glow(g, CC[b.c][0], 8); rr(g, b.x * W - 14, b.y * H - 14, 28, 28, 6); g.fill(); noGlow(g); });
+        g.fillStyle = CC[target][0]; glow(g, CC[target][0], 12); rr(g, binX * W - 30, binY - 10, 60, 22, 6); g.fill(); noGlow(g);
+        neonText(g, 'Catch: ' + CC[target][1], W / 2, H * 0.09, 20, CC[target][0]); neonText(g, '' + score, W * 0.85, H * 0.09, 18, NEON.fg); smallText(g, '♥ '.repeat(Math.max(0, lives)), W * 0.15, H * 0.09, 16, NEON.rd); PT.draw(g); api.status(score + ' pts · ' + lives + ' lives'); });
+      return {};
+    },
+  });
+
+  /* 17 — Grid Dodge */
+  reg({
+    id: 'nm_dodgegrid', name: 'Grid Dodge', cat: 'arcade', order: 249, color: NEON.rd, keywords: 'grid dodge hazard move survive squares warning avoid tiles',
+    desc: 'Hop around a grid as tiles light up to warn of danger, then flash. Do not be standing on one when it fires.',
+    help: '<ul><li>Move with the arrow keys or by tapping a neighbouring tile.</li><li>Tiles flash a warning, then become deadly for a moment. Step off before they fire.</li><li>More tiles light up over time. Score is seconds survived.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + 's',
+    icon(g, W, H, t) { bg(g, W, H); for (let i = 0; i < 9; i++) { const dng = i === 4 || i === 7; g.fillStyle = dng ? NEON.rd : 'rgba(255,255,255,0.07)'; rr(g, W * (0.3 + (i % 3) * 0.2) - 11, H * (0.28 + Math.floor(i / 3) * 0.2) - 11, 22, 22, 4); g.fill(); } g.fillStyle = NEON.cy; g.beginPath(); g.arc(W * 0.3, H * 0.28, 7, 0, TAU); g.fill(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const N = 5; let px = 2, py = 2, time = 0, over = false, hazards = [], spawnT = 0.8;
+      api.key(e => { if (over) return; if (e.code === 'ArrowLeft' || e.code === 'KeyA') px = Math.max(0, px - 1); if (e.code === 'ArrowRight' || e.code === 'KeyD') px = Math.min(N - 1, px + 1); if (e.code === 'ArrowUp' || e.code === 'KeyW') py = Math.max(0, py - 1); if (e.code === 'ArrowDown' || e.code === 'KeyS') py = Math.min(N - 1, py + 1); });
+      function cell(c, r, W, H) { const m = 16, top = H * 0.14, gw = (W - m * 2) / N, gh = (H - top - m) / N; return { x: m + c * gw, y: top + r * gh, w: gw, h: gh }; }
+      api.on(C.cv, 'pointerdown', e => { if (over) return; const p = ptr(C.cv, e), W = C.w, H = C.h; for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const q = cell(c, r, W, H); if (p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h) { if (Math.abs(c - px) + Math.abs(r - py) === 1) { px = c; py = r; } } } });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt);
+        if (!over) { time += dt; spawnT -= dt; if (spawnT <= 0) { spawnT = Math.max(0.35, 1 - time * 0.02); const cnt = 1 + Math.floor(time / 12); for (let k = 0; k < cnt; k++) hazards.push({ c: R(N), r: R(N), warn: 0.9, fire: 0.4 }); }
+          for (let i = hazards.length - 1; i >= 0; i--) { const hz = hazards[i]; if (hz.warn > 0) { hz.warn -= dt; } else { hz.fire -= dt; if (hz.c === px && hz.r === py) { over = true; sfx('boom'); PT.burst(0, 0, NEON.rd, 1, 1); const q = cell(px, py, W, H); PT.burst(q.x + q.w / 2, q.y + q.h / 2, NEON.rd, 28, 240); api.end({ score: +time.toFixed(1), title: time.toFixed(1) + ' seconds', sub: 'Zapped' }); } if (hz.fire <= 0) hazards.splice(i, 1); } } }
+        bg(g, W, H);
+        for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) { const q = cell(c, r, W, H); g.fillStyle = 'rgba(255,255,255,0.05)'; rr(g, q.x + 3, q.y + 3, q.w - 6, q.h - 6, 8); g.fill(); g.strokeStyle = NEON.line; g.lineWidth = 1; rr(g, q.x + 3, q.y + 3, q.w - 6, q.h - 6, 8); g.stroke(); }
+        hazards.forEach(hz => { const q = cell(hz.c, hz.r, W, H); if (hz.warn > 0) { g.fillStyle = 'rgba(255,225,77,' + (0.2 + 0.4 * Math.abs(Math.sin(time * 16))) + ')'; } else { g.fillStyle = NEON.rd; glow(g, NEON.rd, 14); } rr(g, q.x + 3, q.y + 3, q.w - 6, q.h - 6, 8); g.fill(); noGlow(g); });
+        const pq = cell(px, py, W, H); g.fillStyle = NEON.cy; glow(g, NEON.cy, 14); g.beginPath(); g.arc(pq.x + pq.w / 2, pq.y + pq.h / 2, Math.min(pq.w, pq.h) * 0.28, 0, TAU); g.fill(); noGlow(g);
+        neonText(g, time.toFixed(1) + 's', W / 2, H * 0.08, 22, NEON.yl); PT.draw(g); api.status(time.toFixed(1) + 's'); });
+      return {};
+    },
+  });
+
+  /* 18 — Stopwatch */
+  reg({
+    id: 'nm_stopwatch', name: 'Stopwatch', cat: 'arcade', order: 250, color: NEON.yl, keywords: 'stopwatch timer stop ten seconds estimate internal clock guess',
+    desc: 'Stop the hidden stopwatch as close to the target time as you can — without watching the numbers.',
+    help: '<ul><li>Start the stopwatch, then stop it as close to the target (e.g. 10.00s) as you can.</li><li>The clock hides once it is running — trust your internal timer!</li><li>Five rounds with different targets. Score is total error in hundredths — lower is better.</li></ul>',
+    better: (a, b) => a < b, bestLabel: v => 'Best ' + v + ' off',
+    icon(g, W, H, t) { bg(g, W, H); g.strokeStyle = NEON.yl; g.lineWidth = 4; g.beginPath(); g.arc(W / 2, H / 2, Math.min(W, H) * 0.28, 0, TAU); g.stroke(); g.strokeStyle = NEON.cy; g.lineWidth = 3; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 + Math.cos(t * 2 - 1.57) * Math.min(W, H) * 0.2, H / 2 + Math.sin(t * 2 - 1.57) * Math.min(W, H) * 0.2); g.stroke(); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); const ROUNDS = 5; let round = 0, totalErr = 0, target = 10, t = 0, phase = 'ready', over = false, msg = 'Tap to start the clock', lastErr = 0;
+      function setup() { target = [5, 10, 7, 12, 8][round] || 10; t = 0; phase = 'ready'; msg = 'Target: ' + target.toFixed(2) + 's — tap to start'; }
+      setup();
+      function tap() { if (over) return; if (phase === 'ready') { phase = 'run'; t = 0; msg = 'Stop at ' + target.toFixed(2) + 's!'; } else if (phase === 'run') { phase = 'result'; const err = Math.abs(t - target); lastErr = err; totalErr += err; sfx(err < 0.2 ? 'score' : 'tick'); msg = 'You stopped at ' + t.toFixed(2) + 's  (' + (t > target ? '+' : '−') + err.toFixed(2) + ')'; if (err < 0.2) PT.burst(C.w / 2, C.h * 0.4, NEON.gr, 24, 220); round++; if (round >= ROUNDS) { over = true; api.after(900, () => api.end({ score: Math.round(totalErr * 100), title: 'Total error ' + totalErr.toFixed(2) + 's', sub: 'Human stopwatch' })); } else api.after(1300, () => { if (!over) setup(); }); } }
+      api.key(e => { if (e.code === 'Space') { e.preventDefault(); tap(); } });
+      api.on(C.cv, 'pointerdown', () => tap());
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (phase === 'run' && !over) t += dt;
+        bg(g, W, H); neonText(g, 'Round ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS, W / 2, H * 0.12, 18, NEON.yl);
+        neonText(g, 'Target ' + target.toFixed(2) + 's', W / 2, H * 0.26, 24, NEON.cy);
+        const show = phase !== 'run'; neonText(g, show ? t.toFixed(2) + 's' : '• • •', W / 2, H * 0.46, Math.min(64, W / 5), phase === 'result' ? (lastErr < 0.2 ? NEON.gr : NEON.or) : NEON.fg);
+        smallText(g, msg, W / 2, H * 0.6, 15, NEON.dim); smallText(g, 'Total error so far: ' + totalErr.toFixed(2) + 's', W / 2, H - 24, 13, NEON.dim); PT.draw(g); api.status('Round ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS); });
+      return {};
+    },
+  });
+
+  /* 19 — Fast Facts */
+  reg({
+    id: 'nm_factcheck', name: 'Fast Facts', cat: 'math', order: 251, color: NEON.gr, keywords: 'true false equation check math fast times tables correct wrong',
+    desc: 'Is the equation right or wrong? Decide fast and keep the streak. One slip and the clock bites.',
+    help: '<ul><li>An equation flashes, like <b>6 × 7 = 42</b>.</li><li>Tap <b>✓</b> (or <b>►</b>) if it is correct, <b>✗</b> (or <b>◄</b>) if it is wrong.</li><li>45 seconds. Right answers score; wrong ones cost time. Score is how many you judge correctly.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + ' correct',
+    icon(g, W, H, t) { bg(g, W, H); neonText(g, '6×7=42', W / 2, H * 0.42, Math.min(26, W / 5), NEON.gr); neonText(g, Math.sin(t * 2) > 0 ? '✓' : '✗', W / 2, H * 0.68, 24, Math.sin(t * 2) > 0 ? NEON.gr : NEON.rd); },
+    start(api) {
+      const C = api.canvas(), PT = Particles(); let time = 45, score = 0, over = false, q = '', truth = true, btns = [], flash = 0, flashOk = false;
+      function make() { const op = ['+', '−', '×'][R(3)]; let a, b, res; if (op === '+') { a = 2 + R(30); b = 2 + R(30); res = a + b; } else if (op === '−') { a = 10 + R(40); b = 1 + R(a - 1); res = a - b; } else { a = 2 + R(11); b = 2 + R(11); res = a * b; } truth = Math.random() < 0.5; let shown = res; if (!truth) { let off; do { off = (R(2) ? 1 : -1) * (1 + R(5)); } while (res + off === res || res + off < 0); shown = res + off; } q = a + ' ' + op + ' ' + b + ' = ' + shown; }
+      make();
+      function ans(yes) { if (over) return; if (yes === truth) { score++; sfx('score'); flash = 0.12; flashOk = true; PT.burst(C.w / 2, C.h * 0.4, NEON.gr, 12, 160); } else { time -= 3; sfx('error'); flash = 0.2; flashOk = false; } make(); }
+      api.key(e => { if (e.code === 'ArrowRight') ans(true); if (e.code === 'ArrowLeft') ans(false); });
+      api.on(C.cv, 'pointerdown', e => { const p = ptr(C.cv, e), b = hitBtn(btns, p.x, p.y); if (b) ans(b.i === 0); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h; PT.update(dt); if (flash > 0) flash -= dt; if (!over) { time -= dt; if (time <= 0) { time = 0; over = true; api.end({ score, title: score + ' correct', sub: 'Fact checker' }); } }
+        bg(g, W, H); if (flash > 0) { g.fillStyle = flashOk ? 'rgba(57,255,136,0.12)' : 'rgba(255,59,92,0.14)'; g.fillRect(0, 0, W, H); }
+        neonText(g, Math.ceil(time) + 's', W * 0.3, H * 0.1, 20, time < 8 ? NEON.rd : NEON.yl); neonText(g, '' + score, W * 0.7, H * 0.1, 20, NEON.gr); neonText(g, q, W / 2, H * 0.34, Math.min(48, W / 7), NEON.fg);
+        btns = btnLayout(W, H, ['✓ Correct', '✗ Wrong']); drawBtns(g, btns, [NEON.gr, NEON.rd]); api.status(Math.ceil(time) + 's · ' + score); });
+      return {};
+    },
+  });
+
+  /* 20 — Count the Flashes */
+  reg({
+    id: 'nm_countflash', name: 'Count the Flashes', cat: 'puzzle', order: 252, color: NEON.pu, keywords: 'count flashes attention watch memory number blink focus observe',
+    desc: 'Watch carefully and count how many times the light flashes, then enter the number. It speeds up.',
+    help: '<ul><li>A light blinks a certain number of times — count them.</li><li>When it stops, pick how many flashes you saw.</li><li>Each round flashes faster and more times. Ten rounds; score is how many you count correctly.</li></ul>',
+    better: (a, b) => a > b, bestLabel: v => 'Best ' + v + '/10',
+    icon(g, W, H, t) { bg(g, W, H); const on = Math.sin(t * 6) > 0; g.fillStyle = on ? NEON.pu : 'rgba(155,92,255,0.2)'; if (on) glow(g, NEON.pu, 18); g.beginPath(); g.arc(W / 2, H / 2, H * 0.26, 0, TAU); g.fill(); noGlow(g); },
+    start(api) {
+      const C = api.canvas(); const ROUNDS = 10; let round = 0, score = 0, count = 0, shown = 0, phase = 'flash', on = false, tmr = 0, speed = 0.45, opts = [], btns = [], over = false, msg = '';
+      function setup() { count = 3 + R(5 + Math.min(6, round)); shown = 0; phase = 'flash'; on = false; tmr = 0.6; speed = Math.max(0.18, 0.45 - round * 0.02); msg = 'Watch and count!'; }
+      setup();
+      function buildOpts() { const set = new Set([count]); while (set.size < 4) { const o = count + (R(2) ? 1 : -1) * (1 + R(3)); if (o > 0) set.add(o); } opts = shuffle([...set]); }
+      api.on(C.cv, 'pointerdown', e => { if (over || phase !== 'ask') return; const p = ptr(C.cv, e), b = hitBtn(btns, p.x, p.y); if (!b) return; if (opts[b.i] === count) { score++; sfx('score'); msg = 'Correct! It was ' + count; } else { sfx('error'); msg = 'It was ' + count; } round++; if (round >= ROUNDS) { over = true; api.after(500, () => api.end({ score, title: score + ' / ' + ROUNDS, sub: 'Sharp counter' })); } else api.after(700, () => { if (!over) setup(); }); });
+      api.loop((dt) => { const g = C.g, W = C.w, H = C.h;
+        if (phase === 'flash') { tmr -= dt; if (tmr <= 0) { if (on) { on = false; tmr = speed; if (shown >= count) { phase = 'ask'; buildOpts(); } } else { if (shown < count) { on = true; shown++; tmr = speed; } else { phase = 'ask'; buildOpts(); } } } }
+        bg(g, W, H); neonText(g, 'Round ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS, W / 2, H * 0.1, 18, NEON.yl); neonText(g, 'Score ' + score, W / 2, H * 0.18, 16, NEON.fg);
+        if (phase === 'flash') { g.fillStyle = on ? NEON.pu : 'rgba(155,92,255,0.12)'; if (on) glow(g, NEON.pu, 24); g.beginPath(); g.arc(W / 2, H * 0.42, Math.min(W, H) * 0.16, 0, TAU); g.fill(); noGlow(g); smallText(g, 'Counting…', W / 2, H * 0.62, 15, NEON.dim); }
+        else { neonText(g, 'How many?', W / 2, H * 0.3, 24, NEON.pu); if (msg && phase === 'ask') smallText(g, '', W / 2, H * 0.4, 14, NEON.dim); btns = btnLayout(W, H, opts.map(String)); drawBtns(g, btns); }
+        api.status('Round ' + Math.min(round + 1, ROUNDS) + '/' + ROUNDS); });
+      return {};
+    },
+  });
+
+})();
+
+
 boot();
 </script>
 </body>
