@@ -1333,12 +1333,19 @@ const JUMPS = [
   { id: 'double', label: 'Double Jump', jumpVel: -12.2, gravity: 0.62, doubleJump: true }
 ];
 
-const ICONS = ['Classic', 'Stripes', 'Core', 'Cross', 'Creeper', 'Visor', 'Smile', 'Bolt', 'Skull', 'Target', 'Star', 'Heart', 'Diamond', 'Grid', 'Alien', 'Eye', 'Ring', 'Arrow', 'Ghost', 'Yin'];
-const SHIPS = ['Dart', 'Jet', 'UFO', 'Cruiser', 'Needle', 'Wing', 'Falcon', 'Saucer', 'Glider', 'Rocket', 'Stealth', 'Blade'];
+const ICONS = ['Classic', 'Stripes', 'Core', 'Cross', 'Creeper', 'Visor', 'Smile', 'Bolt', 'Skull', 'Target', 'Star', 'Heart', 'Diamond', 'Grid', 'Alien', 'Eye', 'Ring', 'Arrow', 'Ghost', 'Yin',
+  'Square', 'Triangle', 'Hexagon', 'Pentagon', 'Moon', 'Sun', 'Cloud', 'Spark', 'Drop', 'Leaf',
+  'Cat', 'Robot', 'Bloom', 'Gear', 'Shield', 'King', 'Dice', 'Slice', 'Anchor', 'Planet',
+  'Mushroom', 'Key', 'Gem', 'Swirl', 'Checker', 'Peace', 'Snowflake', 'Paw', 'Band', 'Wink'];
+const SHIPS = ['Dart', 'Jet', 'UFO', 'Cruiser', 'Needle', 'Wing', 'Falcon', 'Saucer', 'Glider', 'Rocket', 'Stealth', 'Blade',
+  'Phantom', 'Comet', 'Vortex', 'Raven', 'Shark', 'Hornet', 'Viper', 'Titan', 'Sprite', 'Delta', 'Orbiter', 'Nova'];
 const TRAILS = ['Ribbon', 'Sparkles', 'Fire', 'Ghost', 'Lightning', 'Rainbow',
   'Comet', 'Twin', 'Pixels', 'Bubbles', 'Snow', 'Smoke', 'Stars', 'Hearts', 'Binary', 'Embers',
   'Leaves', 'Confetti', 'Petals', 'Coins', 'Ash', 'Plasma', 'Glitch', 'Meteor', 'Galaxy', 'Frost', 'Toxic', 'Ink',
   'Aurora', 'Magma', 'Prism', 'Fireflies', 'Shards', 'Hologram', 'Honey', 'Nebula', 'Acid', 'Candy',
+  'Lava', 'Ocean', 'Mint', 'Grape', 'Sunset', 'Steel', 'Gold', 'Ruby', 'Emerald', 'Sapphire',
+  'Cotton', 'Storm', 'Lime', 'Cherry', 'Void', 'Solar', 'Iceflake', 'Moss', 'Rosy', 'Neonray',
+  'Dusk', 'Sparks', 'Crimson', 'Cyber', 'Peach', 'Jade', 'Amber', 'Violetray', 'Noise', 'Bits',
   'Spooky', 'Harvest', 'Snowfall', 'Cupid', 'Blossom', 'Sunbeam'];
 const LINE_TRAILS = ['Ribbon', 'Ghost', 'Lightning', 'Rainbow', 'Comet', 'Twin'];
 const PART_TRAILS = {
@@ -1372,6 +1379,36 @@ const PART_TRAILS = {
   Nebula: { n: 2, vx: -0.5, vy: -0.1, size: [3, 7], decay: 0.022, shape: 'star', pal: ['#8a4dff', '#4d7cff', '#ff6bd6', '#ffffff'] },
   Acid: { n: 2, vx: -0.6, vy: -0.7, size: [4, 8], decay: 0.028, shape: 'bubble', pal: ['#aaff00', '#66dd22', '#ccff88'] },
   Candy: { n: 2, vx: -0.5, vy: 0.3, size: [4, 7], decay: 0.026, shape: 'circle', pal: ['#ff6ec7', '#9b7bff', '#6be5ff', '#fff07a'] },
+  Lava: { n: 2, vx: -0.6, vy: 0.4, size: [4, 9], decay: 0.03, shape: 'glow', pal: ['#ff2d00', '#ff6a00', '#ffae00'] },
+  Ocean: { n: 2, vx: -0.5, vy: 0.1, size: [4, 8], decay: 0.024, shape: 'circle', pal: ['#0066ff', '#00bfff', '#7fe0ff'] },
+  Mint: { n: 1, vx: -0.4, vy: -0.4, size: [4, 7], decay: 0.022, shape: 'bubble', pal: ['#8affc9', '#3fe6a0', '#d6fff0'] },
+  Grape: { n: 2, vx: -0.5, vy: 0, size: [4, 8], decay: 0.026, shape: 'diamond', pal: ['#7a2bd4', '#a35bff', '#5a1a9c'] },
+  Sunset: { n: 2, vx: -0.5, vy: -0.1, size: [5, 10], decay: 0.024, shape: 'glow', pal: ['#ff5e62', '#ff9966', '#b14dff'] },
+  Steel: { n: 2, vx: -0.6, vy: 0, size: [3, 7], decay: 0.03, shape: 'square', pal: ['#9aa6b2', '#c7d0d9', '#6b7682'] },
+  Gold: { n: 1, vx: -0.4, vy: -0.3, size: [4, 7], decay: 0.022, shape: 'coin', pal: ['#ffd21a', '#ffb300', '#fff0a6'] },
+  Ruby: { n: 2, vx: -0.5, vy: 0, size: [4, 8], decay: 0.026, shape: 'diamond', pal: ['#ff2a4d', '#c20024', '#ff8fa3'] },
+  Emerald: { n: 2, vx: -0.5, vy: 0, size: [4, 8], decay: 0.026, shape: 'diamond', pal: ['#17d672', '#0a8f4a', '#8affc0'] },
+  Sapphire: { n: 2, vx: -0.5, vy: 0, size: [4, 8], decay: 0.026, shape: 'diamond', pal: ['#2a6bff', '#0b3bbf', '#8fb6ff'] },
+  Cotton: { n: 1, vx: -0.3, vy: -0.5, size: [5, 9], decay: 0.02, shape: 'bubble', pal: ['#ffd1ec', '#ffffff', '#ffb3df'] },
+  Storm: { n: 2, vx: -0.8, vy: 0, size: [5, 12], decay: 0.05, shape: 'glitch', pal: ['#aab4c0', '#6be5ff', '#ffffff'] },
+  Lime: { n: 2, vx: -0.5, vy: 0.2, size: [4, 7], decay: 0.026, shape: 'circle', pal: ['#aaff00', '#7fd400', '#e2ff99'] },
+  Cherry: { n: 2, vx: -0.5, vy: 0.2, size: [4, 7], decay: 0.026, shape: 'circle', pal: ['#ff3d6e', '#ff8fb0', '#c7003f'] },
+  Void: { n: 2, vx: -0.4, vy: 0, size: [5, 10], decay: 0.028, shape: 'glow', pal: ['#1a0030', '#6a0dad', '#ff00ea'] },
+  Solar: { n: 2, vx: -0.5, vy: -0.1, size: [3, 7], decay: 0.024, shape: 'star', pal: ['#ffd21a', '#ff8a00', '#fff6c2'] },
+  Iceflake: { n: 2, vx: -0.6, vy: 0, size: [4, 8], decay: 0.028, shape: 'diamond', pal: ['#bdefff', '#79d0ff', '#ffffff'] },
+  Moss: { n: 1, vx: -0.4, vy: -0.3, size: [4, 8], decay: 0.022, shape: 'leaf', pal: ['#4f8f2f', '#86c34a', '#2f5f1f'] },
+  Rosy: { n: 1, vx: -0.4, vy: -0.3, size: [4, 8], decay: 0.022, shape: 'leaf', pal: ['#ff6b9d', '#ff2a6d', '#ffc2d6'] },
+  Neonray: { n: 2, vx: -0.6, vy: 0, size: [4, 9], decay: 0.028, shape: 'glow', pal: ['#00ffe0', '#ff00ea', '#faff00', '#00ff66'] },
+  Dusk: { n: 2, vx: -0.5, vy: 0.1, size: [4, 8], decay: 0.024, shape: 'circle', pal: ['#5a4fcf', '#9d6bff', '#2a2a6b'] },
+  Sparks: { n: 2, vx: -0.4, vy: -0.4, size: [3, 6], decay: 0.03, shape: 'star', pal: ['#ffffff', '#fff07a', '#ffd21a'] },
+  Crimson: { n: 2, vx: -0.6, vy: 0.3, size: [4, 9], decay: 0.03, shape: 'glow', pal: ['#8b0000', '#ff1a1a', '#ff6a4d'] },
+  Cyber: { n: 2, vx: -0.7, vy: 0, size: [3, 7], decay: 0.03, shape: 'square', pal: ['#00ffe0', '#ff00ea', '#0affef'] },
+  Peach: { n: 1, vx: -0.4, vy: -0.3, size: [4, 8], decay: 0.022, shape: 'bubble', pal: ['#ffb997', '#ffd9c2', '#ff9a76'] },
+  Jade: { n: 2, vx: -0.5, vy: 0.1, size: [4, 7], decay: 0.024, shape: 'circle', pal: ['#00a896', '#3fd6c2', '#02735e'] },
+  Amber: { n: 2, vx: -0.5, vy: 0.2, size: [4, 9], decay: 0.028, shape: 'glow', pal: ['#ffbf1a', '#ff8c00', '#ffe08a'] },
+  Violetray: { n: 2, vx: -0.6, vy: 0, size: [4, 9], decay: 0.028, shape: 'glow', pal: ['#8a2be2', '#b14dff', '#e0b3ff'] },
+  Noise: { n: 2, vx: -0.7, vy: 0, size: [4, 10], decay: 0.05, shape: 'glitch', pal: ['#ffffff', '#aaaaaa', '#dddddd'] },
+  Bits: { n: 2, vx: -0.5, vy: 0.1, size: [3, 6], decay: 0.026, shape: 'square', pal: ['#ff4444', '#44ff44', '#4488ff', '#ffdd00'] },
   Spooky: { n: 2, vx: -0.6, vy: -0.7, size: [4, 8], decay: 0.03, shape: 'glow', pal: ['#ff7a00', '#9d00ff', '#ffffff'] },
   Harvest: { n: 1, vx: -0.5, vy: 0.8, size: [6, 9], decay: 0.02, shape: 'leaf', pal: ['#d9822b', '#b8501e', '#e8b04a'] },
   Snowfall: { n: 2, vx: -0.4, vy: 1.0, size: [2, 4], decay: 0.02, shape: 'circle', pal: ['#ffffff', '#dff4ff'] },
@@ -3648,7 +3685,13 @@ function initUI() {
   const COMBOS = [
     ['#00f3ff', '#ff00ea'], ['#00ff66', '#ffdd00'], ['#ff4444', '#ffdd00'],
     ['#9d00ff', '#00f3ff'], ['#ff00ea', '#ffffff'], ['#ff8800', '#ff4444'],
-    ['#00ff66', '#00f3ff'], ['#ffffff', '#9d00ff']
+    ['#00ff66', '#00f3ff'], ['#ffffff', '#9d00ff'],
+    ['#ff2d6f', '#ffd21a'], ['#13f1c3', '#0a1a4f'], ['#ff6a00', '#ffe14d'],
+    ['#7f00ff', '#e100ff'], ['#00d2ff', '#3a7bd5'], ['#f9d423', '#ff4e50'],
+    ['#11998e', '#38ef7d'], ['#fc466b', '#3f5efb'], ['#ee0979', '#ff6a00'],
+    ['#8e2de2', '#4a00e0'], ['#00f260', '#0575e6'], ['#f857a6', '#ff5858'],
+    ['#1f4037', '#99f2c8'], ['#c9ffbf', '#ffafbd'], ['#2b5876', '#4e4376'],
+    ['#ff0844', '#ffb199']
   ];
   const cpWrap = $('combo-presets');
   if (cpWrap) COMBOS.forEach(cmb => {
@@ -3983,6 +4026,16 @@ function dfxSpawn(list, k, wx, wy, c1, c2) {
   else if (k === 'burst') for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283, sp = 7 + R() * 9; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: a, vr: (R() - 0.5) * 0.6, s: 3 + R() * 5, life: 1, dec: 0.022, col: cols[i % 3], g: 0.12 }); }
   else if (k === 'nova') { for (let i = 0; i < 3; i++) list.push({ k: 'ring', wx: wx, wy: wy, r: 2, vr: 5 + i * 3, life: 1, dec: 0.02 + i * 0.004, col: cols[i] }); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * 11, vy: Math.sin(a) * 11, rot: 0, vr: 0, s: 3, life: 1, dec: 0.03, col: '#ffffff', g: 0 }); } }
   else if (k === 'spiral') for (let i = 0; i < 30; i++) { const a = i * 0.7, sp = 2 + i * 0.32; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: a, vr: 0.2, s: 4 + R() * 3, life: 1, dec: 0.02, col: cols[i % 3], g: 0 }); }
+  else if (k === 'pop') { list.push({ k: 'ring', wx: wx, wy: wy, r: 2, vr: 9, life: 1, dec: 0.05, col: cols[0] }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * 6, vy: Math.sin(a) * 6, rot: 0, vr: 0, s: 4, life: 1, dec: 0.04, col: cols[i % 3], g: 0.1 }); } }
+  else if (k === 'crumble') for (let i = 0; i < 18; i++) list.push({ k: 'sq', wx: wx + (R() - 0.5) * 20, wy: wy + (R() - 0.5) * 20, vx: (R() - 0.5) * 3, vy: R() * 2, rot: R() * 6.28, vr: (R() - 0.5) * 0.3, s: 4 + R() * 6, life: 1, dec: 0.012, col: cols[i % 3], g: 0.6 });
+  else if (k === 'sparkle') for (let i = 0; i < 22; i++) { const a = R() * 6.283, sp = 3 + R() * 9; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: a, vr: 0.4, s: 2 + R() * 3, life: 1, dec: 0.03 + R() * 0.03, col: R() < 0.5 ? '#ffffff' : cols[i % 3], g: 0.05 }); }
+  else if (k === 'firework') { for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283; const sp = 9 + R() * 2; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: 0, vr: 0, s: 3.5, life: 1, dec: 0.02, col: ['#ff4444', '#ffdd00', '#00ff66', '#00f3ff', '#ff00ea'][i % 5], g: 0.14 }); } }
+  else if (k === 'splinter') for (let i = 0; i < 14; i++) { const a = -1.57 + (R() - 0.5) * 2.2; const sp = 6 + R() * 8; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: a, vr: (R() - 0.5) * 0.6, s: 3 + R() * 9, life: 1, dec: 0.02, col: cols[i % 3], g: 0.45 }); }
+  else if (k === 'dust') for (let i = 0; i < 20; i++) { const a = R() * 6.283, sp = 1 + R() * 4; list.push({ k: 'puff', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, s: 5 + R() * 10, life: 1, dec: 0.03, col: i % 2 ? '#c9c9d6' : cols[0] }); }
+  else if (k === 'starburst') for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283; list.push({ k: 'line', wx: wx, wy: wy, ang: a, len: 0, maxlen: 45 + R() * 45, life: 1, dec: 0.035, col: i % 2 ? '#ffffff' : cols[0] }); }
+  else if (k === 'zap') for (let i = 0; i < 9; i++) list.push({ k: 'bolt', wx: wx, wy: wy, ang: i * 6.283 / 9 + R() * 0.4, len: 60 + R() * 70, seed: R() * 99, life: 1, dec: 0.05, col: i % 2 ? '#ffffff' : '#c77dff' });
+  else if (k === 'bloomfx') { for (let r = 0; r < 3; r++) list.push({ k: 'ring', wx: wx, wy: wy, r: 2, vr: 3 + r * 2.5, life: 1, dec: 0.018, col: cols[r % 3] }); for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, rot: a, vr: 0.1, s: 3 + R() * 3, life: 1, dec: 0.02, col: cols[i % 3], g: 0 }); } }
+  else if (k === 'twister') for (let i = 0; i < 28; i++) { const a = i * 0.5, sp = 3 + (i % 7); list.push({ k: 'sq', wx: wx, wy: wy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - i * 0.12, rot: a, vr: 0.3, s: 3 + R() * 4, life: 1, dec: 0.022, col: cols[i % 3], g: -0.04 }); }
 }
 function dfxStep(list) {
   for (let i = list.length - 1; i >= 0; i--) {
@@ -4017,6 +4070,15 @@ function czAura(c, size, t) {
   else if (cz.aura === 'electric') { c.lineWidth = 2; for (let i = 0; i < 5; i++) { const base = t * 3 + i * 1.256; c.strokeStyle = i % 2 ? '#8fe3ff' : '#ffffff'; c.globalAlpha = 0.5 + 0.5 * Math.abs(Math.sin(t * 6 + i)); c.beginPath(); let r = 20 * s; c.moveTo(Math.cos(base) * r, Math.sin(base) * r); for (let k = 1; k <= 4; k++) { const a = base + k * 0.22; r = (20 + (k % 2 ? 9 : -4) + 3 * Math.sin(t * 9 + k + i)) * s; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); } }
   else if (cz.aura === 'orbit') { for (let i = 0; i < 5; i++) { const a = t * 2.2 + i * 1.256, r = 28 * s; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.6; c.globalAlpha = 0.85; c.fillStyle = i % 2 ? state.c1 : state.c2; c.beginPath(); c.arc(x, y, 3.2 * s, 0, 6.283); c.fill(); } }
   else if (cz.aura === 'petals') { for (let i = 0; i < 7; i++) { const u = ((t * 0.7 + i * 0.3) % 1); const a = i * 0.9 + t; const x = Math.cos(a) * 24 * s, y = -20 * s + u * 44 * s; c.globalAlpha = 0.9 * (1 - u * 0.5); c.fillStyle = i % 2 ? '#ff9ec7' : '#ffc2dd'; c.save(); c.translate(x, y); c.rotate(a * 2); c.beginPath(); c.ellipse(0, 0, 5 * s, 2.4 * s, 0, 0, 6.283); c.fill(); c.restore(); } }
+  else if (cz.aura === 'snow') { for (let i = 0; i < 9; i++) { const u = ((t * 0.5 + i * 0.37) % 1); const x = Math.sin(i * 2 + t) * 26 * s, y = -22 * s + u * 46 * s; c.globalAlpha = 0.85 * (1 - u * 0.4); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, (1.5 + (i % 3)) * s, 0, 6.283); c.fill(); } }
+  else if (cz.aura === 'bubbles') { for (let i = 0; i < 7; i++) { const u = ((t * 0.6 + i * 0.4) % 1); const x = Math.sin(i * 3 + t * 0.5) * 20 * s, y = 20 * s - u * 44 * s; c.globalAlpha = 0.7 * (1 - u * 0.5); c.strokeStyle = state.c1; c.lineWidth = 1.5 * s; c.beginPath(); c.arc(x, y, (2 + (i % 3) * 1.5) * s, 0, 6.283); c.stroke(); } }
+  else if (cz.aura === 'storm') { c.lineWidth = 2 * s; for (let i = 0; i < 4; i++) { if ((Math.sin(t * 8 + i * 1.7)) < 0.4) continue; const base = i * 1.57 + t; c.strokeStyle = i % 2 ? '#8fe3ff' : '#ffffff'; c.globalAlpha = 0.9; c.beginPath(); let r = 18 * s; c.moveTo(Math.cos(base) * r, Math.sin(base) * r); for (let k = 1; k <= 4; k++) { const a = base + k * 0.18; r = (18 + (k % 2 ? 11 : -5)) * s; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.stroke(); } }
+  else if (cz.aura === 'hearts') { for (let i = 0; i < 6; i++) { const u = ((t * 0.6 + i * 0.33) % 1); const x = Math.cos(i * 2 + t * 0.4) * 22 * s, y = 18 * s - u * 42 * s; c.globalAlpha = 0.85 * (1 - u * 0.5); c.fillStyle = i % 2 ? '#ff4d6d' : '#ff9ec7'; const r = 3 * s; c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.6, y - r * 0.4, x - r * 0.8, y - r * 1.4, x, y - r * 0.5); c.bezierCurveTo(x + r * 0.8, y - r * 1.4, x + r * 1.6, y - r * 0.4, x, y + r); c.fill(); } }
+  else if (cz.aura === 'confetti') { for (let i = 0; i < 12; i++) { const u = ((t * 0.7 + i * 0.27) % 1); const x = Math.sin(i * 5 + t) * 24 * s, y = -22 * s + u * 46 * s; c.globalAlpha = 0.9 * (1 - u * 0.4); c.fillStyle = ['#ff4444', '#ffdd00', '#00ff66', '#00f3ff', '#ff00ea'][i % 5]; c.save(); c.translate(x, y); c.rotate(t * 3 + i); c.fillRect(-2 * s, -2 * s, 4 * s, 4 * s); c.restore(); } }
+  else if (cz.aura === 'smoke') { for (let i = 0; i < 6; i++) { const u = ((t * 0.4 + i * 0.4) % 1); const x = Math.sin(i + t * 0.6) * 10 * s, y = 14 * s - u * 40 * s; c.globalAlpha = 0.3 * (1 - u); c.fillStyle = '#b0b0c0'; c.beginPath(); c.arc(x, y, (4 + u * 8) * s, 0, 6.283); c.fill(); } }
+  else if (cz.aura === 'starfield') { for (let i = 0; i < 10; i++) { const a = t * 1.5 + i * 0.9, r = (16 + (i % 3) * 7) * s; const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.7; c.globalAlpha = 0.6 + 0.4 * Math.sin(t * 5 + i); c.fillStyle = '#ffffff'; c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 1 * s : 3 * s; const sa = k * Math.PI / 5; c.lineTo(x + Math.cos(sa) * rr, y + Math.sin(sa) * rr); } c.closePath(); c.fill(); } }
+  else if (cz.aura === 'fire') { for (let i = 0; i < 10; i++) { const u = ((t * 1.1 + i * 0.3) % 1); const x = Math.sin(i * 2 + t * 2) * (10 - u * 8) * s, y = 16 * s - u * 36 * s; c.globalAlpha = 0.8 * (1 - u); c.fillStyle = u < 0.4 ? '#ffd21a' : (u < 0.7 ? '#ff8a00' : '#ff3300'); c.beginPath(); c.arc(x, y, (4 - u * 2.5) * s, 0, 6.283); c.fill(); } }
+  else if (cz.aura === 'leaves') { for (let i = 0; i < 7; i++) { const u = ((t * 0.6 + i * 0.35) % 1); const x = Math.sin(i * 3 + t) * 24 * s, y = -22 * s + u * 46 * s; c.globalAlpha = 0.85 * (1 - u * 0.4); c.fillStyle = i % 2 ? '#86c34a' : '#e0a030'; c.save(); c.translate(x, y); c.rotate(t * 2 + i); c.beginPath(); c.ellipse(0, 0, 4.5 * s, 2 * s, 0, 0, 6.283); c.fill(); c.restore(); } }
 }
 function czHat(c, size) {
   const s = size / 36, top = -size / 2 - 1;
@@ -4037,6 +4099,18 @@ function czHat(c, size) {
     case 'flower': c.fillStyle = '#ff6ec7'; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.beginPath(); c.arc(Math.cos(a) * 7, -8 + Math.sin(a) * 7, 4.5, 0, 6.283); c.fill(); c.stroke(); } c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(0, -8, 4, 0, 6.283); c.fill(); c.stroke(); break;
     case 'starhat': c.fillStyle = '#ffe14d'; c.beginPath(); for (let k = 0; k < 10; k++) { const rr = k % 2 ? 5 : 12; const a = -Math.PI / 2 + k * Math.PI / 5; c.lineTo(Math.cos(a) * rr, -11 + Math.sin(a) * rr); } c.closePath(); c.fill(); c.stroke(); break;
     case 'mohawk': c.fillStyle = state.c1; for (let k = -2; k <= 2; k++) { const h = 20 - Math.abs(k) * 4; poly([[k * 6 - 3, 2], [k * 6, -h], [k * 6 + 3, 2]], k % 2 ? state.c2 : state.c1); } break;
+    case 'cowboy': c.fillStyle = '#7a4a1e'; c.beginPath(); c.ellipse(0, 0, 22, 5, 0, 0, 6.283); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-10, 1); c.quadraticCurveTo(-11, -16, 0, -16); c.quadraticCurveTo(11, -16, 10, 1); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#4a2c10'; c.fillRect(-10, -4, 20, 4); break;
+    case 'chef': c.fillStyle = '#ffffff'; c.fillRect(-11, -4, 22, 6); c.beginPath(); c.arc(-7, -10, 7, 0, 6.283); c.arc(0, -13, 8, 0, 6.283); c.arc(7, -10, 7, 0, 6.283); c.fill(); c.stroke(); break;
+    case 'grad': c.fillStyle = '#15151f'; c.fillRect(-7, -6, 14, 6); poly([[-16, -6], [16, -6], [12, -11], [-12, -11]], '#15151f'); c.fillStyle = '#ffd21a'; c.fillRect(-1, -11, 2, 9); c.beginPath(); c.arc(4, 0, 2.2, 0, 6.283); c.fill(); break;
+    case 'propeller': c.fillStyle = state.c2; c.beginPath(); c.arc(0, -2, 10, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-13, -13); c.lineTo(13, -13); c.stroke(); c.fillStyle = '#ff4444'; c.beginPath(); c.arc(0, -13, 2.5, 0, 6.283); c.fill(); break;
+    case 'bandana': poly([[-13, -2], [13, -2], [11, -9], [-11, -9]], state.c1); poly([[11, -6], [20, -2], [18, 5]], state.c1); c.fillStyle = '#ffffff'; for (let k = -8; k <= 8; k += 6) { c.fillRect(k, -7, 2, 2); } break;
+    case 'afro': c.fillStyle = '#2b2b2b'; c.beginPath(); c.arc(0, -6, 14, Math.PI * 0.85, Math.PI * 0.15); c.fill(); c.beginPath(); c.arc(-8, -8, 7, 0, 6.283); c.arc(0, -12, 8, 0, 6.283); c.arc(8, -8, 7, 0, 6.283); c.fill(); break;
+    case 'spikes': for (let k = -2; k <= 2; k++) poly([[k * 7 - 3, 1], [k * 7, -15], [k * 7 + 3, 1]], state.c2); break;
+    case 'bunny': c.fillStyle = state.c1; c.beginPath(); c.ellipse(-7, -14, 4, 13, 0.18, 0, 6.283); c.fill(); c.stroke(); c.beginPath(); c.ellipse(7, -14, 4, 13, -0.18, 0, 6.283); c.fill(); c.stroke(); c.fillStyle = '#ff9ec7'; c.beginPath(); c.ellipse(-7, -14, 1.8, 8, 0.18, 0, 6.283); c.ellipse(7, -14, 1.8, 8, -0.18, 0, 6.283); c.fill(); break;
+    case 'pirate': c.fillStyle = '#15151f'; c.beginPath(); c.arc(0, -3, 12, Math.PI, 0); c.closePath(); c.fill(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, -8, 2.5, 0, 6.283); c.fill(); c.fillRect(-5, -8, 10, 1.5); c.fillRect(-1, -12, 2, 8); break;
+    case 'santa': c.fillStyle = '#d93b3b'; c.beginPath(); c.moveTo(-12, 0); c.quadraticCurveTo(-6, -20, 10, -16); c.quadraticCurveTo(2, -8, -12, 0); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(-13, -1, 26, 4); c.beginPath(); c.arc(11, -16, 3.5, 0, 6.283); c.fill(); break;
+    case 'headband': c.fillStyle = state.c2; c.fillRect(-14, -8, 28, 5); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0, -6, 2.5, 0, 6.283); c.fill(); break;
+    case 'tiara': c.strokeStyle = '#ffd21a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-13, -2); c.lineTo(-13, -9); c.lineTo(0, -16); c.lineTo(13, -9); c.lineTo(13, -2); c.stroke(); c.fillStyle = '#6be5ff'; c.beginPath(); c.arc(0, -13, 2.6, 0, 6.283); c.fill(); break;
   }
   c.restore();
 }
@@ -4504,6 +4578,66 @@ function drawPlayer0(c, x, y, size, rot, mode, sq) {
       c.beginPath(); c.arc(0, 0, hs * 0.72, -Math.PI / 2, Math.PI / 2); c.arc(0, hs * 0.36, hs * 0.36, Math.PI / 2, -Math.PI / 2, true); c.arc(0, -hs * 0.36, hs * 0.36, Math.PI / 2, -Math.PI / 2); c.closePath(); c.fill();
       c.beginPath(); c.arc(0, -hs * 0.36, hs * 0.12, 0, 6.283); c.fill();
       c.fillStyle = state.c1; c.beginPath(); c.arc(0, hs * 0.36, hs * 0.12, 0, 6.283); c.fill();
+    } else if (icon === 'Square') {
+      c.strokeStyle = state.c2; c.lineWidth = hs * 0.2; c.strokeRect(-hs * 0.46, -hs * 0.46, hs * 0.92, hs * 0.92);
+    } else if (icon === 'Triangle') {
+      c.beginPath(); c.moveTo(0, -hs * 0.62); c.lineTo(hs * 0.6, hs * 0.5); c.lineTo(-hs * 0.6, hs * 0.5); c.closePath(); c.fill();
+    } else if (icon === 'Hexagon') {
+      c.beginPath(); for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.lineTo(Math.cos(a) * hs * 0.66, Math.sin(a) * hs * 0.66); } c.closePath(); c.fill();
+    } else if (icon === 'Pentagon') {
+      c.beginPath(); for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * 2 * Math.PI / 5; c.lineTo(Math.cos(a) * hs * 0.66, Math.sin(a) * hs * 0.66); } c.closePath(); c.fill();
+    } else if (icon === 'Moon') {
+      c.beginPath(); c.arc(0, 0, hs * 0.6, 0, 6.283); c.fill(); c.fillStyle = state.c1; c.beginPath(); c.arc(hs * 0.26, -hs * 0.12, hs * 0.54, 0, 6.283); c.fill();
+    } else if (icon === 'Sun') {
+      c.strokeStyle = state.c2; c.lineWidth = hs * 0.12; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; c.beginPath(); c.moveTo(Math.cos(a) * hs * 0.45, Math.sin(a) * hs * 0.45); c.lineTo(Math.cos(a) * hs * 0.72, Math.sin(a) * hs * 0.72); c.stroke(); } c.beginPath(); c.arc(0, 0, hs * 0.38, 0, 6.283); c.fill();
+    } else if (icon === 'Cloud') {
+      c.beginPath(); c.arc(-hs * 0.3, hs * 0.1, hs * 0.3, 0, 6.283); c.arc(hs * 0.05, -hs * 0.12, hs * 0.36, 0, 6.283); c.arc(hs * 0.38, hs * 0.1, hs * 0.28, 0, 6.283); c.fill(); c.fillRect(-hs * 0.3, hs * 0.05, hs * 0.7, hs * 0.3);
+    } else if (icon === 'Spark') {
+      c.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? hs * 0.18 : hs * 0.72; const a = k * Math.PI / 4; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fill();
+    } else if (icon === 'Drop') {
+      c.beginPath(); c.moveTo(0, -hs * 0.6); c.bezierCurveTo(hs * 0.5, -hs * 0.05, hs * 0.42, hs * 0.55, 0, hs * 0.55); c.bezierCurveTo(-hs * 0.42, hs * 0.55, -hs * 0.5, -hs * 0.05, 0, -hs * 0.6); c.fill();
+    } else if (icon === 'Leaf') {
+      c.beginPath(); c.moveTo(-hs * 0.5, hs * 0.5); c.quadraticCurveTo(-hs * 0.1, -hs * 0.6, hs * 0.5, -hs * 0.5); c.quadraticCurveTo(hs * 0.1, hs * 0.1, -hs * 0.5, hs * 0.5); c.fill(); c.strokeStyle = state.c1; c.lineWidth = 2; c.beginPath(); c.moveTo(-hs * 0.4, hs * 0.4); c.lineTo(hs * 0.35, -hs * 0.35); c.stroke();
+    } else if (icon === 'Cat') {
+      c.beginPath(); c.moveTo(-hs * 0.5, -hs * 0.2); c.lineTo(-hs * 0.4, -hs * 0.62); c.lineTo(-hs * 0.14, -hs * 0.3); c.closePath(); c.fill(); c.beginPath(); c.moveTo(hs * 0.5, -hs * 0.2); c.lineTo(hs * 0.4, -hs * 0.62); c.lineTo(hs * 0.14, -hs * 0.3); c.closePath(); c.fill(); c.beginPath(); c.arc(0, hs * 0.08, hs * 0.45, 0, 6.283); c.fill(); c.fillStyle = state.c1; c.beginPath(); c.arc(-hs * 0.17, 0, 3, 0, 6.283); c.arc(hs * 0.17, 0, 3, 0, 6.283); c.fill();
+    } else if (icon === 'Robot') {
+      c.fillRect(-hs * 0.45, -hs * 0.3, hs * 0.9, hs * 0.7); c.fillRect(-2, -hs * 0.55, 4, hs * 0.25); c.beginPath(); c.arc(0, -hs * 0.58, 3, 0, 6.283); c.fill(); c.fillStyle = state.c1; c.fillRect(-hs * 0.28, -hs * 0.12, hs * 0.16, hs * 0.16); c.fillRect(hs * 0.12, -hs * 0.12, hs * 0.16, hs * 0.16);
+    } else if (icon === 'Bloom') {
+      for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; c.beginPath(); c.ellipse(Math.cos(a) * hs * 0.34, Math.sin(a) * hs * 0.34, hs * 0.22, hs * 0.12, a, 0, 6.283); c.fill(); } c.fillStyle = state.c1; c.beginPath(); c.arc(0, 0, hs * 0.18, 0, 6.283); c.fill();
+    } else if (icon === 'Gear') {
+      c.save(); for (let k = 0; k < 8; k++) { c.rotate(Math.PI / 4); c.fillRect(-hs * 0.12, -hs * 0.7, hs * 0.24, hs * 0.26); } c.restore(); c.beginPath(); c.arc(0, 0, hs * 0.45, 0, 6.283); c.fill(); c.fillStyle = state.c1; c.beginPath(); c.arc(0, 0, hs * 0.18, 0, 6.283); c.fill();
+    } else if (icon === 'Shield') {
+      c.beginPath(); c.moveTo(0, -hs * 0.6); c.lineTo(hs * 0.5, -hs * 0.35); c.lineTo(hs * 0.5, hs * 0.1); c.quadraticCurveTo(hs * 0.4, hs * 0.55, 0, hs * 0.65); c.quadraticCurveTo(-hs * 0.4, hs * 0.55, -hs * 0.5, hs * 0.1); c.lineTo(-hs * 0.5, -hs * 0.35); c.closePath(); c.fill();
+    } else if (icon === 'King') {
+      c.beginPath(); c.moveTo(-hs * 0.5, hs * 0.4); c.lineTo(-hs * 0.5, -hs * 0.3); c.lineTo(-hs * 0.22, hs * 0.02); c.lineTo(0, -hs * 0.45); c.lineTo(hs * 0.22, hs * 0.02); c.lineTo(hs * 0.5, -hs * 0.3); c.lineTo(hs * 0.5, hs * 0.4); c.closePath(); c.fill();
+    } else if (icon === 'Dice') {
+      c.fillRect(-hs * 0.5, -hs * 0.5, hs, hs); c.fillStyle = state.c1; const pp = [[-0.26, -0.26], [0.26, -0.26], [0, 0], [-0.26, 0.26], [0.26, 0.26]]; c.beginPath(); pp.forEach(q => { c.moveTo(q[0] * hs + hs * 0.1, q[1] * hs); c.arc(q[0] * hs, q[1] * hs, hs * 0.09, 0, 6.283); }); c.fill();
+    } else if (icon === 'Slice') {
+      c.beginPath(); c.moveTo(0, -hs * 0.6); c.lineTo(hs * 0.45, hs * 0.5); c.lineTo(-hs * 0.45, hs * 0.5); c.closePath(); c.fill(); c.fillStyle = state.c1; c.beginPath(); c.arc(-hs * 0.12, -hs * 0.05, hs * 0.1, 0, 6.283); c.arc(hs * 0.14, hs * 0.1, hs * 0.1, 0, 6.283); c.arc(0, hs * 0.32, hs * 0.1, 0, 6.283); c.fill();
+    } else if (icon === 'Anchor') {
+      c.strokeStyle = state.c2; c.lineWidth = hs * 0.14; c.beginPath(); c.moveTo(0, -hs * 0.3); c.lineTo(0, hs * 0.5); c.moveTo(-hs * 0.3, 0); c.lineTo(hs * 0.3, 0); c.stroke(); c.beginPath(); c.arc(0, hs * 0.5, hs * 0.42, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); c.beginPath(); c.arc(0, -hs * 0.45, hs * 0.14, 0, 6.283); c.fill();
+    } else if (icon === 'Planet') {
+      c.beginPath(); c.arc(0, 0, hs * 0.42, 0, 6.283); c.fill(); c.strokeStyle = state.c2; c.lineWidth = hs * 0.1; c.save(); c.rotate(-0.4); c.beginPath(); c.ellipse(0, 0, hs * 0.72, hs * 0.26, 0, 0, 6.283); c.stroke(); c.restore();
+    } else if (icon === 'Mushroom') {
+      c.beginPath(); c.arc(0, 0, hs * 0.55, Math.PI, 0); c.fill(); c.fillStyle = state.c1; c.fillRect(-hs * 0.2, 0, hs * 0.4, hs * 0.5); c.beginPath(); c.arc(-hs * 0.2, -hs * 0.2, hs * 0.1, 0, 6.283); c.arc(hs * 0.22, -hs * 0.15, hs * 0.08, 0, 6.283); c.fill();
+    } else if (icon === 'Key') {
+      c.beginPath(); c.arc(-hs * 0.3, -hs * 0.3, hs * 0.26, 0, 6.283); c.fill(); c.fillStyle = state.c1; c.beginPath(); c.arc(-hs * 0.3, -hs * 0.3, hs * 0.1, 0, 6.283); c.fill(); c.fillStyle = state.c2; c.save(); c.translate(-hs * 0.3, -hs * 0.3); c.rotate(Math.PI / 4); c.fillRect(0, 0, hs * 0.12, hs * 0.8); c.fillRect(0, hs * 0.6, hs * 0.3, hs * 0.12); c.fillRect(0, hs * 0.42, hs * 0.22, hs * 0.1); c.restore();
+    } else if (icon === 'Gem') {
+      c.beginPath(); c.moveTo(0, -hs * 0.5); c.lineTo(hs * 0.5, -hs * 0.15); c.lineTo(hs * 0.28, hs * 0.55); c.lineTo(-hs * 0.28, hs * 0.55); c.lineTo(-hs * 0.5, -hs * 0.15); c.closePath(); c.fill(); c.strokeStyle = state.c1; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-hs * 0.5, -hs * 0.15); c.lineTo(hs * 0.5, -hs * 0.15); c.moveTo(0, -hs * 0.5); c.lineTo(0, hs * 0.55); c.stroke();
+    } else if (icon === 'Swirl') {
+      c.strokeStyle = state.c2; c.lineWidth = hs * 0.16; c.beginPath(); for (let k = 0; k < 40; k++) { const a = k * 0.4, r = k * hs * 0.018; const x = Math.cos(a) * r, y = Math.sin(a) * r; if (k) c.lineTo(x, y); else c.moveTo(x, y); } c.stroke();
+    } else if (icon === 'Checker') {
+      const q = hs * 0.5; c.fillRect(-q, -q, q, q); c.fillRect(0, 0, q, q); c.fillStyle = state.c1; c.fillRect(0, -q, q, q); c.fillRect(-q, 0, q, q);
+    } else if (icon === 'Peace') {
+      c.strokeStyle = state.c2; c.lineWidth = hs * 0.12; c.beginPath(); c.arc(0, 0, hs * 0.55, 0, 6.283); c.moveTo(0, -hs * 0.55); c.lineTo(0, hs * 0.55); c.moveTo(0, 0); c.lineTo(-hs * 0.4, hs * 0.4); c.moveTo(0, 0); c.lineTo(hs * 0.4, hs * 0.4); c.stroke();
+    } else if (icon === 'Snowflake') {
+      c.strokeStyle = state.c2; c.lineWidth = hs * 0.1; for (let k = 0; k < 6; k++) { c.save(); c.rotate(k * Math.PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -hs * 0.7); c.moveTo(0, -hs * 0.45); c.lineTo(-hs * 0.18, -hs * 0.6); c.moveTo(0, -hs * 0.45); c.lineTo(hs * 0.18, -hs * 0.6); c.stroke(); c.restore(); }
+    } else if (icon === 'Paw') {
+      c.beginPath(); c.ellipse(0, hs * 0.2, hs * 0.34, hs * 0.3, 0, 0, 6.283); c.fill(); for (let k = -1; k <= 1; k++) { c.beginPath(); c.arc(k * hs * 0.3, -hs * 0.2, hs * 0.14, 0, 6.283); c.fill(); } c.beginPath(); c.arc(hs * 0.45, hs * 0.02, hs * 0.12, 0, 6.283); c.arc(-hs * 0.45, hs * 0.02, hs * 0.12, 0, 6.283); c.fill();
+    } else if (icon === 'Band') {
+      c.fillStyle = '#070a1a'; c.fillRect(-hs, -hs * 0.2, size, hs * 0.44); c.fillStyle = state.c2; c.fillRect(-hs * 0.4, -hs * 0.08, hs * 0.26, hs * 0.18); c.fillRect(hs * 0.14, -hs * 0.08, hs * 0.26, hs * 0.18);
+    } else if (icon === 'Wink') {
+      c.beginPath(); c.arc(-hs * 0.3, -hs * 0.18, 3.2, 0, 6.283); c.fill(); c.strokeStyle = state.c2; c.lineWidth = 3; c.beginPath(); c.moveTo(hs * 0.16, -hs * 0.2); c.lineTo(hs * 0.42, -hs * 0.14); c.stroke(); c.beginPath(); c.arc(0, hs * 0.1, hs * 0.44, 0.2, Math.PI - 0.2); c.stroke();
     }
   } else if (mode === 'wave') {
     c.rotate(rot);
@@ -4566,6 +4700,30 @@ function drawPlayer0(c, x, y, size, rot, mode, sq) {
       c.moveTo(-22, 0); c.lineTo(28, 7); c.lineTo(0, 15); c.lineTo(-8, 7);
     } else if (ship === 'Blade') {
       c.moveTo(-26, 4); c.lineTo(32, 6); c.lineTo(-8, 11); c.lineTo(-2, 16); c.lineTo(-16, 10);
+    } else if (ship === 'Phantom') {
+      c.moveTo(-22, 2); c.lineTo(30, 7); c.lineTo(4, 12); c.lineTo(-6, 18); c.lineTo(-14, 11); c.lineTo(-22, 14);
+    } else if (ship === 'Comet') {
+      c.moveTo(-26, 7); c.lineTo(26, 2); c.lineTo(28, 12); c.lineTo(-26, 7);
+    } else if (ship === 'Vortex') {
+      c.ellipse(2, 7, 22, 9, 0, 0, Math.PI * 2);
+    } else if (ship === 'Raven') {
+      c.moveTo(-24, -2); c.lineTo(28, 6); c.lineTo(-24, 16); c.lineTo(-6, 6);
+    } else if (ship === 'Shark') {
+      c.moveTo(-22, 4); c.lineTo(24, 8); c.lineTo(10, 1); c.lineTo(6, 8); c.lineTo(-22, 12);
+    } else if (ship === 'Hornet') {
+      c.moveTo(-20, 0); c.lineTo(26, 7); c.lineTo(0, 14); c.lineTo(-4, 7); c.lineTo(-20, 14);
+    } else if (ship === 'Viper') {
+      c.moveTo(-26, 6); c.lineTo(10, 2); c.lineTo(30, 7); c.lineTo(10, 12); c.lineTo(-26, 8);
+    } else if (ship === 'Titan') {
+      c.rect(-20, 0, 42, 16); c.moveTo(22, 0); c.lineTo(30, 8); c.lineTo(22, 16);
+    } else if (ship === 'Sprite') {
+      c.moveTo(-14, 2); c.lineTo(20, 7); c.lineTo(-14, 12);
+    } else if (ship === 'Delta') {
+      c.moveTo(-22, -4); c.lineTo(28, 7); c.lineTo(-22, 18);
+    } else if (ship === 'Orbiter') {
+      c.arc(2, 7, 11, 0, Math.PI * 2); c.moveTo(-24, 7); c.lineTo(-11, 2); c.lineTo(-11, 12);
+    } else if (ship === 'Nova') {
+      c.moveTo(0, -6); c.lineTo(10, 7); c.lineTo(28, 7); c.lineTo(10, 10); c.lineTo(0, 20); c.lineTo(-10, 10); c.lineTo(-26, 7); c.lineTo(-10, 7);
     } else {
       c.rect(-22, 0, 44, 14);
     }
@@ -12187,9 +12345,12 @@ menuFxLoop();
 
 // ---------- Style (patch 28) ----------
 const CZ_KEY = 'neonDashStyle_v1';
-const CZ_HATS = [['none', 'None'], ['crown', 'Crown'], ['headphones', 'Headphones'], ['halo', 'Halo'], ['cap', 'Cap'], ['antenna', 'Antenna'], ['bow', 'Bow'], ['party', 'Party hat'], ['wizard', 'Wizard hat'], ['tophat', 'Top hat'], ['beanie', 'Beanie'], ['horns', 'Horns'], ['flower', 'Flower'], ['starhat', 'Star'], ['mohawk', 'Mohawk']];
-const CZ_AURAS = [['none', 'None'], ['glow', 'Glow'], ['ring', 'Rings'], ['flames', 'Flames'], ['sparkles', 'Sparkles'], ['shadow', 'Shadow'], ['electric', 'Electric'], ['orbit', 'Orbit'], ['petals', 'Petals']];
-const CZ_DEATHS = [['default', 'Classic'], ['shatter', 'Shatter'], ['blades', 'Blades'], ['confetti', 'Confetti'], ['rings', 'Rings'], ['smoke', 'Smoke'], ['pixels', 'Pixels'], ['lightning', 'Lightning'], ['burst', 'Burst'], ['nova', 'Nova'], ['spiral', 'Spiral']];
+const CZ_HATS = [['none', 'None'], ['crown', 'Crown'], ['headphones', 'Headphones'], ['halo', 'Halo'], ['cap', 'Cap'], ['antenna', 'Antenna'], ['bow', 'Bow'], ['party', 'Party hat'], ['wizard', 'Wizard hat'], ['tophat', 'Top hat'], ['beanie', 'Beanie'], ['horns', 'Horns'], ['flower', 'Flower'], ['starhat', 'Star'], ['mohawk', 'Mohawk'],
+  ['cowboy', 'Cowboy'], ['chef', 'Chef'], ['grad', 'Graduation'], ['propeller', 'Propeller'], ['bandana', 'Bandana'], ['afro', 'Afro'], ['spikes', 'Spikes'], ['bunny', 'Bunny ears'], ['pirate', 'Pirate'], ['santa', 'Santa'], ['headband', 'Headband'], ['tiara', 'Tiara']];
+const CZ_AURAS = [['none', 'None'], ['glow', 'Glow'], ['ring', 'Rings'], ['flames', 'Flames'], ['sparkles', 'Sparkles'], ['shadow', 'Shadow'], ['electric', 'Electric'], ['orbit', 'Orbit'], ['petals', 'Petals'],
+  ['snow', 'Snow'], ['bubbles', 'Bubbles'], ['storm', 'Storm'], ['hearts', 'Hearts'], ['confetti', 'Confetti'], ['smoke', 'Smoke'], ['starfield', 'Starfield'], ['fire', 'Fire'], ['leaves', 'Leaves']];
+const CZ_DEATHS = [['default', 'Classic'], ['shatter', 'Shatter'], ['blades', 'Blades'], ['confetti', 'Confetti'], ['rings', 'Rings'], ['smoke', 'Smoke'], ['pixels', 'Pixels'], ['lightning', 'Lightning'], ['burst', 'Burst'], ['nova', 'Nova'], ['spiral', 'Spiral'],
+  ['pop', 'Pop'], ['crumble', 'Crumble'], ['sparkle', 'Sparkle'], ['firework', 'Firework'], ['splinter', 'Splinter'], ['dust', 'Dust'], ['starburst', 'Starburst'], ['zap', 'Zap'], ['bloomfx', 'Bloom'], ['twister', 'Twister']];
 function czSanitize(o) {
   o = o && typeof o === 'object' ? o : {};
   const has = (list, v) => list.some(x => x[0] === v);
