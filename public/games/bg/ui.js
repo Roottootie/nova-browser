@@ -19,6 +19,10 @@ export class UI {
     $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") this.g.startMatch(this.g.lastMode || "ffa"); if (a.dataset.a === "quit") this.g.toMenu(); });
     $(".credits").innerHTML = CREDITS.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
     this.buildSetup(); this.buildSettings(); this.buildAvatarEditor();
+    // codes (Styles page)
+    const rc = $("#styles .rcode"), redeem = () => { const r = this.g.redeemCode(rc.value); const m = $("#styles .rmsg"); m.textContent = r.msg; m.classList.toggle("err", !r.ok); this.g.sfx.play(r.ok ? "awaken" : "uiback"); if (r.ok) { rc.value = ""; this.renderStyles($("#styles .full"), false); this.refreshMe(); } };
+    rc.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") redeem(); });
+    $("#styles [data-redeem]").addEventListener("click", redeem);
   }
 
   nav(id) {
@@ -28,7 +32,7 @@ export class UI {
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
-    if (id === "styles") this.renderStyles($("#styles .full"), false);
+    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; }
     if (id === "menu") this.refreshMe();
     this.show(id);
   }

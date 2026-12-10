@@ -134,6 +134,20 @@ class Game {
     if (P.style === "brawler" && P.combo >= 20) this.ascProgress("combo", 1);
     if (P.style === "speedster" && P.momentum > 0.95 && P.grounded) { this._runAcc = (this._runAcc || 0) + Math.hypot(P.vel.x, P.vel.z) * dt; if (this._runAcc >= 10) { this.ascProgress("run", Math.floor(this._runAcc)); this._runAcc %= 1; } }
   }
+  // secret codes typed on the Styles page
+  redeemCode(raw) {
+    const c = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (c === "ASCENDALL") {
+      for (const id of Object.keys(ASCENSIONS)) { const st = this.ascState(id); st.done = true; st.on = true; for (const t of ASCENSIONS[id].task) st.p[t.k] = t.n; }
+      this.persist();
+      return { ok: true, msg: "All 5 Ascensions unlocked! Each card has an ON/OFF switch." };
+    }
+    if (c === "RELOCK") {
+      this.save.asc = {}; this.persist();
+      return { ok: true, msg: "Ascensions locked again. Progress reset." };
+    }
+    return { ok: false, msg: c ? "That code doesn't work." : "Type a code first." };
+  }
   botAsc(diff) { return Math.random() < ({ hard: 0.4, normal: 0.12 }[diff] || 0); }
   playerName() {
     if (this.save.avatar.name) return this.save.avatar.name;
