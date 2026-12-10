@@ -1,6 +1,6 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
-import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, styleDef } from "./config.js";
+import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, styleDef } from "./config.js";
 import { MOON, BH, EARTH_C, SPACE_Y } from "./space.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -53,26 +53,40 @@ export class UI {
 
   renderStyles(el, mini) {
     const g = this.g;
-    el.innerHTML = STYLE_IDS.map((id) => {
-      const A = ASCENSIONS[id], st = g.ascState(id), on = g.ascOn(id), s = styleDef(id, on);
+    const tasks = (list, prog, color, note) => list.map((t) => { const v = Math.min(t.n, prog[t.k] || 0); return `<div class="tk"><span>${esc(t.l)}</span><em>${v.toLocaleString()} / ${t.n.toLocaleString()}</em><i><u style="width:${(v / t.n) * 100}%"></u></i></div>`; }).join("") + (note ? `<p class="tn">${note}</p>` : "");
+    const cards = g.pickStyles().map((id) => {
+      const A = ASCENSIONS[id], A2 = ASCENSIONS2[id], st = g.ascState(id), lvl = g.ascOn(id), s = styleDef(id, lvl);
       let asc = "";
       if (A && !mini) {
-        if (!st.done) asc = `<div class="asc locked" style="--ac:${A.color}"><div class="ah"><span>🔒 Ascension: <b>${esc(A.name)}</b></span></div><p>${esc(A.tag)}</p>${A.task.map((t) => { const v = Math.min(t.n, st.p[t.k] || 0); return `<div class="tk"><span>${esc(t.l)}</span><em>${v.toLocaleString()} / ${t.n.toLocaleString()}</em><i><u style="width:${(v / t.n) * 100}%"></u></i></div>`; }).join("")}<p class="tn">KO tasks count in Play vs Bots and Online.</p></div>`;
-        else asc = `<div class="asc" style="--ac:${A.color}"><div class="ah"><span>★ Ascension: <b>${esc(A.name)}</b></span><span class="ascbtn ${on ? "on" : ""}" role="button" data-asc="${id}">${on ? "ON" : "OFF"}</span></div>${on ? "" : `<p>${esc(A.tag)}</p>`}</div>`;
+        if (!st.done) asc = `<div class="asc locked" style="--ac:${A.color}"><div class="ah"><span>🔒 Ascension I: <b>${esc(A.name)}</b></span></div><p>${esc(A.tag)}</p>${tasks(A.task, st.p, A.color, "KO tasks count in Play vs Bots and Online.")}</div>`;
+        else {
+          const forms = [[0, "Base"], [1, A.name], [2, (st.done2 ? "" : "🔒 ") + A2.name]].map(([v, n]) => `<span class="fm ${lvl === v ? "on" : ""} ${v === 2 && !st.done2 ? "lk" : ""}" role="button" data-form="${id}:${v}">${esc(n)}</span>`).join("");
+          asc = `<div class="asc" style="--ac:${lvl === 2 ? A2.color : A.color}"><div class="ah"><span>★ Form</span></div><div class="forms">${forms}</div>`
+            + (!st.done2 ? `<div class="a2"><div class="ah"><span>🔒 Ascension II: <b style="color:${A2.color}">${esc(A2.name)}</b></span></div><p>${esc(A2.tag)}</p>${tasks(A2.task, st.p2, A2.color, "Do these while playing as " + esc(A.name) + ".")}</div>` : "") + `</div>`;
+        }
       }
-      return `<button class="scard ${g.save.style === id ? "sel" : ""} ${on ? "ascended" : ""}" data-style="${id}" style="--c:${s.color}">
-        <h3>${esc(s.name)}${on ? ` <small>${esc(STYLES[id].name)} · Ascended</small>` : ""}</h3><p>${esc(s.tag)}</p>
+      const formTag = lvl === 2 ? "Ascension II" : lvl === 1 ? "Ascended" : "";
+      return `<button class="scard ${g.save.style === id ? "sel" : ""} ${lvl ? "ascended" : ""}" data-style="${id}" style="--c:${s.color}">
+        <h3>${esc(s.name)}${lvl ? ` <small>${esc(STYLES[id].name)} · ${formTag}</small>` : ""}</h3><p>${esc(s.tag)}</p>
         ${mini ? "" : `<ol>${s.moves.map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}<span>${esc(m.desc)}</span></li>`).join("")}</ol>
         <div class="aw"><b>Passive:</b> ${esc(s.passive)}</div>
-        <div class="aw"><b>Awakening — ${esc(s.awaken.name)}:</b> ${esc(s.awaken.desc)}</div>${asc}`}
+        <div class="aw"><b>Awakening — ${esc(s.awaken.name)}:</b> ${esc(s.awaken.desc)}</div>
+        ${s.awakeMoves ? `<div class="aw awm"><b>Awakened moves:</b> ${s.awakeMoves.map((m) => esc(m.name)).join(" · ")}</div>` : ""}${asc}`}
       </button>`;
-    }).join("");
+    });
+    if (!g.styleUnlocked("astral")) { const n = Object.keys(ASCENSIONS).filter((k) => g.ascState(k).done).length; cards.push(`<div class="scard secret"><h3>???</h3><p>A secret style. Unlock Ascension I on every style to reveal it.</p>${mini ? "" : `<div class="aw"><b>${n} / 5</b> styles ascended</div>`}</div>`); }
+    el.innerHTML = cards.join("");
     el.onclick = (e) => {
-      const t = e.target.closest("[data-asc]");
-      if (t) { const st = g.ascState(t.dataset.asc); st.on = !st.on; g.save.style = t.dataset.asc; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe(); return; }
+      const fm = e.target.closest("[data-form]");
+      if (fm) {
+        const [id, v] = fm.dataset.form.split(":"), lvl = +v, st = g.ascState(id);
+        if (lvl === 2 && !st.done2) { g.sfx.play("uiback"); return; }
+        g.setForm(id, lvl); g.save.style = id; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe(); return;
+      }
       const b = e.target.closest("[data-style]"); if (!b) return; g.save.style = b.dataset.style; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe();
     };
   }
+
 
   seg(el, opts, val, on) {
     el.innerHTML = opts.map(([v, l]) => `<button class="btn ${String(v) === String(val) ? "sel" : ""}" data-v="${v}">${esc(l)}</button>`).join("");
@@ -171,11 +185,17 @@ export class UI {
   }
 
   // ---------------- HUD ----------------
+  // the four move buttons (they change when you awaken)
+  renderMoves(P) {
+    const hud = $("#hud"); this._hudAw = P.awakened;
+    $(".moves", hud).innerHTML = P.moveSet().map((m, i) => `<div class="mv${P.awakened ? " awk" : ""}"><b>${i + 1}</b><span>${esc(m.name)}</span><div class="cd" hidden></div></div>`).join("");
+    this.mvEls = $$(".mv", hud).map((el) => ({ el, cd: $(".cd", el) }));
+  }
+
   setupHud(player) {
     const s = player.S;
     const hud = $("#hud"); hud.style.setProperty("--sc", s.color);
-    $(".moves", hud).innerHTML = s.moves.map((m, i) => `<div class="mv"><b>${i + 1}</b><span>${esc(m.name)}</span><div class="cd" hidden></div></div>`).join("");
-    this.mvEls = $$(".mv", hud).map((el) => ({ el, cd: $(".cd", el) }));
+    this.renderMoves(player);
     $(".plates", hud).innerHTML = ""; this.plates.clear();
     $(".dmgs", hud).innerHTML = ""; this.dmgs = [];
     $(".feed", hud).innerHTML = ""; this.feedItems = [];
@@ -226,7 +246,8 @@ export class UI {
       const shown = dM < MOON.r * 2 ? Math.max(0, dM - MOON.r) : Math.min(alt, dE + 25);
       altEl.innerHTML = `ALT ${shown >= 10000 ? (shown / 1000).toFixed(1) + "k" : Math.round(shown)}<small>${zone}</small>`; altEl.classList.toggle("space", y > 2800); }
     else altEl.hidden = true;
-    P.S.moves.forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
+    if (P.awakened !== this._hudAw) this.renderMoves(P);
+    P.moveSet().forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; if (!o) return; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
     // space waypoints: where the Moon, the black hole and home are
     const nav = $(".nav", hud), navOn = P.pos.y > SPACE_Y - 300;
     if (navOn !== this._navOn) { nav.hidden = !navOn; this._navOn = navOn; }

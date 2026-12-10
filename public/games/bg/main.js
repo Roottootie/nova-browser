@@ -7,9 +7,10 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
-import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, styleDef } from "./config.js";
+import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, ASCENSIONS2, styleDef } from "./config.js";
 import "./ascend.js"; // registers the ascended movesets
 import "./astral.js"; // registers the Astral style
+import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
 import { FX } from "./fx.js";
 import { Sfx } from "./audio.js";
@@ -19,6 +20,7 @@ import { UI } from "./ui.js";
 import { Destruct } from "./destruct.js";
 import { Net } from "./net.js";
 import { Space, SPACE_Y, EARTH, MOON, BH, EARTH_C } from "./space.js";
+const PRACTICE_OK = ["space", "moon", "bh"]; // ascension tasks that also count in Training / Free Roam
 import { AV } from "./config.js";
 import { Avatar, POSE } from "./avatar.js";
 
@@ -105,25 +107,41 @@ class Game {
     const A = this.save.asc || (this.save.asc = {});
     const st = A[style] || (A[style] = { p: {}, done: false, on: false });
     if (!st.p || typeof st.p !== "object") st.p = {};
+    if (!st.p2 || typeof st.p2 !== "object") st.p2 = {};
     return st;
   }
-  ascOn(style) { const st = this.ascState(style); return !!(st.done && st.on && ASCENSIONS[style]); }
+  // which form a style is played in: 0 base, 1 Ascension I, 2 Ascension II
+  ascOn(style) {
+    if (!ASCENSIONS[style]) return 0;
+    const st = this.ascState(style); let sel = st.sel ?? (st.on ? 1 : 0);
+    if (sel >= 2 && !st.done2) sel = 1;
+    if (sel >= 1 && !st.done) sel = 0;
+    return sel;
+  }
+  setForm(style, lvl) { const st = this.ascState(style); st.sel = lvl; st.on = lvl > 0; this.persist(); }
+  // the secret style unlocks once every style has its first Ascension
+  styleUnlocked(id) { return id !== "astral" || Object.keys(ASCENSIONS).every((k) => this.ascState(k).done); }
+  pickStyles() { return STYLE_IDS.filter((id) => this.styleUnlocked(id)); }
   // count progress toward the player's current style's ascension task
   ascProgress(k, n, onlyStyle) {
-    const P = this.player; if (!P || this.state !== "play" || P.asc) return;
+    const P = this.player; if (!P || this.state !== "play" || P.asc >= 2) return;
     const style = P.style; if (onlyStyle && style !== onlyStyle) return;
-    const A = ASCENSIONS[style]; if (!A) return;
-    const st = this.ascState(style); if (st.done) return;
+    const tier = P.asc ? 2 : 1, A = (tier === 1 ? ASCENSIONS : ASCENSIONS2)[style]; if (!A) return; // base form works on Ascension I, Ascension I works on II
+    const st = this.ascState(style), prog = tier === 1 ? st.p : st.p2;
+    if (tier === 1 ? st.done : st.done2) return;
     const goal = A.task.find((t) => t.k === k); if (!goal) return;
-    if (k !== "space" && (this.mode.training || this.mode.attract)) return; // practice modes don't count (except reaching space)
-    const before = st.p[k] || 0; if (before >= goal.n) return;
-    st.p[k] = Math.min(goal.n, before + n);
-    if (st.p[k] >= goal.n) {
+    if (!PRACTICE_OK.includes(k) && (this.mode.training || this.mode.attract)) return; // practice modes don't count (except reaching places)
+    const before = prog[k] || 0; if (before >= goal.n) return;
+    prog[k] = Math.min(goal.n, before + n);
+    if (prog[k] >= goal.n) {
       this.ui.toast("Task done: " + goal.l, A.color, 2.2);
-      if (A.task.every((t) => (st.p[t.k] || 0) >= t.n)) {
-        st.done = true; st.on = true;
-        setTimeout(() => { this.ui.toast("ASCENSION UNLOCKED: " + A.name.toUpperCase(), A.color, 3.5); this.fx.flash = 0.6; this.fx.flashColor = A.color; this.sfx.play("awaken"); }, 2300);
-        setTimeout(() => this.state === "play" && this.ui.toast("It's on for your next match (toggle it in Styles)", "#9fd8ff", 3), 6000);
+      if (A.task.every((t) => (prog[t.k] || 0) >= t.n)) {
+        const secretBefore = this.styleUnlocked("astral");
+        if (tier === 1) st.done = true; else st.done2 = true;
+        st.sel = tier; st.on = true;
+        setTimeout(() => { this.ui.toast((tier === 2 ? "ASCENSION II UNLOCKED: " : "ASCENSION UNLOCKED: ") + A.name.toUpperCase(), A.color, 3.5); this.fx.flash = 0.6; this.fx.flashColor = A.color; this.sfx.play("awaken"); }, 2300);
+        setTimeout(() => this.state === "play" && this.ui.toast("It's on for your next match (change it in Styles)", "#9fd8ff", 3), 6000);
+        if (!secretBefore && this.styleUnlocked("astral")) setTimeout(() => { this.ui.toast("SECRET STYLE UNLOCKED: ASTRAL", "#8f9bff", 4); this.sfx.play("awaken"); }, 9500);
       }
     }
     if (k === "run" || k === "back") { this._ascSave = (this._ascSave || 0) + 1; if (this._ascSave % 40 && st.p[k] < goal.n) return; }
@@ -133,15 +151,18 @@ class Game {
     const P = this.player; if (!P || P.asc || this.state !== "play") return;
     if (P.style === "powerhouse" && P.pos.y > SPACE_Y) this.ascProgress("space", 1);
     if (P.style === "brawler" && P.combo >= 20) this.ascProgress("combo", 1);
+    if (P.style === "brawler" && P.combo >= 40) this.ascProgress("combo40", 1);
+    if (P.style === "powerhouse" && P.grounded && this.space.nearMoon(P.pos)) this.ascProgress("moon", 1);
+    if (P.style === "speedster" && P.pos.distanceTo(BH.c) < 30000) this.ascProgress("bh", 1);
     if (P.style === "speedster" && P.momentum > 0.95 && P.grounded) { this._runAcc = (this._runAcc || 0) + Math.hypot(P.vel.x, P.vel.z) * dt; if (this._runAcc >= 10) { this.ascProgress("run", Math.floor(this._runAcc)); this._runAcc %= 1; } }
   }
   // secret codes typed on the Styles page
   redeemCode(raw) {
     const c = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (c === "ASCENDALL") {
-      for (const id of Object.keys(ASCENSIONS)) { const st = this.ascState(id); st.done = true; st.on = true; for (const t of ASCENSIONS[id].task) st.p[t.k] = t.n; }
+      for (const id of Object.keys(ASCENSIONS)) { const st = this.ascState(id); st.done = true; st.done2 = true; st.sel = 2; st.on = true; for (const t of ASCENSIONS[id].task) st.p[t.k] = t.n; for (const t of ASCENSIONS2[id].task) st.p2[t.k] = t.n; }
       this.persist();
-      return { ok: true, msg: "All 5 Ascensions unlocked! Each card has an ON/OFF switch." };
+      return { ok: true, msg: "Every Ascension (I and II) unlocked, plus the secret style! Pick a form on each card." };
     }
     if (c === "RELOCK") {
       this.save.asc = {}; this.persist();
@@ -149,7 +170,7 @@ class Game {
     }
     return { ok: false, msg: c ? "That code doesn't work." : "Type a code first." };
   }
-  botAsc(diff) { return Math.random() < ({ hard: 0.4, normal: 0.12 }[diff] || 0); }
+  botAsc(diff) { const r = Math.random(); return diff === "hard" ? (r < 0.15 ? 2 : r < 0.45 ? 1 : 0) : diff === "normal" ? (r < 0.12 ? 1 : 0) : 0; }
   playerName() {
     if (this.save.avatar.name) return this.save.avatar.name;
     try { const n = localStorage.getItem("neonDashAcct_v1"); if (n && /^[A-Za-z0-9_]{3,16}$/.test(n)) return n; } catch (e) { /* ignore */ }
@@ -307,9 +328,9 @@ class Game {
   botSet(n, diff, dummy) {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < n; i++) {
-      const forced = params.get("bots"), style = STYLE_IDS.includes(forced) ? forced : dummy ? STYLE_IDS[i % STYLE_IDS.length] : STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0];
+      const forced = params.get("bots"), pool = this.pickStyles(), style = STYLE_IDS.includes(forced) ? forced : dummy ? pool[i % pool.length] : pool[(Math.random() * pool.length) | 0];
       const av = randomAvatar((Math.random() * 1e9) | 0);
-      this.addFighter({ name: dummy ? "Dummy " + (i + 1) : names[i % names.length], style, asc: !dummy && (params.get("botasc") === "1" || this.botAsc(diff)), avatar: av, bot: dummy ? null : DIFFICULTY[diff], diff: dummy ? null : diff, dummy }, i + 1, n + 1);
+      this.addFighter({ name: dummy ? "Dummy " + (i + 1) : names[i % names.length], style, asc: dummy ? 0 : params.get("botasc") ? (+params.get("botasc") || 1) : this.botAsc(diff), avatar: av, bot: dummy ? null : DIFFICULTY[diff], diff: dummy ? null : diff, dummy }, i + 1, n + 1);
     }
   }
 
@@ -326,6 +347,7 @@ class Game {
     this.clearMatch();
     this.lastMode = kind;
     const s = this.save;
+    if (!this.styleUnlocked(s.style)) s.style = "brawler"; // the secret style is still locked
     if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
     else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
@@ -362,6 +384,7 @@ class Game {
     if (this.connecting) return;
     this.connecting = true;
     const net = new Net(this), s = this.save;
+    if (!this.styleUnlocked(s.style)) s.style = "brawler";
     try {
       await net.connect(Object.assign({ name: this.playerName(), style: s.style }, join), (msg) => this.ui.onlineStatus(msg), s.netPref || "auto");
     } catch (e) { this.connecting = false; this.ui.onlineStatus(e.message || "Couldn't connect.", true); return; }
@@ -386,7 +409,7 @@ class Game {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < cnt; i++) {
       if (this.fighterByKey(n.id + "." + (i + 1))) continue;
-      const f = this.addFighter({ name: "Bot " + names[i], style: STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0], asc: this.botAsc(diff), avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
+      const f = this.addFighter({ name: "Bot " + names[i], style: (() => { const pool = this.pickStyles(); return pool[(Math.random() * pool.length) | 0]; })(), asc: this.botAsc(diff), avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
       n.send({ t: "e", d: n.spawnInfo(f) });
     }
   }
@@ -395,7 +418,7 @@ class Game {
     const key = owner + "." + (d.i | 0);
     if (this.fighterByKey(key) || this.fighters.length >= 40) return;
     const style = STYLE_IDS.includes(d.s) ? d.s : "brawler";
-    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: d.a === 1, avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
+    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: Math.max(0, Math.min(2, d.a | 0)), avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
     f.bot = null; f.isBotProxy = !!d.bot;
     f.pos.copy(ARENA); f.addedAt = performance.now() / 1000; this.fighters.push(f); f.animate(0.016);
     if (!d.bot && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> joined`);
@@ -549,7 +572,7 @@ class Game {
     const dummies = this.fighters.filter((f) => f.dummy);
     if (dummies.length >= 6) { const old = dummies[0]; old.dispose(); this.fighters.splice(this.fighters.indexOf(old), 1); }
     const P = this.player, p = P.front(9, 0);
-    const f = new Fighter(this, { name: "Dummy", style: STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), dummy: true });
+    const pool = this.pickStyles(), f = new Fighter(this, { name: "Dummy", style: pool[(Math.random() * pool.length) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), dummy: true });
     f.pos.set(p.x, P.pos.y > SPACE_Y ? P.pos.y : this.world.height(p.x, p.z), p.z); f.faceTo(P.pos);
     this.fighters.push(f); f.animate(0.016);
     this.fx.beam(f.pos, 0x9fd8ff, { r: 3, height: 120, dur: 0.6 });
@@ -572,6 +595,7 @@ class Game {
       this.ui.toast("KO!", killer.S.color, 1.1);
       this.ascProgress("ko", 1);
       if (killer.hp / killer.maxHp < 0.3) this.ascProgress("lowko", 1, "berserker");
+      if (killer.hp / killer.maxHp < 0.15) this.ascProgress("lowko15", 1, "berserker");
     }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
     if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);

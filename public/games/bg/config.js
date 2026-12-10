@@ -146,8 +146,106 @@ export const ASCENSIONS = {
     task: [{ k: "run", n: 15000, l: "Run 15,000 studs at full Momentum" }, { k: "ko", n: 10, l: "KO 10 fighters as Speedster" }],
   },
 };
-// the full style definition for a fighter (ascended or not)
-export function styleDef(id, asc) { const b = STYLES[id]; return asc && ASCENSIONS[id] ? Object.assign({}, b, ASCENSIONS[id], { base: b, asc: true }) : b; }
+// Ascension II: the second, much stronger form (needs Ascension I; its tasks are done in the Ascension I form)
+export const ASCENSIONS2 = {
+  powerhouse: {
+    name: "Overlord", color: "#ffd890", glow: 0xffc870, aura: 0xff2040, tag: "Nothing on this planet can stop it. Nothing off it, either.",
+    passive: "Everything Sovereign has, plus: flight twice as fast, takes 55% less damage, and light hits don't even flinch it.",
+    awaken: { name: "Dominion", ult: "Planet Breaker", desc: "New awakened moves. Ult: pillars of light pin everyone down, then you dive from orbit." },
+    task: [{ k: "moon", n: 1, l: "Land on the Moon as Sovereign" }, { k: "ko", n: 25, l: "KO 25 fighters as Sovereign" }],
+  },
+  brawler: {
+    name: "Legend", color: "#9cff4a", glow: 0x8aff3a, aura: 0xffffff, tag: "They tell stories about this fighter.",
+    passive: "Everything Champion has, plus: Awakening fills twice as fast and you take 20% less damage.",
+    awaken: { name: "Main Event", ult: "Final Bell", desc: "New awakened moves. Ult: a Title Fight that ends in a stadium-sized shockwave." },
+    task: [{ k: "combo40", n: 1, l: "Land a 40-hit combo as Champion" }, { k: "ko", n: 25, l: "KO 25 fighters as Champion" }],
+  },
+  berserker: {
+    name: "Calamity", color: "#ff7a1a", glow: 0xff6a10, aura: 0xff3010, tag: "A walking natural disaster.",
+    passive: "Everything Apex has, plus: a burning aura scorches anyone close to you and lifesteal is 25%.",
+    awaken: { name: "Ragnarok", ult: "End of Days", desc: "New awakened moves. Ult: Extinction, then the ground cracks open in eight directions." },
+    task: [{ k: "lowko15", n: 3, l: "KO 3 fighters while under 15% health as Apex" }, { k: "ko", n: 25, l: "KO 25 fighters as Apex" }],
+  },
+  shadow: {
+    name: "Nightlord", color: "#c8b6ff", glow: 0xa890ff, aura: 0x6040c0, tag: "The dark has a ruler.",
+    passive: "Everything Wraith has, plus: every third hit is a critical and your blink recharges twice as fast.",
+    awaken: { name: "Total Eclipse", ult: "Abyssal Night", desc: "New awakened moves. Ult: Eternal Night with a shadow army that keeps hunting." },
+    task: [{ k: "back", n: 100, l: "Hit enemies from behind 100 times as Wraith" }, { k: "ko", n: 25, l: "KO 25 fighters as Wraith" }],
+  },
+  speedster: {
+    name: "Zenith", color: "#eef4ff", glow: 0xe0ecff, aura: 0x6ad0ff, tag: "Faster than the light it leaves behind.",
+    passive: "Everything Tempest has, plus: full Momentum instantly and your lightning zaps anyone within 7 studs.",
+    awaken: { name: "Lightspeed", ult: "Stillness", desc: "New awakened moves. Ult: time stops for the whole map, then lightning falls on everyone." },
+    task: [{ k: "bh", n: 1, l: "Fly to the black hole as Tempest (Free Roam)" }, { k: "run", n: 60000, l: "Run 60,000 studs at full Momentum as Tempest" }],
+  },
+};
+
+// moves are built from a small set of attack types (see tiers.js); each entry: [name, cooldown, type, params]
+const M = (name, cd, t, p) => ({ name, cd, t, p });
+const TIER_MOVES = {
+  powerhouse: {
+    x2: [M("Mach Lariat", 8, "dashline", { dist: 60, dmg: 16, color: 0xff2040 }), M("Atmosphere Breaker", 9, "juggle", { dmg: 20, color: 0xffc870 }), M("Fault Line", 10, "fissure", { n: 10, dmg: 12, size: 9, color: 0xff4020 }), M("Crushing Grip", 12, "grab", { mode: "slam", dmg: 24, color: 0xff2040 })],
+    aw0: [M("Comet Barrage", 7, "rush", { hits: 10, dmg: 1.2, fin: 7, fwd: 60, up: 20, range: 14, color: 0xff3b4e }), M("Crimson Beam", 9, "beam", { len: 60, width: 2.6, dur: 1.0, dmg: 16, color: 0xff3040 }), M("Sky Slam", 11, "grab", { mode: "sky", dmg: 16, color: 0xff3b4e }), M("Shockwave Stomp", 9, "nova", { r: 18, dmg: 12, charge: 0.35, crater: 12, up: 30, color: 0xff6040 })],
+    aw1: [M("Orbital Spear", 9, "pillar", { n: 3, dmg: 14, r: 6, color: 0xffc040 }), M("Starbreaker Rush", 8, "rush", { hits: 14, dmg: 1.3, fin: 10, fwd: 90, up: 15, range: 18, orbit: true, color: 0xffc040 }), M("Golden Nova", 11, "nova", { r: 24, dmg: 16, charge: 0.6, pull: true, crater: 16, up: 40, color: 0xffd060 }), M("Moon Toss", 12, "grab", { mode: "spin", dmg: 18, color: 0xffc040 })],
+    aw2: [M("Satellite Fall", 9, "rain", { n: 6, dmg: 10, r: 8, spread: 10, color: 0xffc870 }), M("Red Sun Beam", 10, "beam", { len: 90, width: 4, dur: 1.4, dmg: 28, color: 0xff2a20 }), M("Continental Slam", 12, "nova", { r: 34, dmg: 24, charge: 0.7, pull: true, crater: 24, up: 55, color: 0xff4020 }), M("Thousand-Fist Fury", 10, "rush", { hits: 22, dmg: 1.2, fin: 16, fwd: 120, up: 30, range: 20, orbit: true, color: 0xffe1a8 })],
+  },
+  brawler: {
+    x2: [M("Lightning Jab", 7, "chain", { n: 4, dmg: 6, range: 30, color: 0x9cff4a }), M("Meteor Uppercut", 9, "juggle", { dmg: 18, color: 0x9cff4a }), M("Pressure Point", 9, "counter", { dmg: 20, color: 0xffffff }), M("Fist of Legends", 10, "beam", { len: 50, width: 3, dur: 0.6, dmg: 18, color: 0x9cff4a })],
+    aw0: [M("Flash Combo", 7, "rush", { hits: 12, dmg: 1.3, fin: 7, fwd: 50, up: 12, range: 12, color: 0x2fd8ff }), M("Rising Dragon", 8, "juggle", { dmg: 14, color: 0x2fd8ff }), M("Air Cannon", 7, "bolts", { n: 3, dmg: 6, r: 4, speed: 90, spread: 0.25, size: 1.2, color: 0x9ff0ff }), M("Iron Guard", 9, "counter", { dmg: 14, color: 0x2fd8ff })],
+    aw1: [M("Victory Rush", 8, "rush", { hits: 16, dmg: 1.3, fin: 10, fwd: 70, up: 40, orbit: true, range: 16, color: 0x3dffc8 }), M("Shockwave Jab", 7, "dashline", { dist: 40, dmg: 12, color: 0x3dffc8 }), M("Knockout Pillar", 10, "pillar", { n: 1, dmg: 20, r: 6, color: 0x3dffc8 }), M("Crowd Breaker", 9, "nova", { r: 16, dmg: 12, charge: 0.3, up: 35, color: 0x9ffff0 })],
+    aw2: [M("Infinite Combo", 9, "rush", { hits: 24, dmg: 1.2, fin: 14, fwd: 100, up: 30, orbit: true, range: 18, color: 0x9cff4a }), M("Hall of Fame", 10, "rain", { n: 6, dmg: 9, r: 7, spread: 9, color: 0x9cff4a }), M("Legend's Roar", 12, "nova", { r: 28, dmg: 20, charge: 0.5, pull: true, up: 50, crater: 14, color: 0xffffff }), M("Phantom Corner", 10, "clones", { n: 5, dmg: 7, color: 0x9cff4a })],
+  },
+  berserker: {
+    x2: [M("Magma Fist", 7, "bolts", { n: 5, dmg: 3.5, r: 4, speed: 70, spread: 0.35, size: 1.6, color: 0xff7a1a }), M("Eruption Line", 10, "fissure", { n: 11, dmg: 13, size: 9, color: 0xff7a1a }), M("Meltdown", 10, "nova", { r: 20, dmg: 16, charge: 0.45, crater: 14, up: 40, color: 0xff6a10 }), M("Cataclysm Grip", 12, "grab", { mode: "sky", dmg: 22, color: 0xff7a1a })],
+    aw0: [M("Frenzy Rush", 7, "rush", { hits: 12, dmg: 1.5, fin: 8, fwd: 55, up: 10, range: 12, color: 0xff5ab8 }), M("Ground Splitter", 9, "fissure", { n: 7, dmg: 10, size: 7, color: 0xff5ab8 }), M("Savage Toss", 11, "grab", { mode: "slam", dmg: 18, color: 0xff5ab8 }), M("Rage Burst", 9, "nova", { r: 16, dmg: 13, charge: 0.3, crater: 10, up: 30, color: 0xff3fa4 })],
+    aw1: [M("Hunting Pack", 9, "clones", { n: 4, dmg: 7, color: 0xff2a55 }), M("Predator Leap", 8, "chain", { n: 3, dmg: 8, range: 32, color: 0xff2a55 }), M("Blood Moon", 10, "vortex", { r: 14, dur: 1.4, dmg: 12, color: 0xff2a55 }), M("Apex Fury", 9, "rush", { hits: 18, dmg: 1.4, fin: 12, fwd: 70, up: 40, orbit: true, range: 14, color: 0xff4060 })],
+    aw2: [M("Volcano Rain", 9, "rain", { n: 8, dmg: 9, r: 7, spread: 12, color: 0xff7a1a }), M("Inferno Beam", 10, "beam", { len: 70, width: 3.4, dur: 1.2, dmg: 24, color: 0xff6a10 }), M("World Ender", 13, "nova", { r: 36, dmg: 26, charge: 0.8, pull: true, crater: 26, up: 60, color: 0xff4a10 }), M("Rampage", 10, "rush", { hits: 20, dmg: 1.5, fin: 16, fwd: 110, up: 20, orbit: true, range: 18, color: 0xff7a1a })],
+  },
+  shadow: {
+    x2: [M("Eclipse Step", 8, "chain", { n: 4, dmg: 8, range: 40, color: 0xc8b6ff }), M("Black Lightning", 9, "beam", { len: 60, width: 2.4, dur: 0.8, dmg: 16, color: 0xb090ff }), M("Shade Army", 11, "clones", { n: 6, dmg: 7, color: 0xc8b6ff }), M("Night Vortex", 11, "vortex", { r: 16, dur: 1.5, dmg: 14, color: 0xa890ff })],
+    aw0: [M("Shadow Chain", 7, "chain", { n: 3, dmg: 6, range: 30, color: 0xa26bff }), M("Night Clones", 9, "clones", { n: 3, dmg: 6, color: 0xa26bff }), M("Void Lance", 8, "dashline", { dist: 40, dmg: 12, color: 0xa26bff }), M("Dark Snare", 10, "vortex", { r: 12, dur: 1.2, dmg: 10, color: 0x8a4bff })],
+    aw1: [M("Soul Harvest", 8, "chain", { n: 5, dmg: 6, range: 36, color: 0x5dffa8 }), M("Spirit Volley", 7, "bolts", { n: 6, dmg: 4, r: 3.5, speed: 80, homing: 0.9, spread: 0.6, size: 1.0, color: 0x5dffa8 }), M("Grave Pillars", 10, "pillar", { n: 3, dmg: 12, r: 5, color: 0x5dffa8 }), M("Wraith Swarm", 10, "clones", { n: 6, dmg: 6, color: 0x5dffa8 })],
+    aw2: [M("Midnight Massacre", 10, "chain", { n: 8, dmg: 6, range: 45, color: 0xc8b6ff }), M("Starless Rain", 9, "rain", { n: 7, dmg: 9, r: 7, spread: 11, color: 0xa890ff }), M("Void Collapse", 12, "nova", { r: 30, dmg: 22, charge: 0.6, pull: true, up: 45, color: 0x8060ff }), M("Reaper's Dance", 10, "rush", { hits: 20, dmg: 1.3, fin: 14, fwd: 90, up: 30, orbit: true, range: 18, color: 0xc8b6ff })],
+  },
+  speedster: {
+    x2: [M("Light Lance", 8, "dashline", { dist: 90, dmg: 16, color: 0xf0f6ff }), M("Photon Rain", 9, "rain", { n: 6, dmg: 8, r: 6, spread: 10, color: 0xe0ecff }), M("Speed Mirage", 10, "clones", { n: 6, dmg: 6, color: 0xf0f6ff }), M("Supersonic Uppercut", 9, "juggle", { dmg: 18, color: 0xe0ecff })],
+    aw0: [M("Lightning Loop", 7, "rush", { hits: 14, dmg: 1.2, fin: 8, fwd: 60, up: 20, orbit: true, range: 14, color: 0xffd23b }), M("Bolt Line", 7, "dashline", { dist: 60, dmg: 12, color: 0xffd23b }), M("Spark Volley", 7, "bolts", { n: 5, dmg: 4, r: 3.5, speed: 120, homing: 0.7, spread: 0.4, size: 0.9, color: 0xffe070 }), M("Afterimage Ambush", 9, "clones", { n: 4, dmg: 6, color: 0xffd23b })],
+    aw1: [M("Storm Clap", 8, "nova", { r: 18, dmg: 13, charge: 0.25, up: 40, color: 0x6ad0ff }), M("Storm Pillars", 9, "pillar", { n: 4, dmg: 11, r: 5, color: 0x9ad8ff }), M("Chain Lightning", 8, "chain", { n: 5, dmg: 6, range: 40, color: 0x6ad0ff }), M("Rail Beam", 9, "beam", { len: 90, width: 2, dur: 0.5, dmg: 18, color: 0xbfeaff })],
+    aw2: [M("Lightspeed Barrage", 9, "rush", { hits: 26, dmg: 1.1, fin: 15, fwd: 130, up: 20, orbit: true, range: 20, color: 0xf0f6ff }), M("Solar Flare", 10, "beam", { len: 100, width: 3.6, dur: 1.2, dmg: 26, color: 0xfff6c0 }), M("Judgement Bolts", 11, "pillar", { n: 6, dmg: 12, r: 6, color: 0xf0f6ff }), M("Event Horizon Lap", 11, "vortex", { r: 18, dur: 1.6, dmg: 16, color: 0xe0ecff })],
+  },
+  astral: {
+    aw0: [M("Comet Volley", 7, "bolts", { n: 6, dmg: 4.5, r: 4, speed: 85, homing: 0.8, spread: 0.5, size: 1.2, color: 0x8f9bff }), M("Celestial Pillar", 9, "pillar", { n: 3, dmg: 12, r: 6, color: 0xbfc6ff }), M("Nebula Beam", 9, "beam", { len: 70, width: 3, dur: 1.0, dmg: 18, color: 0x8f9bff }), M("Singularity", 11, "vortex", { r: 18, dur: 1.6, dmg: 14, color: 0x8f9bff })],
+  },
+};
+// one-line descriptions written from each move's numbers
+const DESC = {
+  rush: (p) => `Blitz them with ${p.hits} hits${p.orbit ? " from every side" : ""}, then send them flying.`,
+  nova: (p) => `${p.pull ? "Pull everyone in, then explode" : "Charge up and explode"} in a ${p.r}-stud blast${p.crater ? " that craters the ground" : ""}.`,
+  bolts: (p) => `Fire ${p.n} ${p.homing ? "homing " : ""}blasts that explode on impact.`,
+  beam: (p) => `A ${p.len}-stud beam that burns through everyone in its path.`,
+  rain: (p) => `Call ${p.n} strikes down from the sky onto your target.`,
+  grab: (p) => ({ sky: "Grab them, carry them into the sky and spike them down.", spin: "Grab them, spin them around you and hurl them.", slam: "Grab them and smash them into the ground again and again." })[p.mode],
+  chain: (p) => `Teleport-strike up to ${p.n} enemies in a row.`,
+  vortex: (p) => `Open a vortex that drags everyone in, then bursts.`,
+  fissure: (p) => `Rip a ${p.n}-crater fissure through the ground ahead.`,
+  juggle: () => "Launch them sky-high, chase them up and spike them back down.",
+  clones: (p) => `Send ${p.n} clones of yourself at the nearest enemies.`,
+  counter: () => "Brief counter stance. If they hit you, they eat a brutal combo.",
+  dashline: (p) => `Streak ${p.dist} studs forward; everything you pass gets blasted a moment later.`,
+  pillar: (p) => `Mark up to ${p.n} enem${p.n > 1 ? "ies" : "y"}; a pillar of light crashes down on them.`,
+};
+export const TIER_DEFS = {}; // id -> { name, cd, t, p, desc }
+const tierList = (style, key) => (TIER_MOVES[style] && TIER_MOVES[style][key] ? TIER_MOVES[style][key].map((m, i) => { const id = `${style}_${key}_${i + 1}`; const d = Object.assign({ id, desc: DESC[m.t](m.p) }, m); TIER_DEFS[id] = d; return d; }) : null);
+for (const id of Object.keys(TIER_MOVES)) { for (const k of ["x2", "aw0", "aw1", "aw2"]) tierList(id, k); }
+const tierMoves = (style, key) => (TIER_MOVES[style] && TIER_MOVES[style][key] ? TIER_MOVES[style][key].map((m, i) => TIER_DEFS[`${style}_${key}_${i + 1}`]) : null);
+
+// the full style definition for a fighter. asc: 0 = base, 1 = Ascension I, 2 = Ascension II
+export function styleDef(id, asc) {
+  const b = STYLES[id]; let d = b;
+  if (asc >= 1 && ASCENSIONS[id]) d = Object.assign({}, b, ASCENSIONS[id], { base: b, asc: 1 });
+  if (asc >= 2 && ASCENSIONS2[id]) d = Object.assign({}, d, ASCENSIONS2[id], { moves: tierMoves(id, "x2"), asc: 2 });
+  return Object.assign({}, d, { awakeMoves: tierMoves(id, "aw" + (d.asc || 0)) || tierMoves(id, "aw0") });
+}
 
 export const AV = {
   skins: ["#ffd7b5", "#f1c27d", "#e0ac69", "#c68642", "#a5694f", "#8d5524", "#5c3a21", "#3b2219", "#f4e04d", "#9ad3ff", "#b3f2c2", "#d9b8ff"],

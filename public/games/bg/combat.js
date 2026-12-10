@@ -20,7 +20,7 @@ let FID = 1;
 export class Fighter {
   constructor(game, o) {
     this.id = FID++;
-    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.asc = !!o.asc && !!ASCENSIONS[this.style]; this.S = styleDef(this.style, this.asc);
+    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.asc = ASCENSIONS[this.style] ? Math.max(0, Math.min(2, o.asc === true ? 1 : o.asc | 0)) : 0; this.S = styleDef(this.style, this.asc); // 0 base, 1 Ascension I, 2 Ascension II
     this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy;
     this.remote = !!o.remote; this.owner = o.owner || 0; this.idx = o.idx || 0; this.key = o.key || null; this.netBuf = []; // online
     this.av = new Avatar(o.avatar, { shadows: game.gfx.shadows > 0 });
@@ -61,7 +61,7 @@ export class Fighter {
   dmgMult() {
     let m = 1;
     if (this.awakened) m *= 1.3;
-    if (this.asc) m *= 1.15;
+    if (this.asc) m *= this.asc === 2 ? 1.35 : 1.15;
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
@@ -122,7 +122,7 @@ export class Fighter {
     if (this.invisible > 0) { this.invisible -= dt; if (this.invisible <= 0) this.unveil(); }
     if (this.awakened) {
       this.awakenT -= dt; this.awaken = Math.max(0, (this.awakenT / 40) * 100);
-      if (this.awakenT <= 0) { this.awakened = false; this.awaken = 0; if (this.isPlayer) g.ui.toast(this.S.awaken.name + " faded"); }
+      if (this.awakenT <= 0) { this.awakened = false; this.awaken = 0; if (this._cdsN) { this.cds = this._cdsN; this._cdsN = null; } if (this.isPlayer) g.ui.toast(this.S.awaken.name + " faded"); }
       if (!this.invisible) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
     }
 
@@ -156,10 +156,10 @@ export class Fighter {
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
       const sov = this.asc && this.style === "powerhouse";
-      let sp = this.flying ? (sov ? (this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
+      let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 260 : 200) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
-        this.runT = mv > 0.5 && !this.blocking ? this.runT + dt * (this.asc ? 2 : 1) : Math.max(0, this.runT - dt * 3);
+        this.runT = mv > 0.5 && !this.blocking ? Math.max(this.runT + dt * (this.asc ? 2 : 1), this.asc === 2 ? 2 : 0) : Math.max(0, this.runT - dt * 3); // Zenith: full speed instantly
         const m = clamp((this.runT - 0.25) / 1.2, 0, 1); this.momentum = m * m * (3 - 2 * m);
         sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc ? 1.25 : 1);
       }
@@ -171,7 +171,7 @@ export class Fighter {
         // hold forward to build up to a hypersonic boost
         this.flyHold = mv > 0.5 && !this.blocking ? (this.flyHold || 0) + dt : 0;
         const b = Math.min(1, Math.max(0, (this.flyHold - 1) / 2)); this.flyBoost = b * b * (3 - 2 * b);
-        sp *= 1 + this.flyBoost * (sov ? 2.5 : 1.9);
+        sp *= 1 + this.flyBoost * (sov ? (this.asc === 2 ? 3 : 2.5) : 1.9);
         // warp: keep boosting out in deep space to cross huge distances
         const deep = this.pos.y > SPACE_Y + 300 && !onMoon;
         this.warp = deep && this.flyBoost > 0.9 && mv > 0.5 && !this.blocking ? Math.min(1, (this.warp || 0) + dt / 6) : Math.max(0, (this.warp || 0) - dt * 1.5);
@@ -223,6 +223,11 @@ export class Fighter {
   // ascended passives that tick every frame
   ascPassive(dt) {
     const g = this.game;
+    if (this.asc === 2 && this.style === "berserker" && !this.ko) { // Calamity: a burning aura
+      this._burnT = (this._burnT || 0) - dt;
+      if (this._burnT <= 0) { this._burnT = 0.5; for (const e of this.enemies()) if (e.pos.distanceTo(this.pos) < 6.5) this.applyHit(e, { dmg: 1.5, stun: 0.2, kb: V().set(0, 2, 0), quiet: true, sound: "hit", color: 0xff7a1a }); }
+      if (g.isNear(this.pos, 120) && Math.random() < dt * 25) g.fx.burst({ pos: this.pos, n: 2, cell: "flame", color: 0xffb040, color2: 0xff3010, radius: 3, speed: [1, 4], up: 3, size: [2.5, 0.4], life: [0.3, 0.6], bright: 1.6 });
+    }
     if (this.style === "shadow") { // Wraith: stand still to fade out
       const still = !this.action && Math.hypot(this.vel.x, this.vel.z) < 1.5 && this.stun <= 0 && !this.ko && !this.grabbedBy && !this.blocking;
       this.stillT = still ? (this.stillT || 0) + dt : 0;
@@ -231,7 +236,7 @@ export class Fighter {
       this._zapT = (this._zapT || 0) - dt; if (this._zapT > 0) return; this._zapT = 0.08;
       const cd = this._zapCd || (this._zapCd = new Map());
       for (const e of this.enemies()) {
-        if (e.pos.distanceTo(this.pos) > 4.8 || (cd.get(e) || 0) > g.time) continue;
+        if (e.pos.distanceTo(this.pos) > (this.asc === 2 ? 7 : 4.8) || (cd.get(e) || 0) > g.time) continue;
         cd.set(e, g.time + 0.6);
         g.fx.bolt(this.chestV(V()), e.chestV(V()), { color: 0xbfeaff, width: 0.12, dur: 0.15, segs: 5 });
         this.applyHit(e, { dmg: 2, stun: 0.35, kb: V().set(0, 6, 0), sound: "zap", quiet: true, color: 0xbfeaff });
@@ -329,7 +334,10 @@ export class Fighter {
       switch (d.k) {
         case "m1": this.m1({ i: d.n | 0, air: !!d.a, up: !!d.u }); break;
         case "da": this.dash(d.d); break;
-        case "sk": { const m = this.S.moves[d.n | 0]; if (m) MOVES[m.id](this); break; }
+        case "sk": { // play the exact move they used (from either of their move sets)
+          const all = this.S.moves.concat(this.S.awakeMoves || []), m = all.find((x) => x.id === d.id) || this.moveSet()[d.n | 0];
+          if (m && MOVES[m.id]) MOVES[m.id](this); break;
+        }
         case "aw": this.awaken = 100; this.awakened = false; this.tryAwaken(true); break;
         case "ult": this.awakened = true; this.ultUsed = false; this.tryAwaken(true); break;
         case "fl": this.flying = !d.on; this.toggleFly(true); break;
@@ -479,17 +487,18 @@ export class Fighter {
       return;
     }
     if (src && src.remote && !g.netApplying) return; // visual copies of other players' moves never deal damage
-    if (this.asc) dmg *= this.style === "powerhouse" ? 0.75 : 0.9; // ascended fighters are tougher
+    if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
     this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
-    if (src && src !== this) { src.dmgDone += dmg; if (!src.awakened) src.awaken = Math.min(100, src.awaken + dmg * 0.9); }
+    if (src && src !== this) { src.dmgDone += dmg; if (!src.awakened) src.awaken = Math.min(100, src.awaken + dmg * 0.9 * src.awakenRate()); }
     if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.55);
     if (this.hp <= 0) this.die(src);
   }
 
   die(src) {
     const g = this.game;
+    if (this.awakened && this._cdsN) { this.cds = this._cdsN; this._cdsN = null; }
     this.hp = 0; this.ko = true; this.koT = 0; this.tumble = true; this.action = null; this.flying = false; this.blocking = false; this.awakened = false; this.awaken = Math.max(0, this.awaken * 0.5);
     if (this.grabbing) { this.grabbing.grabbedBy = null; this.grabbing = null; }
     if (this.grabbedBy) { this.grabbedBy.grabbing = null; this.grabbedBy = null; }
@@ -545,7 +554,8 @@ export class Fighter {
       }
     } else if (t.blocking && s.guardBreak && facing) { t.guardBreak(); }
     let dmg = s.raw ? s.dmg : s.dmg * this.dmgMult();
-    if ((this.critNext || this.nightT > 0) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
+    const third = this.asc === 2 && this.style === "shadow" && !s.raw && (this._hitN = (this._hitN || 0) + 1) % 3 === 0; // Nightlord: every third hit crits
+    if ((this.critNext || this.nightT > 0 || third) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
     this.lifesteal(dmg);
     t.lastHitBy = this;
     t.takeRaw(dmg, this);
@@ -561,7 +571,7 @@ export class Fighter {
       t.grabbedBy = this; this.grabbing = t; t.action = null; t.flying = false; t.tumble = false; t.blocking = false; g.sfx3("grab", p);
       return true;
     }
-    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened)) && !s.heavy;
+    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.asc === 2 && t.style === "powerhouse")) && !s.heavy; // Overlord shrugs off light hits
     if (!armored) {
       if (t.action) t.endAction();
       t.flying = s.heavy ? false : t.flying;
@@ -592,7 +602,7 @@ export class Fighter {
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2) g.ascProgress("back", 1, "shadow");
     const r2 = (v) => Math.round(v * 100) / 100;
     g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
-    this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9);
+    this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
@@ -614,7 +624,10 @@ export class Fighter {
     if (this.isPlayer) g.ui.toast("GUARD BROKEN");
   }
 
-  lifesteal(dmg) { if (this.style === "berserker" && (this.awakened || this.asc)) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.asc ? (this.awakened ? 0.35 : 0.15) : 0.3)); }
+  lifesteal(dmg) { if (this.style === "berserker" && (this.awakened || this.asc)) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.asc === 2 ? (this.awakened ? 0.4 : 0.25) : this.asc ? (this.awakened ? 0.35 : 0.15) : 0.3)); }
+  awakenRate() { return this.asc === 2 && this.style === "brawler" ? 2 : 1; } // Legend fills Awakening twice as fast
+  // the four moves you have right now: awakening swaps in a different set
+  moveSet() { return this.awakened && this.S.awakeMoves ? this.S.awakeMoves : this.S.moves; }
 
   doCounter(attacker) {
     const g = this.game;
@@ -713,7 +726,7 @@ export class Fighter {
   // Wraith dash: an instant blink
   blink(force) {
     const g = this.game, I = this.in;
-    this.dashCd = 1.0;
+    this.dashCd = this.asc === 2 ? 0.5 : 1.0;
     const dir = Math.hypot(I.mx, I.mz) > 0.1 ? V().set(I.mx, 0, I.mz).normalize() : this.fwd(V());
     if (this.flying && I.aim) dir.copy(I.aim).normalize();
     if (force) dir.set(force[0], force[1], force[2]);
@@ -734,10 +747,11 @@ export class Fighter {
 
   tryAwaken(fromNet) {
     const g = this.game;
-    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc ? this.style + "Asc" : this.style](this); } return; }
+    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc === 2 ? this.style + "Asc2" : this.asc ? this.style + "Asc" : this.style](this); } return; }
     if (this.awaken < 100) return;
     if (!fromNet) this.emit({ k: "aw" });
     this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.style === "powerhouse";
+    this._cdsN = this.cds.slice(); this.cds = [0, 0, 0, 0]; // fresh awakened move set
     if (this.style === "brawler") this.hp = Math.min(this.maxHp, this.hp + 25);
     this.invuln = 1.2;
     g.sfx3("awaken", this.pos);
@@ -757,8 +771,8 @@ export class Fighter {
 
   trySkill(i) {
     if (this.cds[i] > 0) return;
-    const m = this.S.moves[i];
-    this.emit({ k: "sk", n: i });
+    const m = this.moveSet()[i]; if (!m) return;
+    this.emit({ k: "sk", n: i, id: m.id });
     const ok = MOVES[m.id](this);
     if (ok !== false) this.cds[i] = m.cd * (this.awakened ? 0.75 : 1);
   }
