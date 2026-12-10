@@ -309,6 +309,11 @@ export class FX {
 
   crater(pos, size = 10, o = {}) {
     if (this.skipCrater && this.skipCrater()) return; // online: the owner of this crater sends it to us
+    if (pos.y > this.world.height(pos.x, pos.z) + 40) { // out in space / on the Moon: a dust burst, no hole in the map below
+      this.rocksBurst(pos, Math.round(size), 10 + size); this.ring(pos, { color: o.color ?? 0xffffff, r1: size * 2, dur: 0.5 });
+      this.burst({ pos, n: Math.round(size * 2), cell: "smoke", alpha: true, color: 0x9a98a4, color2: 0x3a3650, a0: 0.7, ring: 0.25, speed: [size * 0.8, size * 2], drag: 2.5, life: [0.8, 1.5], size: [size * 0.5, size], gravity: -0.3 });
+      return;
+    }
     const carved = this.onBlast ? this.onBlast(pos, size, o.color) : false; // digs into the terrain
     const y = this.world.height(pos.x, pos.z);
     const n = this.world.normal(pos.x, pos.z);

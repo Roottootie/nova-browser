@@ -17,7 +17,7 @@ import { Brain } from "./ai.js";
 import { UI } from "./ui.js";
 import { Destruct } from "./destruct.js";
 import { Net } from "./net.js";
-import { Space, SPACE_Y, EARTH } from "./space.js";
+import { Space, SPACE_Y, EARTH, MOON, BH, EARTH_C } from "./space.js";
 import { AV } from "./config.js";
 import { Avatar, POSE } from "./avatar.js";
 
@@ -229,7 +229,7 @@ class Game {
     if (k === "8k" && this.renderer.capabilities.maxTextureSize < 8192) k = "4k"; // older graphics chips can't hold 8K textures
     return k;
   }
-  applyEarth() { this.space.loadEarth(this.earthKey(), this.renderer); }
+  applyEarth() { const k = this.earthKey(); this.space.loadEarth(k, this.renderer); this.space.loadMoon(k === "1k" ? "1k" : "2k"); }
 
   applySettings() {
     this.sfx.setVolume(this.save.vol);
@@ -274,7 +274,8 @@ class Game {
     requestAnimationFrame((t) => this.frame(t));
     this.startAttract();
     this.ui.refreshMe();
-    setTimeout(() => this.applyEarth(), 1500); // the Earth loads quietly in the background
+    setTimeout(() => this.applyEarth(), 1500); // the Earth and Moon load quietly in the background
+    setTimeout(() => this.space.loadBlackHole(), 4000);
     if (params.get("auto") === "ffa" || params.get("auto") === "training") this.startMatch(params.get("auto"));
     else this.ui.show("menu");
   }
@@ -338,7 +339,7 @@ class Game {
     this.state = "play";
     this.autoT = 0;
     this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : "Fight!", this.player.S.color, 1.2);
-    if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to reach space · B spawns a dummy", "#9fd8ff", 4), 1300);
+    if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to space, then visit the Moon and the black hole · B spawns a dummy", "#9fd8ff", 4), 1300);
     if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
   }
 
@@ -671,7 +672,7 @@ class Game {
     if (this.save.shake && this.fx.shake > 0) { const s = this.fx.shake * this.fx.shake * 0.7; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.position.z += (Math.random() - 0.5) * s; }
     cam.lookAt(focus);
     const sp = Math.hypot(P.vel.x, P.vel.z);
-    const fov = 70 + Math.min(12, Math.max(0, sp - 25) * 0.2) + this.fx.fovKick;
+    const fov = 70 + Math.min(12, Math.max(0, sp - 25) * 0.2) + (P.warp || 0) * 14 + this.fx.fovKick;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
   }
 
@@ -709,7 +710,7 @@ class Game {
     this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
     this.world.update(dt, this.moodV);
     this.space.update(dt);
-    const far = this.camera.position.y > 1500 ? 26000 : 11000; if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
+    const far = this.camera.position.y > 1500 ? 60000 : 11000; if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
     if (this.mode.freeRoam && this.player && !this.player.awakened) this.player.awaken = Math.min(100, this.player.awaken + dt * 15);
     this.updateCamera(dt);
     if (this.player) this.world.follow(this.player.pos); else if (this._actr) this.world.follow(this._actr);
@@ -730,7 +731,7 @@ class Game {
     let want = 0;
     if (P && this.state === "play") {
       const sp = P.vel.length(), a = P.action;
-      if (P.flying) want = (sp - 45) / 70;
+      if (P.flying) want = (sp - 45) / 70 + (P.warp || 0);
       if (a && ["meteor", "skyfall", "dash", "charge", "phantom", "slip", "drag"].includes(a.name)) want = Math.max(want, a.name === "dash" ? 0.35 : 0.8);
       if (P.style === "speedster" && !P.flying && P.momentum > 0.3) want = Math.max(want, (Math.hypot(P.vel.x, P.vel.z) - 30) / 45);
       if (P.tumble && sp > 50) want = Math.max(want, 0.5);

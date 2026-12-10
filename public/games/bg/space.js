@@ -1,5 +1,6 @@
 // Neon Battlegrounds — the sky above the map: clouds, thinning atmosphere, and space
-// (galaxy backdrop, the planet curving away below, an asteroid field you can smash).
+// (galaxy backdrop, the planet curving away below, an asteroid field you can smash),
+// plus the Moon (you can land on it) and a black hole far out in deep space.
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -7,7 +8,48 @@ import { asset } from "./config.js";
 import { GROUND, LIMIT } from "./world.js";
 
 export const CLOUD_Y = 1050, THIN_Y = 700, SPACE_Y = 2800, CEILING = 7000;
+export const MAX_ALT = 500000, BOUND_Y = 1200; // the map's edge walls only apply below BOUND_Y
 const R = 9000; // planet radius
+export const EARTH_C = new THREE.Vector3(0, GROUND - R - 1.5, 0);
+// "Moon" and "Black Hole" by Nestaeric (CC BY 4.0)
+export const MOON = { c: new THREE.Vector3(24120, 14357, -18496), r: 4500 };
+export const BH = { c: new THREE.Vector3(-121000, 55000, -176000), s: 8, horizon: 1450, pull: 13000 };
+
+// the Moon: lit only by the sun (not the map's purple light), with its bump map for crater detail
+const MOON_VS = "varying vec3 vN, vWP, vOP; varying vec2 vUv; void main(){ vUv = uv; vOP = position; vec4 w = modelMatrix * vec4(position, 1.); vWP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }";
+const MOON_FS = `
+uniform sampler2D uMap, uNrm; uniform vec3 uSun; uniform float uNS, uHasN, uR;
+varying vec3 vN, vWP, vOP; varying vec2 vUv;
+float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fbm3(vec3 p){ float s = 0., a = .5; for (int i = 0; i < 4; i++) { s += n3(p) * a; p *= 2.13; a *= .5; } return s; }
+// close-up detail: bumpy regolith that fades in as you get near
+vec3 bump(vec3 p, vec3 N, vec2 dH){ vec3 sx = dFdx(p), sy = dFdy(p), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1); return normalize(abs(det) * N - sign(det) * (dH.x * r1 + dH.y * r2)); }
+vec3 perturb(vec3 N, vec3 p, vec2 uv, vec3 m){
+  vec3 q0 = dFdx(p), q1 = dFdy(p); vec2 s0 = dFdx(uv), s1 = dFdy(uv);
+  vec3 q1p = cross(q1, N), q0p = cross(N, q0);
+  vec3 T = q1p * s0.x + q0p * s1.x, B = q1p * s0.y + q0p * s1.y;
+  float det = max(dot(T, T), dot(B, B)), k = det == 0. ? 0. : inversesqrt(det);
+  return normalize(T * (m.x * k) + B * (m.y * k) + N * m.z);
+}
+void main(){
+  vec3 N = normalize(vN);
+  float near = 1. - smoothstep(500., 6000., length(vWP - cameraPosition));
+  if (uHasN > .5) { vec3 m = texture2D(uNrm, vUv).xyz * 2. - 1.; m.xy *= uNS * (1. - near * .85); N = perturb(N, vWP, vUv, m); }
+  vec3 col = texture2D(uMap, vUv).rgb;
+  if (near > 0.) {
+    float h = fbm3(vOP * uR / 26.) * .7 + fbm3(vOP * uR / 4.) * .3;
+    N = bump(vWP, N, vec2(dFdx(h), dFdy(h)) * 9. * near);
+    col = mix(col, vec3(.26), near * .85); // the texture's pieces don't line up up close: fade to plain regolith
+    col *= mix(1., .7 + .6 * h, near);
+  }
+  float d = max(dot(N, uSun), 0.), rim = smoothstep(-.2, .15, dot(normalize(vN), uSun));
+  gl_FragColor = vec4(col * (d * 1.05 * rim + .018), 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 // Earth textures ("Realistic Earth 8K" by Shady Tex, CC BY 4.0). The 8K set adds 8K clouds to the 4K surface.
 export const EARTH = {
   "1k": { day: "earth_1k_day.png", night: "earth_1k_night.png", clouds: "earth_1k_clouds.png", mb: 0.8 },
@@ -17,7 +59,27 @@ export const EARTH = {
 const EARTH_LAT = 34, EARTH_LON = -100; // the spot that sits under the battlefield
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const rand = (a, b) => a + Math.random() * (b - a);
-const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color(), _w = new THREE.Vector3();
+
+// split every triangle and push the points onto a sphere: smooth silhouette, same texture layout
+function sphereize(geo, levels) {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  let P = g.attributes.position.array, U = g.attributes.uv.array;
+  for (let l = 0; l < levels; l++) {
+    const n = P.length / 9, NP = new Float32Array(n * 36), NU = new Float32Array(n * 24); let pi = 0, ui = 0;
+    for (let t = 0; t < n; t++) {
+      const p = (i) => [P[t * 9 + i * 3], P[t * 9 + i * 3 + 1], P[t * 9 + i * 3 + 2]], u = (i) => [U[t * 6 + i * 2], U[t * 6 + i * 2 + 1]];
+      const mid = (a, b) => a.map((v, k) => (v + b[k]) / 2);
+      const a = p(0), b = p(1), c = p(2), ua = u(0), ub = u(1), uc = u(2), ab = mid(a, b), bc = mid(b, c), ca = mid(c, a), uab = mid(ua, ub), ubc = mid(ub, uc), uca = mid(uc, ua);
+      for (const [x, y, z, ux, uy, uz] of [[a, ab, ca, ua, uab, uca], [ab, b, bc, uab, ub, ubc], [ca, bc, c, uca, ubc, uc], [ab, bc, ca, uab, ubc, uca]]) { NP.set(x, pi); NP.set(y, pi + 3); NP.set(z, pi + 6); pi += 9; NU.set(ux, ui); NU.set(uy, ui + 2); NU.set(uz, ui + 4); ui += 6; }
+    }
+    P = NP; U = NU;
+  }
+  for (let i = 0; i < P.length; i += 3) { const l = Math.hypot(P[i], P[i + 1], P[i + 2]) || 1; P[i] /= l; P[i + 1] /= l; P[i + 2] /= l; }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute("position", new THREE.BufferAttribute(P, 3)); out.setAttribute("normal", new THREE.BufferAttribute(P.slice(), 3)); out.setAttribute("uv", new THREE.BufferAttribute(U, 2));
+  return out;
+}
 
 const CLOUD_FS = `
 uniform float uT, uO; uniform vec3 uCol; varying vec2 vW; varying float vD;
@@ -124,7 +186,7 @@ export class Space {
     this.planet = new THREE.Mesh(new THREE.SphereGeometry(R, 256, 128), new THREE.ShaderMaterial({ uniforms: { uMap: { value: this.mapTex || null }, uDay: { value: E ? E.day : null }, uNight: { value: E ? E.night : null }, uEarth: { value: E ? 1 : 0 }, uBox: { value: new THREE.Vector4() }, uSun: { value: sun }, uO: { value: 1 } }, vertexShader: PLANET_VS, fragmentShader: PLANET_FS, fog: false }));
     this.planet.position.set(0, GROUND - R - 1.5, 0); this.planet.visible = false;
     this.group.add(this.planet);
-    this.earthCloud = new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 192, 96), new THREE.ShaderMaterial({ uniforms: { uClouds: { value: E ? E.clouds : null }, uSun: { value: sun }, uO: { value: 1 } }, vertexShader: PLANET_VS, fragmentShader: CLOUDS_FS, transparent: true, depthWrite: false, fog: false }));
+    this.earthCloud = new THREE.Mesh(new THREE.SphereGeometry(R * 1.004, 192, 96), new THREE.ShaderMaterial({ uniforms: { uClouds: { value: E ? E.clouds : null }, uSun: { value: sun }, uO: { value: 1 } }, vertexShader: PLANET_VS, fragmentShader: CLOUDS_FS, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
     this.earthCloud.position.copy(this.planet.position); this.earthCloud.visible = false; this.earthCloud.layers.set(1);
     this.group.add(this.earthCloud);
     this.orientEarth();
@@ -156,6 +218,76 @@ export class Space {
       this.rocks.push(r); this.rockMesh.setColorAt(i, _c.setHSL(0.7 + rand(-0.05, 0.05), 0.12, rand(0.18, 0.32)));
     }
     this.rockMesh.visible = false; this.group.add(this.rockMesh);
+  }
+
+  // the Moon: same model at two texture sizes ("1k" or "2k")
+  async loadMoon(key) {
+    if (this.moonKey === key && this.moon) return;
+    this.moonKey = key; const token = (this._moonTok = (this._moonTok || 0) + 1);
+    const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+    try {
+      const gl = await new Promise((res, rej) => L.load(asset("assets/bg/space/moon_" + key + ".glb"), res, undefined, rej));
+      if (token !== this._moonTok) return;
+      gl.scene.updateMatrixWorld(true);
+      let src = null; gl.scene.traverse((o) => { if (o.isMesh && !src) src = o; });
+      const geo = src.geometry.clone(); geo.applyMatrix4(src.matrixWorld); geo.computeBoundingSphere(); geo.translate(-geo.boundingSphere.center.x, -geo.boundingSphere.center.y, -geo.boundingSphere.center.z);
+      const sm = src.material;
+      if (sm.map) sm.map.anisotropy = 8;
+      const mat = new THREE.ShaderMaterial({ uniforms: { uMap: { value: sm.map }, uNrm: { value: sm.normalMap }, uHasN: { value: sm.normalMap ? 1 : 0 }, uNS: { value: 0.9 }, uR: { value: MOON.r }, uSun: { value: this.sunDir || new THREE.Vector3(-0.42, 0.79, 0.5).normalize() } }, vertexShader: MOON_VS, fragmentShader: MOON_FS, fog: false });
+      const mesh = new THREE.Mesh(sphereize(geo, 3), mat); mesh.frustumCulled = false;
+      if (this.moon) { this.group.remove(this.moon); this.moon.geometry.dispose(); this.moon.material.dispose(); }
+      this.moon = mesh; mesh.rotation.set(0.3, 2.2, 0); this.group.add(mesh);
+    } catch (e) { if (token === this._moonTok) this.moonKey = null; }
+  }
+
+  async loadBlackHole() {
+    if (this.bh || this._bhLoading) return; this._bhLoading = true;
+    const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+    try {
+      const gl = await new Promise((res, rej) => L.load(asset("assets/bg/space/black_hole.glb"), res, undefined, rej));
+      const model = gl.scene, glow = { black_hole_light1: 1.5, black_hole_light2: 1.1, black_hole_light3: 0.7, ring: 0.9, ring2: 1.0, Planet: 0.15 };
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        o.frustumCulled = false;
+        const m = o.material; m.fog = false;
+        if (glow[m.name] != null && m.map) { m.emissive = new THREE.Color(1, 1, 1); m.emissiveMap = m.map; m.emissiveIntensity = glow[m.name]; }
+        if (m.transparent) m.depthWrite = false;
+        if (m.name === "black_hole_distortion") o.visible = false;
+      });
+      const box = new THREE.Box3().setFromObject(model), ctr = box.getCenter(new THREE.Vector3());
+      model.position.sub(ctr);
+      const spin = new THREE.Group(); spin.add(model);
+      const bh = new THREE.Group(); bh.add(spin);
+      const toEarth = new THREE.Vector3().subVectors(EARTH_C, BH.c).normalize(); // tilt the disk to face travellers coming from Earth
+      bh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0).multiplyScalar(0.55).addScaledVector(toEarth, 0.83).normalize());
+      bh.visible = false; this.bhSpin = spin; this.bh = bh; this.group.add(bh);
+    } catch (e) { /* stays hidden */ }
+    this._bhLoading = false;
+  }
+
+  // draw something far away closer and smaller so it looks identical but stays inside the camera's range
+  place(obj, c, base, cam) {
+    _w.subVectors(c, cam); const d = _w.length(); let k = 1;
+    if (d > this.D0) k = (this.D0 + (this.D1 - this.D0) * (1 - this.D0 / d)) / d;
+    obj.position.copy(cam).addScaledVector(_w, k); obj.scale.setScalar(base * k);
+    return k;
+  }
+
+  nearMoon(p) { return p.distanceTo(MOON.c) < MOON.r * 1.4 && p.y > MOON.c.y; }
+  // standing on top of the Moon
+  moonGround(x, z, y) {
+    const dx = x - MOON.c.x, dz = z - MOON.c.z, h2 = MOON.r * MOON.r - dx * dx - dz * dz;
+    if (h2 <= 0 || y < MOON.c.y) return -Infinity;
+    const top = MOON.c.y + Math.sqrt(h2);
+    return y < top + 80 ? top : -Infinity;
+  }
+
+  spaghettify(f) {
+    const g = this.g;
+    if (f._spag && g.time - f._spag < 2) return; f._spag = g.time;
+    g.fx.flip("explosion2", f.chestV(new THREE.Vector3()), { size: 14, tint: 0xffa040 });
+    if (f.isPlayer) { g.fx.flash = 1; g.fx.flashColor = "#ffffff"; g.ui.toast("Spaghettified! The black hole spat you back home", "#ffb060", 3.2); }
+    g.respawn(f);
   }
 
   // turn the globe so the chosen spot is straight under the battlefield
@@ -206,6 +338,21 @@ export class Space {
 
   // asteroid hits: fast fighters shatter them, slow ones bounce off
   collide(f) {
+    if (f.remote) return;
+    // the Moon is solid: bump off its sides and underside (the top is ground you can stand on)
+    _v.copy(f.pos).setY(f.pos.y + 2.6).sub(MOON.c); const md = _v.length();
+    if (md < MOON.r + 2 && f.pos.y < MOON.c.y + MOON.r * 0.75) {
+      _v.normalize(); const vn = f.vel.dot(_v);
+      f.pos.copy(MOON.c).addScaledVector(_v, MOON.r + 2); f.pos.y -= 2.6;
+      if (vn < 0) f.vel.addScaledVector(_v, -vn * 1.2);
+      if (vn < -60) { const p = f.chestV(new THREE.Vector3()); this.g.fx.burst({ pos: p, n: 24, cell: "smoke", alpha: true, color: 0x9a98a4, speed: [6, 20], size: [3, 7], life: [0.6, 1.2], a0: 0.6 }); this.g.fx.rocksBurst(p, 10, 20); this.g.sfx3("crater", p); }
+    }
+    // the black hole pulls you in, and swallows you if you cross the event horizon
+    const bd = f.pos.distanceTo(BH.c);
+    if (bd < BH.pull && this.bh) { // drags your position, so even flying flat out you have to fight it
+      _v.subVectors(BH.c, f.pos).normalize(); f.pos.addScaledVector(_v, Math.min(1400, 2.2e9 / (bd * bd)) * (this.dt || 1 / 60));
+      if (bd < BH.horizon) this.spaghettify(f);
+    }
     if (!this.rockMesh || !this.rockMesh.visible || f.pos.y < SPACE_Y) return;
     const sp = f.vel.length();
     for (const r of this.rocks) {
@@ -228,6 +375,7 @@ export class Space {
   }
 
   update(dt) {
+    this.dt = Math.min(0.05, dt);
     const g = this.g, cam = g.camera, y = cam.position.y, w = g.world;
     const thin = smooth(THIN_Y, SPACE_Y - 200, y), space = smooth(SPACE_Y - 600, SPACE_Y, y);
     this.alt = y; this.thin = thin; this.space = space;
@@ -235,11 +383,25 @@ export class Space {
     if (w.sky) { w.sky.position.copy(cam.position); const u = w.sky.material.uniforms; u.dark.value = Math.max(u.dark.value, thin * 0.97); u.tint.value.multiplyScalar(1 - thin); }
     if (this.sun) { this.sun.position.copy(cam.position).addScaledVector(this.sunDir, 7000); this.sun.material.opacity = smooth(0.35, 0.9, thin); this.sun.visible = thin > 0.35; }
     if (w.stars) { w.stars.position.copy(cam.position); w.stars.material.size = 2.2 + thin * 1.3; }
-    if (this.galaxy) { this.galaxy.position.set(cam.position.x + 2600, cam.position.y + 3600, cam.position.z - 4200); this.galaxy.material.opacity = 0.18 + thin * 0.82; }
+    if (this.galaxy) { this.galaxy.position.set(cam.position.x + 3800, cam.position.y + 1200, cam.position.z + 4400); this.galaxy.material.opacity = 0.18 + thin * 0.82; }
     if (g.scene.fog) { g.scene.fog.near = 300 + thin * 4000; g.scene.fog.far = this.gfx.fog * (1 + thin * 3); g.scene.fog.color.multiplyScalar(1 - thin * 0.85); }
     // ground ↔ planet hand-off
     const showPlanet = y > SPACE_Y - 700, showGround = y < SPACE_Y - 250; // the battlefield disappears once you're up in space
     this.planet.visible = this.atmo.visible = showPlanet;
+    // far-away bodies (Earth from the Moon, the Moon from the ground, the black hole)
+    this.D0 = cam.far * 0.7; this.D1 = cam.far * 0.92;
+    const cp = cam.position;
+    if (showPlanet) {
+      const k = this.place(this.planet, EARTH_C, 1, cp);
+      this.earthCloud.position.copy(this.planet.position); this.earthCloud.scale.setScalar(k);
+      this.atmo.position.copy(this.planet.position); this.atmo.scale.setScalar(k);
+      const au = this.atmo.material.uniforms; au.uC.value.copy(this.planet.position); au.uR.value = R * k; au.uRa.value = R * 1.03 * k;
+    }
+    if (this.moon) { this.place(this.moon, MOON.c, MOON.r, cp); this.moon.rotation.y += dt * 0.003; }
+    if (this.bh) {
+      this.bh.visible = thin > 0.3;
+      if (this.bh.visible) { this.place(this.bh, BH.c, BH.s, cp); this.bhSpin.rotation.y += dt * 0.05; }
+    }
     this.earthCloud.visible = showPlanet && !!this.earth;
     if (this.earthCloud.visible) this.earthCloud.rotateOnAxis(_v.set(0, 1, 0), dt * 0.004);
     if (w.terrain.group.visible !== showGround) w.terrain.group.visible = showGround;
@@ -275,6 +437,12 @@ export class Space {
       if (inS && !this.inSpace) { g.ui.toast("You made it to space!", "#cfd8ff", 2.2); g.fx.flash = 0.35; g.fx.flashColor = "#b8c8ff"; }
       if (!inS && this.inSpace && P.pos.y > SPACE_Y - 400) g.ui.toast("Re-entering the atmosphere", "#ffb080", 1.6);
       this.inSpace = inS;
+      const dm = P.pos.distanceTo(MOON.c), db = P.pos.distanceTo(BH.c);
+      if (dm < MOON.r * 2.2 && !this._moonHi) { this._moonHi = true; g.ui.toast("The Moon · land on top for low gravity", "#e0e0f0", 3); }
+      if (dm > MOON.r * 4) this._moonHi = false;
+      if (db < 40000 && !this._bhHi) { this._bhHi = true; g.ui.toast("Black hole ahead · don't fall in!", "#ffb060", 3); }
+      if (db > 60000) this._bhHi = false;
+      if (db < 14000) { const k = 1 - db / 14000; g.fx.distort = Math.max(g.fx.distort, k * 0.7); g.fx.shake = Math.max(g.fx.shake, k * 0.35); }
     }
   }
 }

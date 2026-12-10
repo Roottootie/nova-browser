@@ -179,6 +179,8 @@ export const CREDITS = [
   ["Particles: Particle Pack", "by Kenney — kenney.nl (CC0)"],
   ["Galaxy: “Need some space?”", "by Loïc Norgeot — CC BY 4.0 (sketchfab.com/norgeotloic)"],
   ["Earth: “Realistic Earth 8K”", "by Shady Tex — CC BY 4.0 (sketchfab.com/ShadyTex4u)"],
+  ["Moon: “Moon”", "by Nestaeric — CC BY 4.0 (sketchfab.com/Nestaeric)"],
+  ["Black hole: “Black Hole”", "by Nestaeric — CC BY 4.0 (sketchfab.com/Nestaeric)"],
   ["3D engine: three.js", "MIT License"],
   ["Avatars, fighting styles, moves, aura and sounds", "made for Nova OS"],
 ];

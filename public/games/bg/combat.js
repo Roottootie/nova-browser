@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp } from "./avatar.js";
 import { STYLES, ASCENSIONS, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
-import { SPACE_Y, CEILING } from "./space.js";
+import { SPACE_Y, MAX_ALT, BOUND_Y } from "./space.js";
 
 const V = () => new THREE.Vector3();
 const _a = V(), _b = V(), _c = V(), _d = V();
@@ -145,8 +145,9 @@ export class Fighter {
     }
     this.blocking = this.canAct() && I.block && !this.dummyAtk;
     // zero gravity in space: everyone can float around up there
-    if (this.pos.y > SPACE_Y && !this.flying && !this.tumble && !this.ko && this.stun <= 0 && !this.grabbedBy) { this.flying = true; this._zeroG = true; }
-    if (this._zeroG && this.pos.y < SPACE_Y - 60) { this._zeroG = false; if (!(this.style === "powerhouse" || g.mode.freeRoam)) this.flying = false; }
+    const onMoon = g.space && g.space.nearMoon(this.pos);
+    if (this.pos.y > SPACE_Y && !onMoon && !this.flying && !this.tumble && !this.ko && this.stun <= 0 && !this.grabbedBy) { this.flying = true; this._zeroG = true; }
+    if (this._zeroG && (this.pos.y < SPACE_Y - 60 || onMoon)) { this._zeroG = false; if (!(this.style === "powerhouse" || g.mode.freeRoam)) this.flying = false; }
     if (this.dummy && this.game.mode.dummyBlock) this.blocking = this.stun <= 0 && !this.tumble;
 
     // movement
@@ -169,6 +170,10 @@ export class Fighter {
         this.flyHold = mv > 0.5 && !this.blocking ? (this.flyHold || 0) + dt : 0;
         const b = Math.min(1, Math.max(0, (this.flyHold - 1) / 2)); this.flyBoost = b * b * (3 - 2 * b);
         sp *= 1 + this.flyBoost * (sov ? 2.5 : 1.9);
+        // warp: keep boosting out in deep space to cross huge distances
+        const deep = this.pos.y > SPACE_Y + 300 && !onMoon;
+        this.warp = deep && this.flyBoost > 0.9 && mv > 0.5 && !this.blocking ? Math.min(1, (this.warp || 0) + dt / 6) : Math.max(0, (this.warp || 0) - dt * 1.5);
+        sp *= 1 + this.warp * this.warp * 13;
         // fly where you look (level when the camera is at its normal angle)
         ty = ((I.jump ? 1 : 0) - (I.down ? 1 : 0)) * 40 * (1 + this.flyBoost);
         if (mv > 0.1 && I.aim) {
@@ -176,7 +181,7 @@ export class Fighter {
           let pitch = I.aim.y / ah + (this.isPlayer ? 0.3 : 0); if (Math.abs(pitch) < 0.07) pitch = 0;
           if (fw > 0) { ty += clamp(pitch, -2.5, 2.5) * fw * sp; hk = 1 / Math.sqrt(1 + pitch * pitch * fw); }
         }
-      } else this.flyHold = 0;
+      } else { this.flyHold = 0; this.warp = 0; }
       const tx = I.mx * sp * hk, tz = I.mz * sp * hk;
       const k = Math.min(1, dt * (this.grounded || this.flying ? (this.flyBoost > 0.2 ? 5 : 14) : 4));
       this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
@@ -350,12 +355,12 @@ export class Fighter {
   physics(dt) {
     const g = this.game, w = g.world, a = this.action;
     const noGrav = (a && a.noGrav) || (this.flying && !this.tumble && !this.ko && this.stun <= 0) || this.grabbedBy;
-    const inSpace = this.pos.y > SPACE_Y;
-    if (!noGrav) this.vel.y -= (inSpace ? 0 : this.tumble || this.ko ? 70 : 80) * dt;
+    const onMoon = g.space && g.space.nearMoon(this.pos), inSpace = this.pos.y > SPACE_Y && !onMoon;
+    if (!noGrav) this.vel.y -= (inSpace ? 0 : onMoon ? 26 : this.tumble || this.ko ? 70 : 80) * dt; // low gravity on the Moon
     if (inSpace && (this.tumble || this.ko || this.stun > 0)) { this.vel.multiplyScalar(1 - Math.min(1, dt * 0.6)); if (this.tumble && this.tumbleT > 1.5 && !this.ko) this.tumble = false; }
     if (this.vel.y < -140 && !(a && a.noGrav)) this.vel.y = -140; // falling speed cap (powered dives go faster)
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
-    const D = g.destruct, gnd = (x, z, y) => (D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z));
+    const D = g.destruct, S = g.space, gnd = (x, z, y) => { let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y)); return h; };
     const hCur = gnd(this.pos.x, this.pos.z, this.pos.y);
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
     const ny = this.pos.y + this.vel.y * dt;
@@ -378,11 +383,11 @@ export class Fighter {
       hNew = gnd(nx, nz, ny);
     }
     // map bounds = invisible wall
-    if (Math.abs(nx) > LIMIT || Math.abs(nz) > LIMIT) {
+    if ((Math.abs(nx) > LIMIT || Math.abs(nz) > LIMIT) && ny < BOUND_Y) { // the map's edge walls (space is open)
       if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
       nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
     }
-    this.pos.x = nx; this.pos.z = nz; this.pos.y = Math.min(CEILING, ny);
+    this.pos.x = clamp(nx, -MAX_ALT, MAX_ALT); this.pos.z = clamp(nz, -MAX_ALT, MAX_ALT); this.pos.y = Math.min(MAX_ALT, ny);
     const wasGrounded = this.grounded;
     if (this.pos.y <= hNew) {
       this.pos.y = hNew;
@@ -700,7 +705,7 @@ export class Fighter {
     const from = this.chestV(V());
     g.fx.flip("puff", from, { size: 5, tint: 0x5dffa8, normal: true }); g.fx.ghost(this.av, 0x3dff90, 0.4);
     for (let k = 17; k > 1; k -= 2) {
-      const x = clamp(this.pos.x + dir.x * k, -LIMIT, LIMIT), z = clamp(this.pos.z + dir.z * k, -LIMIT, LIMIT), h = g.world.height(x, z);
+      const lim = this.pos.y < BOUND_Y ? LIMIT : MAX_ALT, x = clamp(this.pos.x + dir.x * k, -lim, lim), z = clamp(this.pos.z + dir.z * k, -lim, lim), h = g.world.height(x, z);
       if (this.flying) { this.pos.set(x, Math.max(h + 1, this.pos.y + dir.y * k), z); break; }
       if (h < this.pos.y + 7) { this.pos.set(x, Math.max(h, this.grounded ? h : this.pos.y), z); break; }
     }

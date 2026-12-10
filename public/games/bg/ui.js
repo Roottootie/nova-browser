@@ -1,6 +1,7 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
 import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, styleDef } from "./config.js";
+import { MOON, BH, EARTH_C, SPACE_Y } from "./space.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -114,7 +115,7 @@ export class UI {
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
     yn("shake"); yn("invY"); yn("fps"); yn("flash");
-    const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K textures (under 1 MB). Fastest.", "4k": "4K textures (about 12 MB, ~130 MB of graphics memory).", "8k": "4K surface with 8K clouds (about 26 MB, ~270 MB of graphics memory). Strong graphics card needed." };
+    const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K Earth and 1K Moon (about 2 MB). Fastest.", "4k": "4K Earth and 2K Moon (about 15 MB, ~150 MB of graphics memory).", "8k": "4K Earth with 8K clouds and 2K Moon (about 29 MB, ~290 MB of graphics memory). Strong graphics card needed." };
     const enEl = $("#settings .enote"); enEl.textContent = en[s.earth || "auto"];
     this.seg($('#settings [data-k="earth"]'), [["auto", "Auto"], ["1k", "1K"], ["4k", "4K"], ["8k", "8K"]], s.earth || "auto", (v) => { s.earth = v; enEl.textContent = en[v]; g.persist(); g.applyEarth(); });
     const rng = (k, mul) => { const el = $(`#settings [data-k="${k}"]`); el.value = Math.round(s[k] * mul); el.oninput = () => { s[k] = el.value / mul; g.persist(); g.applySettings(); }; };
@@ -220,9 +221,31 @@ export class UI {
     $(".blk i", hud).style.width = P.blockHP + "%";
     $(".blk", hud).style.opacity = P.blockHP < 99 || P.blocking ? 1 : 0;
     const alt = Math.max(0, P.pos.y - g.world.height(P.pos.x, P.pos.z)), altEl = $(".alt", hud);
-    if (alt > 120 || P.flying) { altEl.hidden = false; const y = P.pos.y; altEl.innerHTML = `ALT ${Math.round(alt)}<small>${y > 2800 ? "SPACE" : y > 1600 ? "UPPER ATMOSPHERE" : y > 900 ? "CLOUDS" : P.flyBoost > 0.6 ? "HYPERSONIC" : "SKY"}</small>`; altEl.classList.toggle("space", y > 2800); }
+    if (alt > 120 || P.flying) { altEl.hidden = false; const y = P.pos.y; const dM = P.pos.distanceTo(MOON.c), dB = P.pos.distanceTo(BH.c), dE = P.pos.distanceTo(EARTH_C) - 9000;
+      const zone = dB < 30000 ? "BLACK HOLE" : dM < MOON.r * 2 ? "MOON" : P.warp > 0.3 ? "WARP " + Math.round(P.warp * 100) + "%" : y > 2800 ? (dE > 20000 ? "DEEP SPACE" : "SPACE") : y > 1600 ? "UPPER ATMOSPHERE" : y > 900 ? "CLOUDS" : P.flyBoost > 0.6 ? "HYPERSONIC" : "SKY";
+      const shown = dM < MOON.r * 2 ? Math.max(0, dM - MOON.r) : Math.min(alt, dE + 25);
+      altEl.innerHTML = `ALT ${shown >= 10000 ? (shown / 1000).toFixed(1) + "k" : Math.round(shown)}<small>${zone}</small>`; altEl.classList.toggle("space", y > 2800); }
     else altEl.hidden = true;
     P.S.moves.forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
+    // space waypoints: where the Moon, the black hole and home are
+    const nav = $(".nav", hud), navOn = P.pos.y > SPACE_Y - 300;
+    if (navOn !== this._navOn) { nav.hidden = !navOn; this._navOn = navOn; }
+    if (navOn) {
+      if (!this.navEls) { nav.innerHTML = ["Moon", "Black hole", "Earth"].map((n, i) => `<div class="wp wp${i}"><i></i><span>${n}</span><em></em></div>`).join(""); this.navEls = $$(".wp", nav); }
+      const items = [[MOON.c, MOON.r * 1.4], [BH.c, 0], [EARTH_C, 9000 + 9000]];
+      items.forEach(([c, hideR], i) => {
+        const el = this.navEls[i], d = P.pos.distanceTo(c);
+        if ((i === 0 && d < hideR) || (i === 2 && d < hideR)) { el.style.display = "none"; return; }
+        el.style.display = "";
+        _p.copy(c).project(cam); let x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H; const behind = _p.z > 1;
+        if (behind) { x = W - x; y = H - y; }
+        const m = 48, off = behind || x < m || x > W - m || y < m || y > H - m;
+        if (off) { const cx = W / 2, cy = H / 2, dx = x - cx || 0.01, dy = y - cy || 0.01, s = Math.min((W / 2 - m) / Math.abs(dx), (H / 2 - m) / Math.abs(dy)); x = cx + dx * s; y = cy + dy * s; }
+        el.style.left = x + "px"; el.style.top = y + "px"; el.classList.toggle("off", off);
+        const dd = i === 2 ? d - 9000 : i === 0 ? d - MOON.r : d;
+        el.lastChild.textContent = dd >= 1000 ? (dd / 1000).toFixed(dd < 10000 ? 1 : 0) + "k" : Math.round(dd);
+      });
+    }
     // combo
     const cb = $(".combo", hud);
     if (P.combo >= 2) { cb.hidden = false; cb.innerHTML = P.combo + "<small>combo</small>"; } else cb.hidden = true;
