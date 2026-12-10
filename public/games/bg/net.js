@@ -5,6 +5,10 @@ const onSite = /^https?:$/.test(location.protocol) && location.host && !/^(local
 const testNet = new URLSearchParams(location.search).get("net"); // testing only: ?net=ws://localhost:PORT/bg/ws
 export const NET_URL = testNet && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/bg\/ws$/.test(testNet) ? testNet : onSite ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/bg/ws" : "wss://" + HOST + "/bg/ws";
 const WAKE_URL = onSite ? "/healthz" : "https://" + HOST + "/healthz";
+// Cloudflare relay (cloudflare-relay/). Paste the address you get from "npx wrangler deploy", e.g. "wss://neon-bg-relay.yourname.workers.dev".
+const CF_DEPLOYED = "";
+const testCf = new URLSearchParams(location.search).get("cf"); // testing only: ?cf=ws://localhost:8787
+const CF_URL = testCf && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(testCf) ? testCf : CF_DEPLOYED;
 const RATE = 1 / 15, SB_RATE = 1 / 10; // the Supabase backup sends fewer, bundled messages (it bills per message)
 const SB_URL = "https://yfbepscvhjshvnayrsnr.supabase.co", SB_KEY = "sb_publishable_2NuSSKQc3DvTMloTA2eLwA_T0m4tJd0"; // same public project + key Neon Arena uses
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -15,6 +19,14 @@ export class Net {
   // connect + join a room. Tries the Nova server first; if it can't be reached (asleep too long,
   // down or blocked) it switches to the Supabase backup. pref: "auto" | "ws" | "sb"
   async connect(join, onStatus, pref = "auto") {
+    if (CF_URL && (pref === "auto" || pref === "cf")) {
+      try { return await this.connectCf(join, onStatus); }
+      catch (e) {
+        if (pref === "cf" || e.code === "full") throw e;
+        onStatus && onStatus(e.code === "noroom" ? "Checking the other servers for that room…" : "Trying the next server…");
+      }
+    }
+    if (pref === "cf") throw Object.assign(new Error("The Cloudflare server isn't set up yet."), { code: "unreachable" });
     if (pref !== "sb") {
       try { return await this.connectWs(join, onStatus, pref === "ws" ? 90 : 25); }
       catch (e) {
@@ -26,17 +38,27 @@ export class Net {
     return this.connectSb(join, onStatus);
   }
 
-  connectWs(join, onStatus, maxWait) {
-    this.kind = "ws";
+  // Cloudflare: one Durable Object per room, so the room code goes in the address
+  async connectCf(join, onStatus) {
+    const CH = "BCDFGHJKLMNPQRSTVWXZ23456789", code = () => Array.from({ length: 4 }, () => CH[(Math.random() * CH.length) | 0]).join("");
+    const go = (room, j) => this.connectWs(j, onStatus, 10, CF_URL + "/ws?room=" + room, "cf");
+    if (join.create) { for (let k = 0; k < 4; k++) { try { return await go(code(), join); } catch (e) { if (e.code !== "taken") throw e; } } }
+    if (join.room) return go(String(join.room).toUpperCase(), join);
+    for (let n = 1; n <= 6; n++) { try { return await go("PUB" + n, join); } catch (e) { if (e.code !== "full") throw e; } }
+    throw Object.assign(new Error("All public rooms are full. Try a private room."), { code: "full" });
+  }
+
+  connectWs(join, onStatus, maxWait, url = NET_URL, kind = "ws") {
+    this.kind = kind;
     return new Promise((resolve, reject) => {
       const start = performance.now(); let done = false, tries = 0;
-      if (!testNet) try { fetch(WAKE_URL, { mode: "no-cors", cache: "no-store" }).catch(() => {}); } catch (e) { /* only wakes the server */ }
+      if (kind === "ws" && !testNet) try { fetch(WAKE_URL, { mode: "no-cors", cache: "no-store" }).catch(() => {}); } catch (e) { /* only wakes the server */ }
       const fail = (msg, code) => { if (done) return; done = true; const e = new Error(msg); e.code = code; reject(e); };
       const attempt = () => {
         if (done) return;
         tries++;
         let ws;
-        try { ws = new WebSocket(NET_URL); } catch (e) { return fail("Couldn't open a connection.", "unreachable"); }
+        try { ws = new WebSocket(url); } catch (e) { return fail("Couldn't open a connection.", "unreachable"); }
         this.ws = ws;
         const timer = setTimeout(() => { try { ws.close(); } catch (e) { /* ignore */ } }, 12000);
         ws.onopen = () => { clearTimeout(timer); this.open = true; onStatus && onStatus("Joining…"); ws.send(JSON.stringify(Object.assign({ t: "join" }, join))); };
@@ -44,7 +66,7 @@ export class Net {
           let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
           if (!done) {
             if (m.t === "welcome") { done = true; this.id = m.id; this.room = m.room; this.host = m.host; this.opts = m.opts || {}; this.pub = m.pub; resolve(m); return; }
-            if (m.t === "err") { this.ws = null; try { ws.close(); } catch (e) { /* ignore */ } return fail(m.m, /code/.test(m.m) ? "noroom" : /full \(/.test(m.m) ? "full" : "busy"); }
+            if (m.t === "err") { this.ws = null; try { ws.close(); } catch (e) { /* ignore */ } return fail(m.m, m.code || (/code/.test(m.m) ? "noroom" : /full \(/.test(m.m) ? "full" : "busy")); }
           }
           if (m.t === "join" || m.t === "leave") { if (m.host) this.host = m.host; }
           this.g.netMessage(m);
@@ -53,8 +75,8 @@ export class Net {
           clearTimeout(timer); this.open = false;
           if (done) { if (this.ws === ws) this.g.netClosed(); return; }
           const waited = (performance.now() - start) / 1000;
-          if (waited > maxWait) return fail("Couldn't reach the Nova server.", "unreachable");
-          onStatus && onStatus(tries < 2 ? "Connecting…" : "Waking the server up… " + Math.round(waited) + "s");
+          if (waited > maxWait) return fail(kind === "cf" ? "Couldn't reach the Cloudflare server." : "Couldn't reach the Nova server.", "unreachable");
+          onStatus && onStatus(kind === "cf" ? "Connecting…" : tries < 2 ? "Connecting…" : "Waking the server up… " + Math.round(waited) + "s");
           setTimeout(attempt, 3000);
         };
         ws.onerror = () => {};
