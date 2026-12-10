@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { asset } from "./config.js";
 
 const BASE = "assets/bg/map/";
 export const GROUND = -9.9;
@@ -24,8 +25,8 @@ export class World {
 
   async loadHeight() {
     const [meta, buf] = await Promise.all([
-      fetch(BASE + "height.json").then((r) => r.json()),
-      fetch(BASE + "height.bin").then((r) => r.arrayBuffer()),
+      fetch(asset(BASE + "height.json")).then((r) => r.json()),
+      fetch(asset(BASE + "height.bin")).then((r) => r.arrayBuffer()),
     ]);
     const u = new Uint16Array(buf), f = new Float32Array(u.length);
     for (let i = 0; i < u.length; i++) f[i] = u[i] / 100 - 10;
@@ -62,7 +63,7 @@ export class World {
 
   async loadMap(name, gfx, onProgress) {
     if (this.mapName === name && this.map) { this.applyGfx(gfx); return; }
-    const gltf = await new Promise((res, rej) => this.loader.load(BASE + name + ".glb", res, (e) => onProgress && e.total && onProgress(e.loaded / e.total), rej));
+    const gltf = await new Promise((res, rej) => this.loader.load(asset(BASE + name + ".glb"), res, (e) => onProgress && e.total && onProgress(e.loaded / e.total), rej));
     if (this.map) { this.root.remove(this.map); this.map.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); }); }); }
     this.map = gltf.scene; this.mapName = name; this.bars = [];
     this.map.traverse((o) => {

@@ -1,6 +1,7 @@
 // Neon Battlegrounds — effects: pixel flipbooks (CodeManu), particles (Kenney), shockwaves,
 // lightning, rock debris, craters, afterimages and the from-scratch aura.
 import * as THREE from "three";
+import { asset } from "./config.js";
 
 const FX_DIR = "assets/bg/fx/";
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -123,11 +124,11 @@ export class FX {
   }
 
   async load() {
-    this.meta = await fetch(FX_DIR + "fx.json").then((r) => r.json());
+    this.meta = await fetch(asset(FX_DIR + "fx.json")).then((r) => r.json());
     const L = new THREE.TextureLoader();
-    const load = (k) => new Promise((res) => L.load(FX_DIR + k + ".webp", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; this.tex[k] = t; res(); }, undefined, () => res()));
+    const load = (k) => new Promise((res) => L.load(asset(FX_DIR + k + ".webp"), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; this.tex[k] = t; res(); }, undefined, () => res()));
     const keys = Object.keys(this.meta).filter((k) => k[0] !== "_");
-    await Promise.all([...keys.map(load), new Promise((res) => L.load(FX_DIR + "kenney.webp", (t) => { t.colorSpace = THREE.SRGBColorSpace; this.kenney = t; res(); }, undefined, res))]);
+    await Promise.all([...keys.map(load), new Promise((res) => L.load(asset(FX_DIR + "kenney.webp"), (t) => { t.colorSpace = THREE.SRGBColorSpace; this.kenney = t; res(); }, undefined, res))]);
     const km = this.meta._kenney; this.kcell = km.map;
     const max = Math.round(2200 * this.q);
     this.add = new Particles(this.scene, this.kenney, km.cols, km.rows, max, true);

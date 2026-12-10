@@ -1,3 +1,6 @@
+// Asset paths can be swapped for embedded copies (used by the standalone single-file build).
+export const asset = (p) => (typeof window !== "undefined" && window.__BG_ASSETS && window.__BG_ASSETS[p]) || p;
+
 // Neon Battlegrounds — static data: fighting styles, graphics presets, avatar options.
 
 export const GRAPHICS = {
