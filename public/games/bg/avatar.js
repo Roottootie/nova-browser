@@ -160,7 +160,7 @@ export class Avatar {
   }
 
   buildHair(head, HS) {
-    const d = this.desc, m = mat(d.hairColor), y0 = HS + 0.04, top = y0 + HS / 2;
+    const d = this.desc, m = mat(d.hairColor), top = HS + 0.04; // top of the head (head box sits 0.04 above the neck pivot)
     const add = (geo, x, y, z, rx = 0, rz = 0, mm = m) => { const o = new THREE.Mesh(geo, mm); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); head.add(o); return o; };
     const cone = (r, h) => new THREE.ConeGeometry(r, h, 5);
     switch (d.hair) {
@@ -174,7 +174,7 @@ export class Avatar {
       case "long": add(box(HS + 0.12, 0.3, HS + 0.12), 0, top + 0.06, 0); add(box(HS + 0.14, HS * 1.3, 0.3), 0, top - HS * 0.6, -HS / 2 - 0.08); add(box(0.2, HS * 0.9, HS * 0.8), -HS / 2 - 0.06, top - HS * 0.4, -0.1); add(box(0.2, HS * 0.9, HS * 0.8), HS / 2 + 0.06, top - HS * 0.4, -0.1); break;
       case "ponytail": add(box(HS + 0.1, 0.28, HS + 0.1), 0, top + 0.05, 0); add(box(HS + 0.1, HS * 0.5, 0.2), 0, top - 0.2, -HS / 2 - 0.05); add(box(0.35, 1.0, 0.35), 0, top - 0.55, -HS / 2 - 0.35, 0.35); break;
       case "mohawk": for (let i = 0; i < 5; i++) add(box(0.22, 0.55 - Math.abs(i - 2) * 0.06, 0.32), 0, top + 0.25, -0.5 + i * 0.25); break;
-      case "puff": { const g = new THREE.SphereGeometry(HS * 0.78, 10, 8); add(g, 0, top + 0.05, -0.1); break; }
+      case "puff": { const g = new THREE.SphereGeometry(HS * 0.75, 12, 9); add(g, 0, top + 0.15, -0.25); break; }
       case "cap": add(box(HS + 0.1, 0.38, HS + 0.1), 0, top + 0.12, 0); add(box(HS + 0.1, 0.08, 0.6), 0, top - 0.02, HS / 2 + 0.3); add(box(0.25, 0.1, 0.25), 0, top + 0.34, 0, 0, 0, glowMat(d.neon)); break;
       case "beanie": add(box(HS + 0.12, 0.55, HS + 0.12), 0, top + 0.1, 0); add(box(HS + 0.16, 0.18, HS + 0.16), 0, top - 0.12, 0, 0, 0, mat(d.shirt2)); add(new THREE.SphereGeometry(0.2, 8, 6), 0, top + 0.48, 0); break;
     }

@@ -28,6 +28,10 @@ export class Fighter {
     this.pos = V(); this.vel = V(); this.yaw = 0; this.grounded = true;
     this.maxHp = 100; this.in = emptyInput();
     this.kills = 0; this.deaths = 0; this.dmgDone = 0;
+    const fx = game.fx;
+    this.trL = fx.trail(this.S.glow, 0.42, 0.16, 14); this.trR = fx.trail(this.S.glow, 0.42, 0.16, 14);
+    this.trB = fx.trail(this.S.glow, 1.35, 0.45, 30);
+    this.shield = fx.makeShield(this.S.glow);
     this.reset();
   }
 
@@ -41,7 +45,7 @@ export class Fighter {
     this.vel.set(0, 0, 0); this.av.root.visible = true;
   }
 
-  dispose() { this.game.scene.remove(this.av.root); this.av.dispose(); }
+  dispose() { this.game.scene.remove(this.av.root); this.av.dispose(); const fx = this.game.fx; fx.dropTrail(this.trL); fx.dropTrail(this.trR); fx.dropTrail(this.trB); fx.dropShield(this.shield); }
 
   get chest() { return _d.copy(this.pos).setY(this.pos.y + 2.9); }
   chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + 2.9); }
@@ -125,7 +129,7 @@ export class Fighter {
     if (this.canAct() && I.jumpP) {
       const now = g.time;
       if (this.style === "powerhouse" && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
-      else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); } }
+      else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); g.fx.dust(this.pos, 6, 1.1, 0.4); } }
     }
     this.blocking = this.canAct() && I.block && !this.dummyAtk;
     if (this.dummy && this.game.mode.dummyBlock) this.blocking = this.stun <= 0 && !this.tumble;
@@ -133,7 +137,7 @@ export class Fighter {
     // movement
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
-      let sp = this.flying ? (this.awakened ? 82 : 58) : 19;
+      let sp = this.flying ? (this.awakened ? 115 : 80) : 19;
       if (this.blocking) sp *= 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
       const tx = I.mx * sp, tz = I.mz * sp;
@@ -166,12 +170,24 @@ export class Fighter {
     if (this.grabbing) { const t = this.grabbing; t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
 
     this.physics(dt);
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.flying && !this.ko && !this.tumble) g.fx.flyFX(this, dt, this.vel.length());
+    else if (this.grounded && hs > 9 && !this.tumble && !this.ko && g.isNear(this.pos, 110)) { this._stepT = (this._stepT || 0) - dt; if (this._stepT <= 0) { this._stepT = 0.27; g.fx.dust(this.pos, 2, 0.75, 0.28); } }
     this.animate(dt);
   }
 
   toggleFly() {
     this.flying = !this.flying;
-    if (this.flying) { this.vel.y = 24; this.grounded = false; this.game.fx.ring(this.pos.clone().setY(this.pos.y + 0.3), { color: 0xff6070, r1: 7, dur: 0.4 }); this.game.fx.burst({ pos: this.pos, n: 14, cell: "smoke", alpha: true, color: 0x9a90b0, ring: 0.2, speed: [8, 16], size: [2, 4], life: [0.4, 0.8] }); this.game.sfx3("fly", this.pos); }
+    const fx = this.game.fx;
+    if (this.flying) {
+      this.vel.y = 30; this.grounded = false;
+      const gp = this.pos.clone().setY(this.game.world.height(this.pos.x, this.pos.z) + 0.3);
+      fx.ring(gp, { color: this.color.getHex(), r1: 12, dur: 0.5 }); fx.ring(gp.clone().setY(gp.y + 0.5), { color: 0xffffff, r1: 7, dur: 0.35, width: 0.1 });
+      fx.burst({ pos: gp, n: 26, cell: "smoke", alpha: true, color: 0x9a90b0, color2: 0x3a3650, ring: 0.15, speed: [10, 22], size: [2.5, 5], life: [0.5, 1], a0: 0.6 });
+      fx.burst({ pos: this.chestV(), n: 14, cell: "spark4", color: 0xffffff, color2: this.color.getHex(), speed: [6, 16], up: 1, size: [1.8, 0.3], life: [0.2, 0.4], bright: 2 });
+      if (this.pos.y - gp.y < 3) fx.rocksBurst(gp, 6, 14);
+      fx.shake = Math.max(fx.shake, this.isPlayer ? 0.4 : 0); this.game.sfx3("fly", this.pos);
+    } else fx.burst({ pos: this.chestV(), n: 10, cell: "circle", color: this.color.getHex(), speed: [3, 8], size: [1, 0.2], life: [0.2, 0.4], bright: 1.8 });
   }
 
   // ---------------- physics ----------------
@@ -181,10 +197,11 @@ export class Fighter {
     if (!noGrav) this.vel.y -= (this.tumble || this.ko ? 70 : 80) * dt;
     if (this.vel.y < -140) this.vel.y = -140;
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
-    const hCur = w.height(this.pos.x, this.pos.z);
+    const D = g.destruct, gnd = (x, z, y) => (D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z));
+    const hCur = gnd(this.pos.x, this.pos.z, this.pos.y);
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
     const ny = this.pos.y + this.vel.y * dt;
-    let hNew = w.height(nx, nz);
+    let hNew = gnd(nx, nz, ny);
     // steep terrain acts as a wall
     const run = Math.hypot(nx - this.pos.x, nz - this.pos.z) + 1e-4;
     if (hNew > ny + 0.6 && (hNew - Math.max(hCur, this.pos.y)) / run > 1.4) {
@@ -193,14 +210,14 @@ export class Fighter {
       if (hx <= ny + 0.6 || (hx - this.pos.y) / Math.abs(nx - this.pos.x + 1e-4) < 1.4) { nz = this.pos.z; this.vel.z *= 0.3; }
       else if (hz <= ny + 0.6 || (hz - this.pos.y) / Math.abs(nz - this.pos.z + 1e-4) < 1.4) { nx = this.pos.x; this.vel.x *= 0.3; }
       else { nx = this.pos.x; nz = this.pos.z; this.vel.x *= -0.2; this.vel.z *= -0.2; }
-      hNew = w.height(nx, nz);
+      hNew = gnd(nx, nz, ny);
     }
     // map bounds = invisible wall
     if (Math.abs(nx) > LIMIT || Math.abs(nz) > LIMIT) {
       if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
       nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
     }
-    this.pos.x = nx; this.pos.z = nz; this.pos.y = Math.min(420, ny);
+    this.pos.x = nx; this.pos.z = nz; this.pos.y = Math.min(1100, ny);
     const wasGrounded = this.grounded;
     if (this.pos.y <= hNew) {
       this.pos.y = hNew;
@@ -211,6 +228,7 @@ export class Fighter {
     } else if (wasGrounded && this.vel.y <= 0 && this.pos.y - hNew < 1.2 && !this.flying) {
       this.pos.y = hNew; this.grounded = true; // stick to slopes going down
     } else this.grounded = false;
+    if (D) D.collide(this);
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     if (this.grounded && !this.tumble && !this.ko && !this.flying) { const f = Math.min(1, dt * 2); if (this.stun > 0) { this.vel.x -= this.vel.x * f; this.vel.z -= this.vel.z * f; } }
     // tumble recovery
@@ -237,7 +255,7 @@ export class Fighter {
       this.pos.y += 0.05; this.grounded = false;
       return;
     }
-    if (vy < -36 && !this.tumble) { g.fx.burst({ pos: this.pos, n: 8, cell: "smoke", alpha: true, color: 0x8a84a0, ring: 0.1, speed: [4, 9], size: [1.5, 3], life: [0.3, 0.6], a0: 0.5 }); g.sfx3("land", this.pos); }
+    if (vy < -22 && !this.tumble) { const k = Math.min(2.2, -vy / 30); g.fx.dust(this.pos, Math.round(5 * k), k, 0.5); if (vy < -60) g.fx.ring(this.pos.clone().setY(this.pos.y + 0.3), { color: 0xcfcfe8, r1: 6 * k, dur: 0.4, width: 0.08, bright: 0.9 }); g.sfx3("land", this.pos); }
   }
 
   wallSlam(hs) {
@@ -249,6 +267,7 @@ export class Fighter {
     g.fx.flip("explosion2", p, { size: 9, bright: 1.2 });
     g.fx.burst({ pos: p, n: 24, cell: "smoke", alpha: true, color: 0x8a84a0, speed: [6, 18], size: [3, 6], life: [0.6, 1.2], a0: 0.6 });
     g.sfx3("crater", p);
+    if (g.destruct) g.destruct.blast(p, 8, 30);
     if (!this.ko) this.takeRaw(Math.min(9, hs * 0.08), this.lastHitBy);
     this.vel.set(0, -5, 0);
   }
@@ -290,6 +309,7 @@ export class Fighter {
       if (set) set.add(t);
       if (this.applyHit(t, spec)) n++;
     }
+    if (this.game.destruct) this.game.destruct.hitSphere(center, radius, spec, this);
     return n;
   }
 
@@ -305,7 +325,7 @@ export class Fighter {
       const p = t.chestV(V()).addScaledVector(_a, 1.2);
       if (t.blockHP <= 0) { t.guardBreak(); }
       else {
-        g.fx.flip("shield", p, { size: 4.5, tint: t.color, bright: 1.3, dur: 0.3 });
+        g.fx.flip("shield", p, { size: 4.5, tint: t.color, bright: 1.3, dur: 0.3 }); t.shield.material.uniforms.uK.value = 1;
         g.fx.burst({ pos: p, n: 6, cell: "spark4", color: 0xffffff, color2: t.color, speed: [5, 12], size: [1.4, 0.2], life: [0.1, 0.25], bright: 2 });
         g.sfx3("block", p);
         t.takeRaw(s.dmg * 0.1, this);
@@ -318,6 +338,7 @@ export class Fighter {
     if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
     t.lastHitBy = this;
     t.takeRaw(dmg, this);
+    if (s.heavy && dmg >= 10) g.fx.impactFrame();
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
     g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
@@ -421,10 +442,10 @@ export class Fighter {
     this.invuln = Math.max(this.invuln, 0.14);
     g.sfx3("dash", this.pos);
     g.fx.flip("hyper", this.chestV(V()), { size: 7, tint: this.color, bright: 0.9, dur: 0.3, rot: Math.atan2(dir.x, dir.z) });
-    g.fx.burst({ pos: this.pos, n: 6, cell: "smoke", alpha: true, color: 0x9088a8, speed: [2, 6], size: [1.5, 3], life: [0.3, 0.5], a0: 0.5 });
+    if (this.grounded) g.fx.dust(this.pos, 7, 1.2, 0.5);
     this.act({
       name: "dash", dur, noGrav: true, anim: () => POSE.dash({ x: local.x, z: local.z }),
-      tick: (dt, a) => { const k = 1 - a.t / dur * 0.6; this.vel.set(dir.x * sp * k, this.flying ? dir.y * sp * k : 0, dir.z * sp * k); if (shadow && Math.random() < dt * 40) g.fx.ghost(this.av, 0x8a4bff, 0.3); },
+      tick: (dt, a) => { const k = 1 - a.t / dur * 0.6; this.vel.set(dir.x * sp * k, this.flying ? dir.y * sp * k : 0, dir.z * sp * k); if (Math.random() < dt * (shadow ? 40 : 12)) g.fx.ghost(this.av, shadow ? 0x8a4bff : this.color.getHex(), shadow ? 0.3 : 0.2); if (Math.random() < dt * 50) g.fx.burst({ pos: this.chestV(), n: 1, cell: "trace", color: 0xffffff, color2: this.color.getHex(), dir: dir.clone().negate(), spread: 0.15, speed: [20, 30], size: [3, 2], life: [0.12, 0.2], bright: 1.4, spin: 0, radius: 1.5 }); },
       onEnd: () => { this.vel.multiplyScalar(0.35); },
     });
   }
@@ -442,6 +463,7 @@ export class Fighter {
     this.act({ name: "awaken", dur: 1.1, noGrav: true, anim: (t) => ATK.roar(t), ev: [[0.15, (f) => {
       const p = f.pos.clone();
       for (let k = 0; k < 3; k++) setTimeout(() => g.fx.ring(p.clone().setY(p.y + 0.4 + k * 1.5), { color: f.auraColor.getHex(), r1: 16 + k * 6, dur: 0.7 }), k * 120);
+      g.fx.beam(p, f.auraColor.getHex(), { r: 6, height: 280, dur: 1.3, bright: 1.4 });
       g.fx.flip("anima", p.clone().setY(p.y + 4), { size: 10, tint: f.auraColor.getHex(), bright: 1.6, dur: 1 });
       g.fx.flip(f.style === "berserker" ? "tentacles" : "charged", p.clone().setY(p.y + 3), { size: 9, tint: f.auraColor.getHex(), bright: 1.4, dur: 0.9 });
       g.fx.burst({ pos: p.clone().setY(p.y + 2), n: 40, cell: "flame", color: f.auraColor.getHex(), speed: [6, 20], up: 1.4, size: [3, 0.5], life: [0.5, 1], bright: 1.8 });
@@ -481,8 +503,23 @@ export class Fighter {
     else if (this.flying && hs > 18 && !a) { const pitch = clamp(-this.vel.y / 60, -0.8, 0.8); r.rotation.set(pitch, this.yaw, 0, "YXZ"); }
     else { this._spin = 0; r.rotation.set(0, this.yaw, 0, "YXZ"); }
     av.update(dt, hs, this.vel.y);
+    // trails + shield
+    const g = this.game, cam = g.camera.position, hide = this.invisible > 0;
+    const atk = !!a && !["dash", "counterStance", "awaken", "whiff"].includes(a.name) && !hide;
+    if (atk) r.updateMatrixWorld(true);
+    this.trL.update(dt, av.hand(-1, _t), atk, cam, 1.5); this.trR.update(dt, av.hand(1, _t), atk, cam, 1.5);
+    const sp3 = this.vel.length(), fast = (this.tumble || this.ko) && sp3 > 38;
+    const bodyEmit = !hide && (fast || (this.flying && sp3 > 24) || (a && ["dash", "meteor", "skyfall", "charge", "phantom", "slam", "cata"].includes(a.name)));
+    this.trB.setColor(fast ? 0xdcdcff : this.awakened ? this.auraColor : this.color);
+    this.trB.width = fast ? 0.8 : this.flying ? (this.awakened ? 1.3 : 0.95) : 0.9;
+    this.trB.life = this.flying ? 0.3 : 0.4;
+    this.trB.update(dt, this.chestV(_t), bodyEmit, cam, fast ? 1.1 : 1.7);
+    const sh = this.shield, u = sh.material.uniforms;
+    sh.visible = this.blocking && !this.ko && !hide;
+    if (sh.visible) { sh.position.copy(this.pos).setY(this.pos.y + 2.7); u.uT.value += dt; u.uK.value = Math.max(0, u.uK.value - dt * 4); sh.scale.setScalar(1 + u.uK.value * 0.12 + (this.blockHP < 35 ? Math.sin(g.time * 30) * 0.02 : 0)); u.uColor.value.copy(this.blockHP < 35 ? _red : this.color); }
   }
 }
+const _t = new THREE.Vector3(), _red = new THREE.Color(0xff3b4e);
 
 // ======================================================================
 // Move helpers
@@ -551,6 +588,7 @@ const MOVES = {
       for (let k = 0; k < 5; k++) g.fx.bolt(p, ff.front(16 + Math.random() * 10, 3).addScaledVector(ff.right(V()), rand(-8, 8)).setY(ff.pos.y + rand(1, 6)), { color: 0xcfe8ff, dur: 0.22 });
       g.fx.burst({ pos: ff.front(4, 0.5), n: 30, cell: "smoke", alpha: true, color: 0xb0b0c8, color2: 0x404058, dir: fw, spread: 0.5, speed: [15, 40], size: [3, 7], life: [0.5, 1.0], a0: 0.6 });
       g.fx.light(p, 0xbfe6ff, 100, 0.3, 50);
+      if (g.destruct) { g.destruct.blast(ff.front(10, 3), 11, 48, fw); g.destruct.blast(ff.front(22, 3), 13, 40, fw); }
       for (const e of ff.enemies()) {
         _a.subVectors(e.pos, ff.pos); const d = _a.length(); _a.y = 0; _a.normalize();
         if (d < 28 && fw.dot(_a) > 0.45 && Math.abs(e.pos.y - ff.pos.y) < 10) ff.applyHit(e, { dmg: 9 * (1 - d / 60), heavy: true, guardBreak: d < 10, stun: 1.2, kb: _a.clone().multiplyScalar(52 * (1 - d / 50)).setY(14) });

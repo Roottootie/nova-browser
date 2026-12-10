@@ -4,10 +4,10 @@ export const asset = (p) => (typeof window !== "undefined" && window.__BG_ASSETS
 // Neon Battlegrounds — static data: fighting styles, graphics presets, avatar options.
 
 export const GRAPHICS = {
-  low:    { label: "Low",    map: "map_low",    scale: 0.7,  bloom: false, shadows: 0,    particles: 0.4, fog: 260, aa: false, light: false, distort: false, stars: 400 },
-  medium: { label: "Medium", map: "map_medium", scale: 1.0,  bloom: true,  shadows: 0,    particles: 0.7, fog: 420, aa: false, light: false, distort: false, stars: 900 },
-  high:   { label: "High",   map: "map_high",   scale: 1.25, bloom: true,  shadows: 1024, particles: 1.0, fog: 620, aa: true,  light: true,  distort: false, stars: 1500 },
-  ultra:  { label: "Ultra",  map: "map_high",   scale: 2.0,  bloom: true,  shadows: 2048, particles: 1.4, fog: 800, aa: true,  light: true,  distort: true,  stars: 2500 },
+  low:    { label: "Low",    map: "map_low",    scale: 0.7,  bloom: false, shadows: 0,    particles: 0.4, fog: 1100, aa: false, light: false, distort: false, stars: 400 },
+  medium: { label: "Medium", map: "map_medium", scale: 1.0,  bloom: true,  shadows: 0,    particles: 0.7, fog: 1400, aa: false, light: false, distort: false, stars: 900 },
+  high:   { label: "High",   map: "map_high",   scale: 1.25, bloom: true,  shadows: 1024, particles: 1.0, fog: 1800, aa: true,  light: true,  distort: false, stars: 1500 },
+  ultra:  { label: "Ultra",  map: "map_high",   scale: 2.0,  bloom: true,  shadows: 2048, particles: 1.4, fog: 2400, aa: true,  light: true,  distort: true,  stars: 2500 },
 };
 
 // key names shown in the HUD for moves 1-4

@@ -12,6 +12,7 @@ import { Sfx } from "./audio.js";
 import { Fighter, emptyInput } from "./combat.js";
 import { Brain } from "./ai.js";
 import { UI } from "./ui.js";
+import { Destruct } from "./destruct.js";
 import { Avatar, POSE } from "./avatar.js";
 
 const $ = (s) => document.querySelector(s);
@@ -42,13 +43,16 @@ class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.1;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.3, 3000);
+    this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.4, 11000);
     this.camera.position.set(ARENA.x - 30, 10, ARENA.z);
     this.world = new World(this.scene);
     this.gfxKey = this.pickGfx();
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.ui = new UI(this);
+    this.destruct = new Destruct(this);
+    this.fx.onBlast = (p, size) => { this.destruct.blast(p, size * 1.3, 25 + size * 2.5); if (size >= 7) this.destruct.rupture(p, size); };
+    this.speedCv = $("#speed"); this.speedCtx = this.speedCv.getContext("2d"); this.speedK = 0;
     this.fpsAcc = 0; this.fpsN = 0; this.fps = 60; this.autoT = 0; this.autoSteps = 0;
     // avatar preview scene
     this.avScene = new THREE.Scene();
@@ -70,7 +74,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false }, s);
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true }, s);
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
   playerName() {
@@ -128,6 +132,7 @@ class Game {
     this.fx.setQuality(this.gfx);
     this.world.buildLights(this.gfx); this.world.buildSky(this.gfx);
     await this.world.loadMap(this.gfx.map, this.gfx);
+    this.destruct.bindBars();
     this.setupPipeline();
     for (const f of this.fighters) f.av.root.traverse((o) => { if (o.isMesh) o.castShadow = this.gfx.shadows > 0; });
     this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
@@ -182,6 +187,7 @@ class Game {
   clearMatch() {
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0;
+    this.destruct.build(this.gfx, 7);
   }
 
   spawnPoint(i, n) {
@@ -241,6 +247,7 @@ class Game {
     f.reset(); f.invuln = 2; f.av.root.visible = true;
     if (this.mode.training && f.isPlayer) f.awaken = 100;
     this.fx.flip("charged", f.chestV(_v), { size: 7, tint: f.color, bright: 1.2 });
+    this.fx.beam(f.pos, f.color.getHex(), { r: 3.5, height: 200, dur: 0.9 });
   }
 
   onKO(f, killer) {
@@ -431,6 +438,7 @@ class Game {
       for (const f of this.fighters) if (f.brain && (this.state !== "ended")) f.brain.update(gdt);
       for (const f of this.fighters) f.update(gdt);
       this.separate();
+      this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.fx.update(gdt);
@@ -442,9 +450,37 @@ class Game {
     if (this.player) this.world.follow(this.player.pos); else if (this._actr) this.world.follow(this._actr);
     if (this.state === "play") this.ui.updateHud(dt);
     // screen flash
-    const fl = $("#flash"); fl.style.opacity = this.fx.flash; if (this.fx.flash > 0) fl.style.background = this.fx.flashColor;
+    const fl = $("#flash"); fl.style.opacity = this.save.flash ? this.fx.flash : this.fx.flash * 0.25; if (this.fx.flash > 0) fl.style.background = this.fx.flashColor;
+    const imp = this.save.flash && this.fx.impactT > 0 && this.state === "play"; if (imp !== this._imp) { this._imp = imp; this.canvas.style.filter = imp ? "invert(1) grayscale(1) contrast(1.8)" : ""; }
+    this.drawSpeedLines(dt);
     if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+  }
+
+  // anime speed lines when you're moving really fast
+  drawSpeedLines(dt) {
+    const P = this.player, cv = this.speedCv, g = this.speedCtx;
+    let want = 0;
+    if (P && this.state === "play") {
+      const sp = P.vel.length(), a = P.action;
+      if (P.flying) want = (sp - 45) / 70;
+      if (a && ["meteor", "skyfall", "dash", "charge", "phantom"].includes(a.name)) want = Math.max(want, a.name === "dash" ? 0.35 : 0.8);
+      if (P.tumble && sp > 50) want = Math.max(want, 0.5);
+    }
+    want = clamp(want, 0, 1);
+    this.speedK += (want - this.speedK) * Math.min(1, dt * 8);
+    const k = this.speedK;
+    if (k < 0.02) { if (this._spOn) { g.clearRect(0, 0, cv.width, cv.height); this._spOn = false; } return; }
+    this._spOn = true;
+    const W = Math.round(innerWidth / 2), H = Math.round(innerHeight / 2), cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    g.clearRect(0, 0, W, H);
+    const n = Math.round(30 + k * 50);
+    g.fillStyle = "rgba(255,255,255," + (0.18 + k * 0.35) + ")";
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r0 = R * (0.55 + Math.random() * 0.3 - k * 0.15), w = (0.004 + Math.random() * 0.01) * (0.6 + k);
+      g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 1.1, cy + Math.sin(a) * R * 1.1); g.lineTo(cx + Math.cos(a - w) * r0, cy + Math.sin(a - w) * r0); g.lineTo(cx + Math.cos(a + w) * r0, cy + Math.sin(a + w) * r0); g.fill();
+    }
   }
 
   renderAvatar(dt) {

@@ -129,6 +129,7 @@ h1, h2, h3 { margin: 0; }
 .plate i em { display: block; height: 100%; background: #ff5a6e; }
 .plate.ally i em { background: #47e06e; }
 .dmg { position: absolute; transform: translate(-50%, -50%); font: 900 italic 18px/1 system-ui; text-shadow: 0 2px 0 #000, 0 0 8px rgba(0,0,0,.6); }
+#speed { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen; }
 #vig { position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 160px rgba(255,0,30,.0); transition: box-shadow .3s; }
 
@@ -147,7 +148,7 @@ h1, h2, h3 { margin: 0; }
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="flash"></div><div id="vig"></div>
+<canvas id="speed"></canvas><div id="flash"></div><div id="vig"></div>
 
 <div id="loading" class="screen">
   <div class="title">Neon Battlegrounds</div>
@@ -216,6 +217,8 @@ h1, h2, h3 { margin: 0; }
       <div class="lbl">Camera shake</div><div class="row seg" data-k="shake" style="margin:0"></div>
       <div class="lbl">Invert camera Y</div><div class="row seg" data-k="invY" style="margin:0"></div>
       <div class="lbl">Show FPS</div><div class="row seg" data-k="fps" style="margin:0"></div>
+      <div class="lbl">Impact flashes</div><div class="row seg" data-k="flash" style="margin:0"></div>
+      <div class="note">The quick black-and-white frames on huge hits. Turn off if flashing bothers you.</div>
     </div>
   </div>
 </div>

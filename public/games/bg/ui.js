@@ -78,7 +78,7 @@ export class UI {
     const gfxSeg = () => this.seg($('#settings [data-k="gfx"]'), [["auto", "Auto"], ...Object.entries(GRAPHICS).map(([k, v]) => [k, v.label])], s.gfx, (v) => { s.gfx = v; gn.textContent = notes[v]; g.persist(); g.applyGraphics(); });
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
-    yn("shake"); yn("invY"); yn("fps");
+    yn("shake"); yn("invY"); yn("fps"); yn("flash");
     const rng = (k, mul) => { const el = $(`#settings [data-k="${k}"]`); el.value = Math.round(s[k] * mul); el.oninput = () => { s[k] = el.value / mul; g.persist(); g.applySettings(); }; };
     rng("rscale", 100); rng("sens", 10000); rng("vol", 100);
   }

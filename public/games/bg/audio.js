@@ -66,6 +66,9 @@ export class Sfx {
       case "grab": this._noise(bus, t, 0.1, 900, 400, 1, 0.5); this._tone(bus, t, 0.1, 220, 160, 0.4); break;
       case "ui": this._tone(bus, t, 0.07, 880, 1320, 0.15, "triangle"); break;
       case "uiback": this._tone(bus, t, 0.07, 660, 440, 0.15, "triangle"); break;
+      case "crumble": this._noise(bus, t, 0.6, 900 * r, 120, 0.7, 0.9, "lowpass"); for (let i = 0; i < 5; i++) this._noise(bus, t + 0.04 + Math.random() * 0.35, 0.07, 1500 + Math.random() * 1500, 500, 2, 0.35); this._tone(bus, t, 0.3, 90, 40, 0.6); break;
+      case "glass": for (let i = 0; i < 7; i++) this._tone(bus, t + Math.random() * 0.25, 0.25, 2600 + Math.random() * 3000, 1800, 0.07, "triangle"); this._noise(bus, t, 0.25, 7000, 3000, 1.5, 0.4, "highpass"); break;
+      case "sonic": this._noise(bus, t, 0.08, 2500, 900, 0.7, 0.9); this._noise(bus, t, 0.7, 700, 50, 0.5, 0.8, "lowpass"); this._tone(bus, t, 0.5, 110, 35, 0.8); break;
       case "counter": this._tone(bus, t, 0.3, 1600, 1600, 0.25, "triangle"); this._tone(bus, t, 0.3, 2400, 2400, 0.15, "sine"); break;
     }
   }
