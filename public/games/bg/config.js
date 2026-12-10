@@ -101,6 +101,7 @@ export const CREDITS = [
   ["Pixel effects: VFX Free Pack", "by CodeManu — codemanu.itch.io/vfx-free-pack"],
   ["Particles: Particle Pack", "by Kenney — kenney.nl (CC0)"],
   ["Galaxy: “Need some space?”", "by Loïc Norgeot — CC BY 4.0 (sketchfab.com/norgeotloic)"],
+  ["Earth: “Realistic Earth 8K”", "by Shady Tex — CC BY 4.0 (sketchfab.com/ShadyTex4u)"],
   ["3D engine: three.js", "MIT License"],
   ["Avatars, fighting styles, moves, aura and sounds", "made for Nova OS"],
 ];

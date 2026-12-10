@@ -16,7 +16,7 @@ import { Brain } from "./ai.js";
 import { UI } from "./ui.js";
 import { Destruct } from "./destruct.js";
 import { Net } from "./net.js";
-import { Space, SPACE_Y } from "./space.js";
+import { Space, SPACE_Y, EARTH } from "./space.js";
 import { AV } from "./config.js";
 import { Avatar, POSE } from "./avatar.js";
 
@@ -94,7 +94,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true }, s, { avatar: Object.assign({}, DEFAULT_AVATAR, s.avatar || {}) });
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto" }, s, { avatar: Object.assign({}, DEFAULT_AVATAR, s.avatar || {}) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
   playerName() {
@@ -166,9 +166,18 @@ class Game {
     this.destruct.bindBars();
     this.setupPipeline();
     this.space.build(this.gfx); this.space.captureMap(this.renderer, this.world);
+    this.applyEarth();
     for (const f of this.fighters) f.av.root.traverse((o) => { if (o.isMesh) o.castShadow = this.gfx.shadows > 0; });
     this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   }
+
+  // which Earth texture set to use in space
+  earthKey() {
+    let k = this.save.earth && EARTH[this.save.earth] ? this.save.earth : { low: "1k", medium: "1k", high: "4k", ultra: "8k", insane: "8k" }[this.gfxKey] || "4k";
+    if (k === "8k" && this.renderer.capabilities.maxTextureSize < 8192) k = "4k"; // older graphics chips can't hold 8K textures
+    return k;
+  }
+  applyEarth() { this.space.loadEarth(this.earthKey(), this.renderer); }
 
   applySettings() {
     this.sfx.setVolume(this.save.vol);
@@ -213,6 +222,7 @@ class Game {
     requestAnimationFrame((t) => this.frame(t));
     this.startAttract();
     this.ui.refreshMe();
+    setTimeout(() => this.applyEarth(), 1500); // the Earth loads quietly in the background
     if (params.get("auto") === "ffa" || params.get("auto") === "training") this.startMatch(params.get("auto"));
     else this.ui.show("menu");
   }

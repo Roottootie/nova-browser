@@ -101,6 +101,9 @@ export class UI {
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
     yn("shake"); yn("invY"); yn("fps"); yn("flash");
+    const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K textures (under 1 MB). Fastest.", "4k": "4K textures (about 12 MB, ~130 MB of graphics memory).", "8k": "4K surface with 8K clouds (about 26 MB, ~270 MB of graphics memory). Strong graphics card needed." };
+    const enEl = $("#settings .enote"); enEl.textContent = en[s.earth || "auto"];
+    this.seg($('#settings [data-k="earth"]'), [["auto", "Auto"], ["1k", "1K"], ["4k", "4K"], ["8k", "8K"]], s.earth || "auto", (v) => { s.earth = v; enEl.textContent = en[v]; g.persist(); g.applyEarth(); });
     const rng = (k, mul) => { const el = $(`#settings [data-k="${k}"]`); el.value = Math.round(s[k] * mul); el.oninput = () => { s[k] = el.value / mul; g.persist(); g.applySettings(); }; };
     rng("rscale", 100); rng("sens", 10000); rng("vol", 100);
   }
