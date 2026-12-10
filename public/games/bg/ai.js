@@ -6,8 +6,9 @@ const RANGE = {
   rush: [0, 4], upper: [0, 4], charge: [5, 16], counter: [0, 5],
   slam: [6, 26], spin: [0, 5], frenzy: [0, 4], roar: [0, 11],
   step: [5, 30], phantom: [6, 24], snare: [6, 24], veil: [8, 40],
+  blur: [0, 10], slip: [6, 38], cyclone: [0, 9], drag: [0, 4],
 };
-const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry"]);
+const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop"]);
 
 export class Brain {
   constructor(f, diff) {
@@ -41,7 +42,7 @@ export class Brain {
     I.aim.set(dx, dy + 1, dz).normalize();
 
     // react to incoming attacks with a block / dodge
-    const ta = t.action, threatened = ta && ATTACKS.has(ta.name) && d3 < (ta.name === "meteor" || ta.name === "charge" || ta.name === "phantom" ? 25 : 6);
+    const ta = t.action, threatened = ta && ATTACKS.has(ta.name) && d3 < (ta.name === "meteor" || ta.name === "charge" || ta.name === "phantom" || ta.name === "slip" ? 25 : ta.name === "cyclone" ? 12 : 6);
     if (threatened && this.blockT <= 0 && ta.t > D.react * 0.4) {
       this.blockT = 0.3 + Math.random() * 0.3;
       const r = Math.random();

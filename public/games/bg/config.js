@@ -58,6 +58,17 @@ export const STYLES = {
     ],
     awaken: { name: "Eclipse", ult: "Thousand Cuts", desc: "Shadow clones copy your M1s. Ult: slash everyone near you from every angle." },
   },
+  speedster: {
+    name: "Speedster", color: "#ffd23b", glow: 0xffc21a, tag: "Too fast to hit. Too fast to see.",
+    passive: "Runs at blinding speed and builds Momentum the longer you sprint. At full Momentum you can run straight up mountains.",
+    moves: [
+      { id: "blur",    name: "Blur Barrage",  cd: 7,  desc: "Zip around them, hitting from every side (blocking won't save them), then launch them up." },
+      { id: "slip",    name: "Slipstream",    cd: 8,  desc: "Streak forward leaving a lightning trail. Everyone you passed gets struck a moment later." },
+      { id: "cyclone", name: "Cyclone Lap",   cd: 11, desc: "Run circles so fast you make a tornado that sucks enemies in and throws them skyward." },
+      { id: "drag",    name: "Friction Burn", cd: 13, desc: "Grab them and drag them across the ground at full speed, digging a trench, then fling them." },
+    ],
+    awaken: { name: "Overdrive", ult: "Frozen Second", desc: "Even faster, cooldowns recharge 50% faster and dashes barely cool down. Ult: freeze time for everyone near you, hit them a few dozen times, then let time restart." },
+  },
 };
 export const STYLE_IDS = Object.keys(STYLES);
 

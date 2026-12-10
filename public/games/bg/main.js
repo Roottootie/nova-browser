@@ -40,7 +40,7 @@ class Game {
     this.canvas = $("#c");
     this.save = this.load();
     this.sfx = new Sfx(); this.sfx.setVolume(this.save.vol);
-    this.state = "loading"; this.time = 0; this.fighters = []; this.projectiles = []; this.mood = 0; this.moodV = 0;
+    this.state = "loading"; this.time = 0; this.fighters = []; this.projectiles = []; this.mood = 0; this.moodV = 0; this.timeStop = 0;
     this.player = null; this.mode = { name: "", respawn: true }; this.lockTarget = null;
     this.touch = matchMedia("(pointer: coarse)").matches || params.has("touch");
     this.ctl = { yaw: Math.PI / 2, pitch: 0.28, dist: 16, locked: false, rmb: false, keys: new Set(), m1Held: false, pressed: new Set() };
@@ -231,7 +231,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0;
+    this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
   }
@@ -253,7 +253,7 @@ class Game {
   botSet(n, diff, dummy) {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < n; i++) {
-      const style = dummy ? STYLE_IDS[i % 4] : STYLE_IDS[(Math.random() * 4) | 0];
+      const forced = params.get("bots"), style = STYLE_IDS.includes(forced) ? forced : dummy ? STYLE_IDS[i % STYLE_IDS.length] : STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0];
       const av = randomAvatar((Math.random() * 1e9) | 0);
       this.addFighter({ name: dummy ? "Dummy " + (i + 1) : names[i % names.length], style, avatar: av, bot: dummy ? null : DIFFICULTY[diff], diff: dummy ? null : diff, dummy }, i + 1, n + 1);
     }
@@ -332,7 +332,7 @@ class Game {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < cnt; i++) {
       if (this.fighterByKey(n.id + "." + (i + 1))) continue;
-      const f = this.addFighter({ name: "Bot " + names[i], style: STYLE_IDS[(Math.random() * 4) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
+      const f = this.addFighter({ name: "Bot " + names[i], style: STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
       n.send({ t: "e", d: n.spawnInfo(f) });
     }
   }
@@ -431,7 +431,7 @@ class Game {
     const dummies = this.fighters.filter((f) => f.dummy);
     if (dummies.length >= 6) { const old = dummies[0]; old.dispose(); this.fighters.splice(this.fighters.indexOf(old), 1); }
     const P = this.player, p = P.front(9, 0);
-    const f = new Fighter(this, { name: "Dummy", style: STYLE_IDS[(Math.random() * 4) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), dummy: true });
+    const f = new Fighter(this, { name: "Dummy", style: STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), dummy: true });
     f.pos.set(p.x, P.pos.y > SPACE_Y ? P.pos.y : this.world.height(p.x, p.z), p.z); f.faceTo(P.pos);
     this.fighters.push(f); f.animate(0.016);
     this.fx.beam(f.pos, 0x9fd8ff, { r: 3, height: 120, dur: 0.6 });
@@ -643,6 +643,8 @@ class Game {
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
+      if (this.timeStop > 0) this.timeStop = Math.max(0, this.timeStop - gdt);
+      this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
       this.fx.update(gdt);
       this.autoTune(dt);
       if (this.net && this.mode.online) this.net.tick(dt, this.fighters.filter((f) => !f.remote && f.key));
@@ -657,7 +659,8 @@ class Game {
     if (this.state === "play") this.ui.updateHud(dt);
     // screen flash
     const fl = $("#flash"); fl.style.opacity = this.save.flash ? this.fx.flash : this.fx.flash * 0.25; if (this.fx.flash > 0) fl.style.background = this.fx.flashColor;
-    const imp = this.save.flash && this.fx.impactT > 0 && this.state === "play"; if (imp !== this._imp) { this._imp = imp; this.canvas.style.filter = imp ? "invert(1) grayscale(1) contrast(1.8)" : ""; }
+    const imp = this.save.flash && this.fx.impactT > 0 && this.state === "play" ? 1 : this.timeStop > 0 && this.state === "play" ? 2 : 0;
+    if (imp !== this._imp) { this._imp = imp; this.canvas.style.filter = imp === 1 ? "invert(1) grayscale(1) contrast(1.8)" : imp === 2 ? "saturate(0.25) contrast(1.15)" : ""; }
     this.drawSpeedLines(dt);
     if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
     if (this.aoPass) { this.aoCam.copy(this.camera); this.aoCam.layers.set(0); }
@@ -671,7 +674,8 @@ class Game {
     if (P && this.state === "play") {
       const sp = P.vel.length(), a = P.action;
       if (P.flying) want = (sp - 45) / 70;
-      if (a && ["meteor", "skyfall", "dash", "charge", "phantom"].includes(a.name)) want = Math.max(want, a.name === "dash" ? 0.35 : 0.8);
+      if (a && ["meteor", "skyfall", "dash", "charge", "phantom", "slip", "drag"].includes(a.name)) want = Math.max(want, a.name === "dash" ? 0.35 : 0.8);
+      if (P.style === "speedster" && !P.flying && P.momentum > 0.3) want = Math.max(want, (Math.hypot(P.vel.x, P.vel.z) - 30) / 45);
       if (P.tumble && sp > 50) want = Math.max(want, 0.5);
     }
     want = clamp(want, 0, 1);

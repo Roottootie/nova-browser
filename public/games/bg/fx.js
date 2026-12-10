@@ -328,14 +328,14 @@ export class FX {
   }
 
   // ---------- afterimage of an avatar ----------
-  ghost(avatar, color = 0x8a4bff, dur = 0.45) {
+  ghost(avatar, color = 0x8a4bff, dur = 0.45, op = 0.55) {
     if (this.ghosts.length > 14 * Math.max(0.5, this.q)) { const g = this.ghosts.shift(); this.scene.remove(g.group); g.mat.dispose(); }
-    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.4), transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.4), transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false });
     const group = new THREE.Group();
     avatar.root.updateMatrixWorld(true);
     avatar.root.traverse((o) => { if (o.isMesh) { const g = new THREE.Mesh(o.geometry, mat); g.matrixAutoUpdate = false; g.matrix.copy(o.matrixWorld); group.add(g); } });
     this.scene.add(group);
-    this.ghosts.push({ group, mat, t: 0, dur });
+    this.ghosts.push({ group, mat, t: 0, dur, op });
   }
 
   // ---------- aura (rebuilt from scratch: rising flames, smoke, energy orbs, sparks, whirl, light) ----------
@@ -454,6 +454,7 @@ export class FX {
   kaboom(pos, size = 10) { this.flip("kaboom", pos, { size, normal: true, bright: 1, dur: 0.9 }); }
 
   update(dt) {
+    const real = dt, slow = dt * (this.timeScale ?? 1); // sparks and lightning hang in the air during a frozen second
     const camQ = this.camera.quaternion;
     for (let i = this.flips.length - 1; i >= 0; i--) {
       const f = this.flips[i]; f.t += dt;
@@ -472,14 +473,14 @@ export class FX {
       r.mesh.material.uniforms.uOpacity.value = 1 - p; r.mesh.material.uniforms.uWidth.value = 0.22 * (1 - p) + 0.03;
     }
     for (let i = this.bolts.length - 1; i >= 0; i--) {
-      const b = this.bolts[i]; b.t += dt;
+      const b = this.bolts[i]; b.t += slow;
       if (b.t >= b.dur) { this.scene.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh.material.dispose(); this.bolts.splice(i, 1); continue; }
       b.mesh.material.opacity = 1 - b.t / b.dur;
     }
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i]; g.t += dt;
       if (g.t >= g.dur) { this.scene.remove(g.group); g.mat.dispose(); this.ghosts.splice(i, 1); continue; }
-      g.mat.opacity = 0.55 * (1 - g.t / g.dur);
+      g.mat.opacity = g.op * (1 - g.t / g.dur);
     }
     for (let i = this.decals.length - 1; i >= 0; i--) {
       const d = this.decals[i]; d.t += dt;
@@ -506,7 +507,7 @@ export class FX {
       }
       this.rocks.count = n; this.rocks.instanceMatrix.needsUpdate = true;
     }
-    if (this.add) { this.add.update(dt); this.alpha.update(dt); }
+    if (this.add) { this.add.update(slow); this.alpha.update(slow); }
     for (let i = this.beams.length - 1; i >= 0; i--) {
       const b = this.beams[i]; b.t += dt; const p = b.t / b.dur;
       if (p >= 1) { this.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); continue; }

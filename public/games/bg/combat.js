@@ -1,4 +1,4 @@
-// Neon Battlegrounds — fighters, physics, hits, and every move for the four styles.
+// Neon Battlegrounds — fighters, physics, hits, and every move for all five styles.
 import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp } from "./avatar.js";
 import { STYLES } from "./config.js";
@@ -43,6 +43,7 @@ export class Fighter {
     this.action = null; this.stun = 0; this.tumble = false; this.tumbleT = 0; this.blocking = false; this.blockHP = 100;
     this.flying = false; this.grabbedBy = null; this.grabbing = null; this.ko = false; this.koT = 0;
     this.invuln = 0; this.invisible = 0; this.critNext = false; this.superArmor = 0; this.dmgBuff = 0; this.counterT = 0;
+    this.runT = 0; this.momentum = 0; this.frozen = 0;
     this.combo = 0; this.comboT = 0; this.lastJumpP = -9; this.airTime = 0; this.lastHitBy = null; this.getUpT = 0;
     this.vel.set(0, 0, 0); this.av.root.visible = true;
   }
@@ -106,8 +107,10 @@ export class Fighter {
   update(dt) {
     if (this.remote) return this.remoteUpdate(dt);
     const g = this.game, I = this.in;
+    if (this.frozen > 0) { this.frozen -= dt; return; } // caught in a Speedster's frozen second
     // timers
-    for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt);
+    const cdr = this.style === "speedster" && this.awakened ? 1.5 : 1; // Overdrive recharges faster
+    for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt * cdr);
     this.dashCd = Math.max(0, this.dashCd - dt); this.m1Cd = Math.max(0, this.m1Cd - dt); this.m1T += dt;
     this.invuln = Math.max(0, this.invuln - dt); this.superArmor = Math.max(0, this.superArmor - dt); this.dmgBuff = Math.max(0, this.dmgBuff - dt);
     this.counterT = Math.max(0, this.counterT - dt); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
@@ -147,9 +150,14 @@ export class Fighter {
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
       let sp = this.flying ? (this.awakened ? 115 : 80) : 19;
+      const mv = Math.hypot(I.mx, I.mz);
+      if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
+        this.runT = mv > 0.5 && !this.blocking ? this.runT + dt : Math.max(0, this.runT - dt * 3);
+        const m = clamp((this.runT - 0.25) / 1.2, 0, 1); this.momentum = m * m * (3 - 2 * m);
+        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1);
+      }
       if (this.blocking) sp *= 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
-      const mv = Math.hypot(I.mx, I.mz);
       let hk = 1, ty = 0;
       if (this.flying) {
         // hold forward to build up to a hypersonic boost
@@ -171,6 +179,7 @@ export class Fighter {
       if (I.faceYaw != null && (this.blocking || I.shiftLock)) this.yaw += angDiff(this.yaw, I.faceYaw) * Math.min(1, dt * 18);
       else if (mv > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(I.mx, I.mz)) * Math.min(1, dt * 12);
     } else if (this.stun > 0 || this.tumble) {
+      this.runT = 0; this.momentum = 0;
       const k = Math.min(1, dt * (this.grounded ? 6 : 0.4));
       if (!this.tumble) { this.vel.x -= this.vel.x * k; this.vel.z -= this.vel.z * k; }
     }
@@ -187,13 +196,41 @@ export class Fighter {
     }
     if (this.grabbing && (this.grabbing.ko || this.grabbing.grabbedBy !== this)) this.grabbing = null;
     if (this.grabbing && !this.action) { const t = this.grabbing; t.grabbedBy = null; this.grabbing = null; t.stun = 0.3; t.vel.set(0, 5, 0); }
-    if (this.grabbing) { const t = this.grabbing; t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
+    if (this.grabbing) { const t = this.grabbing; if (this.action && this.action.holdLow) this.holdLow(t); else { t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; } t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
 
     this.physics(dt);
+    if (this.grabbing && this.action && this.action.holdLow) this.holdLow(this.grabbing); // after moving, so a fast drag doesn't run past them
     const hs = Math.hypot(this.vel.x, this.vel.z);
     if (this.flying && !this.ko && !this.tumble) g.fx.flyFX(this, dt, this.vel.length());
     else if (this.grounded && hs > 9 && !this.tumble && !this.ko && g.isNear(this.pos, 110)) { this._stepT = (this._stepT || 0) - dt; if (this._stepT <= 0) { this._stepT = 0.27; g.fx.dust(this.pos, 2, 0.75, 0.28); } }
+    if (this.style === "speedster") this.sprintFX(dt, hs);
     this.animate(dt);
+  }
+
+  // dragged victims are held down at your feet, scraping along the ground
+  holdLow(t) { this.front(2.4, 0, t.pos); t.pos.y = this.game.world.height(t.pos.x, t.pos.z) + 0.3; }
+
+  // Speedster running: lightning crackling off the heels, afterimages, and a sonic boom at full speed
+  sprintFX(dt, hs) {
+    const g = this.game, m = this.momentum || 0;
+    if (m < 0.25 || hs < 28 || this.flying || this.ko || this.tumble || this.invisible > 0 || !g.isNear(this.pos, 160)) { if (m < 0.5) this._boomed = false; return; }
+    const back = _c.set(-this.vel.x / hs, 0, -this.vel.z / hs);
+    this._sprT = (this._sprT || 0) - dt;
+    if (this._sprT <= 0) {
+      this._sprT = 0.045 / (0.5 + m);
+      const a = V().copy(this.pos).addScaledVector(back, 0.6); a.y += rand(0.4, 3.4);
+      const b = a.clone().addScaledVector(back, rand(3, 6 + m * 5)).add(V().set(rand(-1, 1), rand(-0.8, 1), rand(-1, 1)));
+      g.fx.bolt(a, b, { color: this.awakened ? 0xfff2a0 : 0xffd040, width: 0.07 + m * 0.05, dur: 0.14, segs: 5, jag: 0.5 });
+      g.fx.burst({ pos: this.pos, n: 2, cell: "spark", color: 0xffffff, color2: 0xffb020, dir: back.clone().setY(0.5), spread: 0.6, speed: [6, 16], size: [1.2, 0.2], life: [0.1, 0.25], bright: 2 });
+    }
+    if (m > 0.6) { this._ghT = (this._ghT || 0) - dt; if (this._ghT <= 0) { this._ghT = this.awakened ? 0.06 : 0.1; g.fx.ghost(this.av, 0xffc21a, 0.16, 0.22); } }
+    if (m > 0.97 && !this._boomed) {
+      this._boomed = true;
+      g.fx.ring(this.chestV(V()), { color: 0xfff0c0, r1: 9, normal: back.clone().negate(), dur: 0.35, width: 0.12 });
+      g.fx.burst({ pos: this.pos, n: 14, cell: "smoke", alpha: true, color: 0xa8a0b8, ring: 0.2, speed: [8, 18], size: [2, 4], life: [0.4, 0.8], a0: 0.5 });
+      g.sfx3("sonic", this.pos); if (this.isPlayer) g.fx.fovKick = 6;
+    }
+    if (m < 0.5) this._boomed = false;
   }
 
   // ---------------- online: mirror another player's fighter ----------------
@@ -241,7 +278,8 @@ export class Fighter {
     if (s && !(this.grabbedBy && !this.grabbedBy.remote)) { this.pos.copy(s.p); this.vel.copy(s.v); this.yaw = s.yaw; }
     if (this.grabbing && (this.grabbing.ko || this.grabbing.grabbedBy !== this)) this.grabbing = null;
     if (this.grabbing && !this.action) { this.grabbing.grabbedBy = null; this.grabbing = null; }
-    if (this.grabbing && !this.grabbing.remote) { const t = this.grabbing; this.av.root.updateMatrixWorld(true); t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
+    if (this.grabbing && !this.grabbing.remote) { const t = this.grabbing; this.av.root.updateMatrixWorld(true); if (this.action && this.action.holdLow) this.holdLow(t); else { t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; } t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
+    if (this.style === "speedster") { const hs2 = Math.hypot(this.vel.x, this.vel.z); this.momentum = this.grounded && hs2 > 30 ? Math.min(1, (hs2 - 28) / 40) : 0; this.sprintFX(dt, hs2); }
     if (this.awakened && !this.invisible && !this.ko) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
     const hs = Math.hypot(this.vel.x, this.vel.z);
     if (this.flying && !this.ko && !this.tumble) g.fx.flyFX(this, dt, this.vel.length());
@@ -299,10 +337,13 @@ export class Fighter {
     // steep terrain acts as a wall
     const run = Math.hypot(nx - this.pos.x, nz - this.pos.z) + 1e-4;
     const wall = () => hNew > ny + 0.6 && (hNew - Math.max(hCur, this.pos.y)) / run > 1.4;
-    if (wall() && hSpeed > 48 && (this.flying || (a && ["meteor", "skyfall", "charge", "dash", "phantom"].includes(a.name)) || ((this.tumble || this.ko) && hSpeed > 70))) {
+    if (wall() && hSpeed > 48 && (this.flying || (a && ["meteor", "skyfall", "charge", "dash", "phantom", "slip", "drag"].includes(a.name)) || ((this.tumble || this.ko) && hSpeed > 70))) {
       this.plow(nx, nz, ny, hSpeed); hNew = gnd(nx, nz, ny); // smash straight through the mountain
     }
-    if (wall()) {
+    // a Speedster at full Momentum runs straight up the slope instead of stopping
+    const climb = this.style === "speedster" && this.momentum > 0.55 && hSpeed > 28 && !this.tumble && !this.ko && !this.flying && this.stun <= 0 && !(a && a.lockMove);
+    if (climb && wall()) { this._climbT = 0.15; if (Math.random() < dt * 25) g.fx.burst({ pos: this.pos, n: 2, cell: "smoke", alpha: true, color: 0x8a86a0, speed: [3, 8], size: [1.5, 3], life: [0.3, 0.6], a0: 0.5 }); }
+    else if (wall()) {
       if ((this.tumble || this.ko) && hSpeed > 30) this.wallSlam(hSpeed);
       const hx = w.height(nx, this.pos.z), hz = w.height(this.pos.x, nz);
       if (hx <= ny + 0.6 || (hx - this.pos.y) / Math.abs(nx - this.pos.x + 1e-4) < 1.4) { nz = this.pos.z; this.vel.z *= 0.3; }
@@ -475,7 +516,7 @@ export class Fighter {
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
-    g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
+    if (s.quiet) g.fx.burst({ pos: p, n: 4, cell: "spark", color: 0xffffff, color2: s.color ?? this.color.getHex(), speed: [6, 14], size: [1.4, 0.2], life: [0.12, 0.25], bright: 1.6 }); else g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
     if (s.fx) s.fx(p, t);
     g.sfx3(s.sound || (s.heavy ? "heavy" : "hit"), p);
     if (t.ko) { t.vel.copy(s.kb || _c.set(0, 15, 0)).multiplyScalar(1.2); if (t.vel.y < 15) t.vel.y = 15; return true; }
@@ -517,7 +558,7 @@ export class Fighter {
     if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
-    g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
+    if (s.quiet) g.fx.burst({ pos: p, n: 4, cell: "spark", color: 0xffffff, color2: s.color ?? this.color.getHex(), speed: [6, 14], size: [1.4, 0.2], life: [0.12, 0.25], bright: 1.6 }); else g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
     if (s.fx) s.fx(p, t);
     g.sfx3(s.sound || (s.heavy ? "heavy" : "hit"), p);
     g.ui.dmgNumber(t.chestV(V()).setY(t.pos.y + 5.5), Math.round(dmg * 10) / 10, this.isPlayer ? "#ffd23b" : "#fff");
@@ -590,13 +631,13 @@ export class Fighter {
 
   dash(force) {
     const g = this.game, I = this.in;
-    const shadow = this.style === "shadow";
-    this.dashCd = shadow ? 1.3 : 1.8;
+    const shadow = this.style === "shadow", speedy = this.style === "speedster";
+    this.dashCd = shadow ? 1.3 : speedy ? (this.awakened ? 0.45 : 1.1) : 1.8;
     const dir = Math.hypot(I.mx, I.mz) > 0.1 ? V().set(I.mx, 0, I.mz).normalize() : this.fwd(V());
     if (this.flying && I.aim) dir.copy(I.aim).normalize();
     if (force) dir.set(force[0], force[1], force[2]);
     else this.emit({ k: "da", d: [dir.x, dir.y, dir.z].map((v) => Math.round(v * 100) / 100) });
-    const sp = shadow ? 78 : 60, dur = 0.26;
+    const sp = shadow ? 78 : speedy ? 88 : 60, dur = 0.26;
     const local = V().set(dir.dot(this.right(_a)) * -1, 0, dir.dot(this.fwd(_b)));
     this.invuln = Math.max(this.invuln, 0.14);
     g.sfx3("dash", this.pos);
@@ -604,7 +645,7 @@ export class Fighter {
     if (this.grounded) g.fx.dust(this.pos, 7, 1.2, 0.5);
     this.act({
       name: "dash", dur, noGrav: true, anim: () => POSE.dash({ x: local.x, z: local.z }),
-      tick: (dt, a) => { const k = 1 - a.t / dur * 0.6; this.vel.set(dir.x * sp * k, this.flying ? dir.y * sp * k : 0, dir.z * sp * k); if (Math.random() < dt * (shadow ? 40 : 12)) g.fx.ghost(this.av, shadow ? 0x8a4bff : this.color.getHex(), shadow ? 0.3 : 0.2); if (Math.random() < dt * 50) g.fx.burst({ pos: this.chestV(), n: 1, cell: "trace", color: 0xffffff, color2: this.color.getHex(), dir: dir.clone().negate(), spread: 0.15, speed: [20, 30], size: [3, 2], life: [0.12, 0.2], bright: 1.4, spin: 0, radius: 1.5 }); },
+      tick: (dt, a) => { const k = 1 - a.t / dur * 0.6; this.vel.set(dir.x * sp * k, this.flying ? dir.y * sp * k : 0, dir.z * sp * k); if (Math.random() < dt * (shadow || speedy ? 40 : 12)) g.fx.ghost(this.av, shadow ? 0x8a4bff : this.color.getHex(), shadow ? 0.3 : 0.2); if (Math.random() < dt * 50) g.fx.burst({ pos: this.chestV(), n: 1, cell: "trace", color: 0xffffff, color2: this.color.getHex(), dir: dir.clone().negate(), spread: 0.15, speed: [20, 30], size: [3, 2], life: [0.12, 0.2], bright: 1.4, spin: 0, radius: 1.5 }); },
       onEnd: () => { this.vel.multiplyScalar(0.35); },
     });
   }
@@ -654,7 +695,7 @@ export class Fighter {
     else if (this.blocking) pose = POSE.block();
     else if (this.flying) pose = hs > 18 ? POSE.fly(t) : POSE.hover(t);
     else if (!this.grounded) pose = POSE.air(this.vel.y);
-    else if (hs > 2) pose = POSE.run(t, Math.min(1.3, hs / 19));
+    else if (hs > 2) { pose = POSE.run(t, Math.min(this.style === "speedster" ? 2.4 : 1.3, hs / 19)); if (hs > 30) pose.bx = Math.min(0.75, 0.22 + (hs - 30) * 0.012); }
     else pose = this.m1T < 2 || this.combo ? POSE.fight(t) : POSE.idle(t);
     av.blend(pose, k);
     // tumble / KO spin
@@ -670,7 +711,7 @@ export class Fighter {
     if (atk) r.updateMatrixWorld(true);
     this.trL.update(dt, av.hand(-1, _t), atk, cam, 1.5); this.trR.update(dt, av.hand(1, _t), atk, cam, 1.5);
     const sp3 = this.vel.length(), fast = (this.tumble || this.ko) && sp3 > 38;
-    const bodyEmit = !hide && (fast || (this.flying && sp3 > 24) || (a && ["dash", "meteor", "skyfall", "charge", "phantom", "slam", "cata"].includes(a.name)));
+    const bodyEmit = !hide && (fast || (this.flying && sp3 > 24) || (this.style === "speedster" && this.momentum > 0.3 && hs > 28) || (a && ["dash", "meteor", "skyfall", "charge", "phantom", "slam", "cata", "slip", "blur", "cyclone", "drag", "timestop"].includes(a.name)));
     this.trB.setColor(fast ? 0xdcdcff : this.awakened ? this.auraColor : this.color);
     this.trB.width = fast ? 0.8 : this.flying ? (this.awakened ? 1.3 : 0.95) : 0.9;
     this.trB.life = this.flying ? 0.3 : 0.4;
@@ -936,6 +977,127 @@ const MOVES = {
     f.invisible = 3; f.critNext = true; f.av.root.visible = false;
     if (f.isPlayer) g.ui.toast("Invisible — next hit is a critical");
     return true;
+  },  // ------------------------- SPEEDSTER -------------------------
+  blur(f) {
+    const g = f.game, t = f.nearestEnemy(13);
+    g.sfx3("whoosh", f.pos);
+    if (!t) { // nobody close: a quick forward flurry
+      f.aimAtTarget(10);
+      const ev = [];
+      for (let k = 0; k < 5; k++) ev.push([0.05 + k * 0.07, (ff) => ff.hitSphere(ff.front(2.8), 2.4, { dmg: 1.5, stun: 0.5, kb: ff.fwd(V()).multiplyScalar(4), magnet: true }, new Set())]);
+      f.act({ name: "blur", dur: 0.45, anim: (u, a) => ATK.barrage(a.t), tick: () => { f.fwd(_a); f.vel.x = _a.x * 30; f.vel.z = _a.z * 30; }, ev });
+      return;
+    }
+    const N = 9, step = 0.085, ev = [];
+    let ang = Math.atan2(f.pos.x - t.pos.x, f.pos.z - t.pos.z);
+    f.invuln = Math.max(f.invuln, 0.3);
+    for (let k = 0; k < N; k++) ev.push([0.04 + k * step, (ff) => {
+      if (t.ko) return;
+      ang += 2.2 + rand(-0.35, 0.35); // circle around and hit from a new side each time
+      const from = ff.chestV(V());
+      g.fx.ghost(ff.av, 0xffc21a, 0.25);
+      ff.pos.set(t.pos.x + Math.sin(ang) * 2.5, 0, t.pos.z + Math.cos(ang) * 2.5);
+      ff.pos.y = Math.max(t.pos.y, g.world.height(ff.pos.x, ff.pos.z)); ff.faceTo(t.pos);
+      g.fx.bolt(from, ff.chestV(V()), { color: 0xffe070, width: 0.1, dur: 0.16, segs: 5 });
+      if (!t.remote && !ff.remote) t.vel.set(0, t.grounded ? 0 : 2, 0);
+      ff.applyHit(t, { dmg: 1.5, stun: 0.7, kb: V().set(0, t.grounded ? 0 : 3, 0), sound: k % 3 ? "hit" : "heavy" });
+    }]);
+    ev.push([0.04 + N * step + 0.05, (ff) => {
+      if (t.ko) return;
+      ff.faceTo(t.pos);
+      ff.applyHit(t, { dmg: 6, heavy: true, stun: 1, kb: kbFrom(ff, 12, 52), fx: (p) => { g.fx.flip("wheel", p, { size: 7, tint: 0xffd040, bright: 1.2 }); g.fx.ring(p, { color: 0xffe070, r1: 7 }); } });
+    }]);
+    f.act({ name: "blur", dur: 1.05, noGrav: true, anim: (u, a) => (a.fired % 2 ? ATK.jab((a.t / step) % 1, 1) : ATK.kick((a.t / step) % 1)), tick: () => f.vel.set(0, 0, 0), ev });
+  },
+  slip(f) {
+    const g = f.game;
+    f.aimAtTarget(40);
+    const dir = f.fwd(V());
+    if (f.flying && f.in.aim && !f.remote) dir.copy(f.in.aim).normalize();
+    const pts = [f.chestV(V())], crossed = new Set();
+    f.invuln = Math.max(f.invuln, 0.4);
+    g.sfx3("dash", f.pos);
+    g.fx.flip("hyper", f.chestV(V()), { size: 8, tint: 0xffd040, dur: 0.3, rot: Math.atan2(dir.x, dir.z) });
+    f.act({ name: "slip", dur: 0.9, noGrav: true, anim: (u, a) => (a.t < 0.32 ? POSE.dash({ x: 0, z: 1 }) : ATK.point()), tick: (dt, a) => {
+      if (a.t < 0.32) {
+        f.vel.copy(dir).multiplyScalar(150); f.yaw = Math.atan2(dir.x, dir.z);
+        const p = f.chestV(V()), last = pts[pts.length - 1];
+        if (p.distanceTo(last) > 3) { g.fx.bolt(last, p, { color: 0xffe070, width: 0.12, dur: 0.6, segs: 4, jag: 0.5 }); pts.push(p); }
+        if (Math.random() < dt * 40) g.fx.ghost(f.av, 0xffc21a, 0.3);
+        for (const e of f.enemies()) if (e.chestV(_a).distanceTo(p) < 3.8) crossed.add(e);
+      } else f.vel.multiplyScalar(0.7);
+    }, ev: [[0.5, (ff) => {
+      g.sfx3("zap", ff.pos);
+      for (let i = 1; i < pts.length; i++) g.fx.bolt(pts[i - 1], pts[i], { color: 0xfff2a0, width: 0.3, dur: 0.3, segs: 5, jag: 0.9 });
+      g.fx.light(ff.chestV(V()), 0xffe070, 80, 0.3, 60);
+      const fl = dir.clone().setY(0).normalize();
+      for (const e of crossed) {
+        if (e.ko) continue;
+        const p = e.chestV(V());
+        g.fx.bolt(p.clone().setY(p.y + 16), p, { color: 0xfff2a0, width: 0.35, dur: 0.25 });
+        g.fx.flip("smallhit", p, { size: 7, tint: 0xffd040 });
+        ff.applyHit(e, { dmg: 10, heavy: true, stun: 1.1, guardBreak: true, kb: fl.clone().multiplyScalar(14).setY(34), sound: "zap" });
+      }
+    }]] });
+  },
+  cyclone(f) {
+    const g = f.game, c = f.pos.clone(), R = 8.5, T = 1.0, laps = 3.5, a0 = f.yaw + Math.PI;
+    let tick = 0;
+    g.sfx3("whoosh", f.pos);
+    g.fx.flip("wheel", c.clone().setY(c.y + 2.5), { size: 21, tint: 0xffd040, bright: 1.1, flat: UP, dur: T + 0.2 });
+    f.invuln = Math.max(f.invuln, 0.3);
+    f.act({ name: "cyclone", dur: T + 0.45, anim: (u, a) => (a.t < T ? POSE.run(a.t * 3, 2.4) : ATK.point()), tick: (dt, a) => {
+      if (a.t < T) {
+        const ang = a0 + (a.t / T) * laps * Math.PI * 2;
+        const tx = c.x + Math.sin(ang) * R, tz = c.z + Math.cos(ang) * R, d = Math.max(dt, 1e-3);
+        f.vel.x = (tx - f.pos.x) / d; f.vel.z = (tz - f.pos.z) / d;
+        f.yaw = Math.atan2(Math.cos(ang), -Math.sin(ang));
+        if (Math.random() < dt * 30) g.fx.ghost(f.av, 0xffc21a, 0.25);
+        if (Math.random() < dt * 22) { const b0 = ang - rand(0.3, 0.9), b1 = ang - rand(1.2, 2); g.fx.bolt(V().set(c.x + Math.sin(b0) * R, c.y + rand(1, 5), c.z + Math.cos(b0) * R), V().set(c.x + Math.sin(b1) * R, c.y + rand(1, 7), c.z + Math.cos(b1) * R), { color: 0xffe070, width: 0.1, dur: 0.2, segs: 5 }); }
+        g.fx.burst({ pos: V().set(c.x, c.y + rand(0, 8), c.z), n: 2, cell: "twirl", color: 0xffd040, radius: R * 0.8, speed: [0, 2], up: 1, size: [3, 0.5], life: [0.2, 0.4], bright: 1.4 });
+        if (Math.random() < dt * 20) g.fx.burst({ pos: c, n: 3, cell: "smoke", alpha: true, color: 0x9a94b0, ring: 0.5, radius: R, speed: [2, 6], up: 2, size: [2, 5], life: [0.5, 0.9], a0: 0.5 });
+        tick -= dt;
+        if (tick <= 0) { // pull everyone in and lift them
+          tick = 0.12;
+          for (const e of f.enemies()) {
+            _a.subVectors(c, e.pos); const dd = Math.hypot(_a.x, _a.z);
+            if (dd < R + 5 && Math.abs(e.pos.y - c.y) < 12) { _a.y = 0; _a.normalize(); f.applyHit(e, { dmg: 1, stun: 0.45, kb: _a.clone().multiplyScalar(Math.min(18, dd * 2.5)).setY(9), sound: "hit" }); }
+          }
+        }
+      } else f.vel.multiplyScalar(0.6);
+    }, ev: [[T, (ff) => {
+      g.fx.beam(c, 0xffd040, { r: R * 0.7, height: 70, dur: 0.7, bright: 1.2 });
+      g.fx.ring(c.clone().setY(c.y + 0.5), { color: 0xffe070, r1: R + 8, dur: 0.5 });
+      g.fx.burst({ pos: c.clone().setY(c.y + 2), n: 30, cell: "smoke", alpha: true, color: 0xb0a8c0, speed: [6, 20], up: 2.5, size: [3, 6], life: [0.6, 1.1], a0: 0.6 });
+      g.fx.shake = Math.max(g.fx.shake, 0.7); g.sfx3("boom", c);
+      for (const e of ff.enemies()) {
+        _a.subVectors(e.pos, c); const dd = Math.hypot(_a.x, _a.z);
+        if (dd < R + 4 && Math.abs(e.pos.y - c.y) < 16) { _a.y = 0; if (_a.lengthSq() < 0.01) _a.set(0, 0, 1); _a.normalize(); ff.applyHit(e, { dmg: 7, heavy: true, stun: 1, kb: _a.clone().multiplyScalar(10).setY(58) }); }
+      }
+    }]] });
+  },
+  drag(f) {
+    const g = f.game;
+    grabAttempt(f, "drag", (ff) => {
+      g.sfx3("dash", ff.pos);
+      let tick = 0, trench = 0;
+      ff.act({ name: "drag", dur: 1.3, holdLow: true, anim: (u, a) => (a.t < 1.05 ? ATK.charge(a.t) : ATK.throw((a.t - 1.05) / 0.25)), tick: (dt, a) => {
+        if (a.t >= 1.05) { ff.vel.multiplyScalar(0.8); return; }
+        if (!ff.remote && Math.hypot(ff.in.mx, ff.in.mz) > 0.1) ff.yaw += angDiff(ff.yaw, Math.atan2(ff.in.mx, ff.in.mz)) * Math.min(1, dt * 4); // steer
+        ff.fwd(_a); ff.vel.x = _a.x * 72; ff.vel.z = _a.z * 72;
+        const v = ff.grabbing; if (!v) return;
+        const p = v.pos.clone().setY(v.pos.y + 0.4);
+        g.fx.burst({ pos: p, n: 3, cell: "spark", color: 0xffffff, color2: 0xffa020, dir: _b.copy(_a).negate().setY(0.4), spread: 0.5, speed: [10, 24], size: [1.6, 0.2], life: [0.15, 0.35], bright: 2 });
+        if (Math.random() < dt * 25) g.fx.burst({ pos: p, n: 2, cell: "smoke", alpha: true, color: 0x8a86a0, speed: [2, 6], up: 0.6, size: [2, 4], life: [0.4, 0.8], a0: 0.5 });
+        if (Math.random() < dt * 8) g.fx.rocksBurst(p, 2, 10);
+        if (ff.remote) return;
+        tick -= dt; if (tick <= 0) { tick = 0.15; ff.applyHit(v, { dmg: 1.6, stun: 9, unblockable: true, sound: "hit" }); v.grabbedBy = ff; }
+        trench -= dt; if (trench <= 0) { trench = 0.09; g.world.deform(v.pos.x, v.pos.z, 2.4, 1.0, false); }
+      }, ev: [[1.05, (fx) => {
+        const t2 = release(fx, kbFrom(fx, 80, 28), 7);
+        if (t2) { g.fx.flip("explosion2", t2.chestV(V()), { size: 9, tint: 0xffd040 }); g.fx.ring(t2.chestV(V()), { color: 0xffe070, r1: 10, normal: fx.fwd(V()) }); g.fx.shake = Math.max(g.fx.shake, 0.7); g.sfx3("boom", fx.pos); }
+      }]], onEnd: () => { if (ff.grabbing) release(ff, kbFrom(ff, 30, 15), 3); } });
+    });
   },
 };
 
@@ -1044,5 +1206,38 @@ const ULT = {
       g.fx.flash = 0.5; g.fx.flashColor = "#d0b0ff"; g.fx.shake = 1.1;
     }]);
     f.act({ name: "cuts", dur: 2.3, noGrav: true, anim: () => ATK.point(), tick: () => f.vel.set(0, 0, 0), ev, onEnd: () => { g.mood = 0; f.av.root.visible = f.invisible <= 0; } });
+  },
+  speedster(f) {
+    const g = f.game;
+    const targets = f.enemies().filter((e) => e.pos.distanceTo(f.pos) < (f.remote ? 110 : 45)); // another player's copy allows for lag
+    if (!targets.length) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("No one close enough"); return; }
+    if (f.isPlayer) g.ui.toast("FROZEN SECOND", f.S.color, 1.5);
+    const T = 2.6, N = 28;
+    g.timeStop = T;
+    for (const t of targets) if (!t.remote) { t.frozen = T; if (t.action) t.action = null; t.blocking = false; }
+    f.invuln = T + 0.3;
+    g.sfx3("teleport", f.pos); g.fx.flash = 0.45; g.fx.flashColor = "#fff6c0";
+    g.fx.ring(f.chestV(V()), { color: 0xffe070, r1: 30, dur: 0.6 });
+    const unfreeze = () => { g.timeStop = 0; for (const t of targets) if (!t.remote) t.frozen = 0; };
+    const ev = [];
+    for (let k = 0; k < N; k++) ev.push([0.15 + k * (2.0 / N), (ff) => {
+      const live = targets.filter((t) => !t.ko); if (!live.length) return;
+      const t = live[k % live.length], ang = rand(0, Math.PI * 2);
+      const from = ff.chestV(V());
+      ff.pos.set(t.pos.x + Math.sin(ang) * 2.6, t.pos.y, t.pos.z + Math.cos(ang) * 2.6); ff.faceTo(t.pos);
+      g.fx.bolt(from, ff.chestV(V()), { color: 0xffe070, width: 0.1, dur: 0.35, segs: 6 }); // trails hang in the frozen air
+      if (k % 2 === 0) g.fx.ghost(ff.av, 0xffc21a, 0.7, 0.3);
+      ff.applyHit(t, { dmg: 1.1, stun: 3, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.01, 0), sound: k % 2 ? "hit" : "zap", quiet: true });
+    }]);
+    ev.push([T - 0.25, (ff) => {
+      unfreeze();
+      for (const t of targets) {
+        if (t.ko) continue;
+        _a.subVectors(t.pos, ff.pos).setY(0); if (_a.lengthSq() < 0.01) _a.set(0, 0, 1); _a.normalize();
+        ff.applyHit(t, { dmg: 12, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.2, kb: _a.clone().multiplyScalar(48).setY(34), fx: (p) => { g.fx.flip("explosion2", p, { size: 11, tint: 0xffd040 }); g.fx.ring(p, { color: 0xffe070, r1: 10 }); } });
+      }
+      g.fx.flash = 0.5; g.fx.flashColor = "#fff2b0"; g.fx.shake = 1.2; g.fx.distort = 1; g.sfx3("boom", ff.pos);
+    }]);
+    f.act({ name: "timestop", dur: T, noGrav: true, anim: (u, a) => (a.fired % 2 ? ATK.hook((a.t * 14) % 1, 1) : ATK.kick((a.t * 14) % 1)), tick: () => f.vel.set(0, 0, 0), ev, onEnd: unfreeze });
   },
 };
