@@ -14,7 +14,24 @@ const SB_URL = "https://yfbepscvhjshvnayrsnr.supabase.co", SB_KEY = "sb_publisha
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export class Net {
-  constructor(game) { this.g = game; this.ws = null; this.id = 0; this.room = null; this.host = 0; this.opts = {}; this.pending = []; this.outbox = []; this.sendT = 0; this.open = false; this.kind = "ws"; }
+  constructor(game) { this.g = game; this.ws = null; this.id = 0; this.room = null; this.host = 0; this.opts = {}; this.pending = []; this.outbox = []; this.evq = []; this.toq = new Map(); this.sendT = 0; this.open = false; this.kind = "ws"; this.lastRx = 0; }
+
+  // heartbeat: ping every 3s; if nothing at all comes back for 10s the connection is dead (even if the browser didn't notice).
+  // While this tab is hidden the game loop stops, so this also keeps sending our position (flagged as away).
+  startHeartbeat() {
+    clearInterval(this.hb); this.lastRx = performance.now();
+    this.hb = setInterval(() => {
+      if (!this.open) return;
+      if (this.ws && this.ws.readyState === 1) { try { this.ws.send("ping"); } catch (e) { /* closing */ } }
+      if (this.kind !== "sb" && performance.now() - this.lastRx > 10000) { this.dead(); return; }
+      if (document.hidden) this.tick(1, this.g.fighters.filter((f) => !f.remote && f.key), true);
+    }, 3000);
+  }
+  dead() {
+    const ws = this.ws; this.ws = null; this.open = false; clearInterval(this.hb);
+    try { ws && ws.close(); } catch (e) { /* ignore */ }
+    this.g.netClosed();
+  }
 
   // connect + join a room. Tries the Nova server first; if it can't be reached (asleep too long,
   // down or blocked) it switches to the Supabase backup. pref: "auto" | "ws" | "sb"
@@ -63,17 +80,20 @@ export class Net {
         const timer = setTimeout(() => { try { ws.close(); } catch (e) { /* ignore */ } }, 12000);
         ws.onopen = () => { clearTimeout(timer); this.open = true; onStatus && onStatus("Joining…"); ws.send(JSON.stringify(Object.assign({ t: "join" }, join))); };
         ws.onmessage = (ev) => {
+          this.lastRx = performance.now();
+          if (ev.data === "pong") return;
           let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
           if (!done) {
-            if (m.t === "welcome") { done = true; this.id = m.id; this.room = m.room; this.host = m.host; this.opts = m.opts || {}; this.pub = m.pub; resolve(m); return; }
+            if (m.t === "welcome") { done = true; this.id = m.id; this.room = m.room; this.host = m.host; this.opts = m.opts || {}; this.pub = m.pub; this.startHeartbeat(); resolve(m); return; }
             if (m.t === "err") { this.ws = null; try { ws.close(); } catch (e) { /* ignore */ } return fail(m.m, m.code || (/code/.test(m.m) ? "noroom" : /full \(/.test(m.m) ? "full" : "busy")); }
           }
           if (m.t === "join" || m.t === "leave") { if (m.host) this.host = m.host; }
           this.g.netMessage(m);
         };
         ws.onclose = () => {
-          clearTimeout(timer); this.open = false;
-          if (done) { if (this.ws === ws) this.g.netClosed(); return; }
+          clearTimeout(timer);
+          if (done) { if (this.ws === ws) { this.open = false; clearInterval(this.hb); this.g.netClosed(); } return; }
+          this.open = false;
           const waited = (performance.now() - start) / 1000;
           if (waited > maxWait) return fail(kind === "cf" ? "Couldn't reach the Cloudflare server." : "Couldn't reach the Nova server.", "unreachable");
           onStatus && onStatus(kind === "cf" ? "Connecting…" : tries < 2 ? "Connecting…" : "Waking the server up… " + Math.round(waited) + "s");
@@ -118,7 +138,7 @@ export class Net {
           const host = hostOf(list);
           this.opts = (create ? { bots: Math.max(0, Math.min(4, join.bots | 0)), diff: join.diff || "normal" } : host.opts) || { bots: pub ? 2 : 0, diff: "normal" };
           meta.opts = this.opts; ch.track(meta);
-          this.ch = ch; this.room = code; this.pub = pub; this.host = host.id; this.open = true; this.known = new Set(others.map((m) => m.id));
+          this.ch = ch; this.room = code; this.pub = pub; this.host = host.id; this.open = true; this.known = new Set(others.map((m) => m.id)); this.startHeartbeat();
           return resolve({ t: "welcome", id: this.id, room: code, pub, host: this.host, opts: this.opts, peers: others });
         }
         // later changes → join / leave notices like the Nova server sends
@@ -135,7 +155,7 @@ export class Net {
     const CH = "BCDFGHJKLMNPQRSTVWXZ23456789";
     if (join.create) { const code = Array.from({ length: 4 }, () => CH[(Math.random() * CH.length) | 0]).join(""); return tryRoom(code, false, true); }
     if (join.room) {
-      try { return await tryRoom(String(join.room).toUpperCase(), false, false); }
+      try { const rc = String(join.room).toUpperCase(); return await tryRoom(rc, /^PUB/.test(rc), !!join.rejoin); }
       catch (e) { if (e.code === "full") throw Object.assign(new Error("That room is full (8 players)."), { code: "full" }); throw e; }
     }
     for (let n = 1; n <= 6; n++) { // public rooms
@@ -156,13 +176,23 @@ export class Net {
   }
 
   close() {
-    const ws = this.ws; this.ws = null; this.open = false;
+    const ws = this.ws; this.ws = null; this.open = false; clearInterval(this.hb);
     if (ws) { try { ws.send(JSON.stringify({ t: "leave" })); ws.close(); } catch (e) { /* ignore */ } }
     if (this.ch) { const ch = this.ch; this.ch = null; try { ch.untrack(); this.sb.removeChannel(ch); } catch (e) { /* ignore */ } }
   }
   send(o) {
     if (this.kind === "sb") { if (this.ch && this.outbox.length < 60) this.outbox.push(o); return; } // bundled and sent each tick
-    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+    if (o.t === "e") { if (this.evq.length < 200) this.evq.push(o.d); return; } // everything from one frame goes out as one message
+    if (o.t === "to") { const q = this.toq.get(o.to) || []; if (q.length < 100) q.push(o.d); this.toq.set(o.to, q); return; }
+    this.raw(o);
+  }
+  raw(o) { if (this.ws && this.ws.readyState === 1) { try { this.ws.send(JSON.stringify(o)); } catch (e) { /* closing */ } } }
+  flushQ() {
+    const pack = (l) => (l.length === 1 ? l[0] : { k: "b", l });
+    for (let i = 0; i < this.evq.length; i += 40) this.raw({ t: "e", d: pack(this.evq.slice(i, i + 40)) });
+    this.evq = [];
+    for (const [to, l] of this.toq) for (let i = 0; i < l.length; i += 40) this.raw({ t: "to", to, d: pack(l.slice(i, i + 40)) });
+    this.toq.clear();
   }
   flushSb() {
     if (!this.ch || !this.outbox.length) return;
@@ -179,16 +209,17 @@ export class Net {
   spawnInfo(f) { return { k: "sp", i: f.idx, n: f.name, s: f.style, a: f.asc ? 1 : 0, av: f.av.desc, bot: f.bot ? 1 : 0 }; }
 
   // snapshots of every fighter this player owns (their own + bots if they're the host)
-  tick(dt, owned) {
+  tick(dt, owned, force) {
     this.sendT -= dt;
-    if (this.sendT > 0 || !this.open) return;
+    if ((this.sendT > 0 && !force) || !this.open) { if (this.kind !== "sb") this.flushQ(); return; }
     this.sendT = this.kind === "sb" ? SB_RATE : RATE;
+    const away = document.hidden ? 4096 : 0;
     const d = owned.map((f) => {
-      const fl = (f.grounded ? 1 : 0) | (f.flying ? 2 : 0) | (f.blocking ? 4 : 0) | (f.tumble ? 8 : 0) | (f.ko ? 16 : 0) | (f.awakened ? 32 : 0) | (f.invisible > 0 ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.getUpT > 0 ? 256 : 0) | (f._plowAt && this.g.time - f._plowAt < 0.15 ? 512 : 0) | (f.ultUsed ? 1024 : 0) | (f.action ? 2048 : 0);
+      const fl = (f.grounded ? 1 : 0) | (f.flying ? 2 : 0) | (f.blocking ? 4 : 0) | (f.tumble ? 8 : 0) | (f.ko ? 16 : 0) | (f.awakened ? 32 : 0) | (f.invisible > 0 ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.getUpT > 0 ? 256 : 0) | (f._plowAt && this.g.time - f._plowAt < 0.15 ? 512 : 0) | (f.ultUsed ? 1024 : 0) | (f.action ? 2048 : 0) | away;
       return [f.idx, r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.vel.x), r2(f.vel.y), r2(f.vel.z), r2(f.yaw), r2(f.hp), fl, Math.round(f.awaken), f.grabbedBy ? f.grabbedBy.key : 0, f.kills, f.deaths];
     });
-    this.send({ t: "s", d });
+    if (this.kind === "sb") this.send({ t: "s", d }); else this.raw({ t: "s", d });
     if (this.pending.length) { this.send({ t: "e", d: { k: "w", ops: this.pending } }); this.pending = []; }
-    if (this.kind === "sb") this.flushSb();
+    if (this.kind === "sb") this.flushSb(); else this.flushQ();
   }
 }

@@ -2,7 +2,7 @@
 // players simulate their own fighters; a room just forwards snapshots/events. No chat, strict limits.
 import { DurableObject } from "cloudflare:workers";
 
-const MAX_ROOM = 8, MAX_MSG = 6000;
+const MAX_ROOM = 8, MAX_MSG = 16000;
 const STYLES = ["powerhouse", "brawler", "berserker", "shadow", "speedster", "astral"];
 const cleanName = (n) => String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter";
 
@@ -19,7 +19,10 @@ export default {
 };
 
 export class Room extends DurableObject {
-  constructor(ctx, env) { super(ctx, env); this.buckets = new Map(); }
+  constructor(ctx, env) {
+    super(ctx, env); this.buckets = new Map();
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong")); // heartbeat, answered without waking the room (free)
+  }
 
   // everyone who has finished joining (works even after the object hibernated)
   members() { return this.ctx.getWebSockets().filter((w) => { const a = w.deserializeAttachment(); return a && a.id; }); }
@@ -37,9 +40,9 @@ export class Room extends DurableObject {
 
   async webSocketMessage(ws, msg) {
     if (typeof msg !== "string" || msg.length > MAX_MSG) return;
-    // rate limit: 60 msgs/s sustained, bursts up to 90
-    const now = Date.now(); let b = this.buckets.get(ws); if (!b) { b = { t: 90, last: now }; this.buckets.set(ws, b); }
-    b.t = Math.min(90, b.t + (now - b.last) * 0.06); b.last = now; if (b.t < 1) return; b.t--;
+    // rate limit: 120 msgs/s sustained, bursts up to 240
+    const now = Date.now(); let b = this.buckets.get(ws); if (!b) { b = { t: 240, last: now }; this.buckets.set(ws, b); }
+    b.t = Math.min(240, b.t + (now - b.last) * 0.12); b.last = now; if (b.t < 1) return; b.t--;
     let m; try { m = JSON.parse(msg); } catch (e) { return; }
     if (!m || typeof m.t !== "string") return;
     const me = this.info(ws);
@@ -47,10 +50,10 @@ export class Room extends DurableObject {
       if (me.id) return;
       const list = this.members(), pub = me.room.startsWith("PUB");
       if (m.create && list.length) return this.fail(ws, "taken", "That code is taken.");
-      if (!m.create && !pub && !list.length) return this.fail(ws, "noroom", "No room with that code.");
+      if (!m.create && !m.rejoin && !pub && !list.length) return this.fail(ws, "noroom", "No room with that code."); // rejoin = reconnecting, so bring the room back
       if (list.length >= MAX_ROOM) return this.fail(ws, "full", "That room is full (8 players).");
       const h = this.host(list);
-      const opts = m.create ? { bots: Math.max(0, Math.min(4, m.bots | 0)), diff: ["easy", "normal", "hard"].includes(m.diff) ? m.diff : "normal" } : (h && h.opts) || { bots: pub ? 2 : 0, diff: "normal" };
+      const opts = m.create || (m.rejoin && !list.length) ? { bots: Math.max(0, Math.min(4, m.bots | 0)), diff: ["easy", "normal", "hard"].includes(m.diff) ? m.diff : "normal" } : (h && h.opts) || { bots: pub ? 2 : 0, diff: "normal" };
       const a = { room: me.room, id: 1 + Math.floor(Math.random() * 2e9), at: now + Math.random(), name: cleanName(m.name), style: STYLES.includes(m.style) ? m.style : "brawler", opts };
       ws.serializeAttachment(a);
       const host = (h || a).id;

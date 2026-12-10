@@ -3,14 +3,14 @@
 // them to the others in the room. No chat, no persistence, strict size and rate limits.
 import { WebSocketServer } from "ws";
 
-const MAX_ROOM = 8, MAX_CLIENTS = 300, MAX_ROOMS = 120, MAX_MSG = 6000;
+const MAX_ROOM = 8, MAX_CLIENTS = 300, MAX_ROOMS = 120, MAX_MSG = 16000;
 const CODE_CHARS = "BCDFGHJKLMNPQRSTVWXZ23456789"; // no vowels, so codes can't spell words
 const STYLES = new Set(["powerhouse", "brawler", "berserker", "shadow", "speedster", "astral"]);
 
 export function createBgRelay() {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MSG, perMessageDeflate: false });
   const rooms = new Map();
-  let nextId = 1, clients = 0;
+  let clients = 0;
 
   const code = () => { let c; do { c = Array.from({ length: 4 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join(""); } while (rooms.has(c)); return c; };
   const send = (ws, o) => { if (ws.readyState === 1) ws.send(typeof o === "string" ? o : JSON.stringify(o)); };
@@ -26,13 +26,15 @@ export function createBgRelay() {
 
   wss.on("connection", (ws) => {
     clients++;
-    ws.id = nextId++; ws.room = null; ws.alive = true; ws.tokens = 90; ws.last = Date.now(); ws.strikes = 0;
+    ws.id = 1 + Math.floor(Math.random() * 2e9); // random ids, so a restarted server never reuses an old player's id
+    ws.room = null; ws.alive = true; ws.tokens = 240; ws.last = Date.now(); ws.strikes = 0;
     ws.on("pong", () => { ws.alive = true; });
     ws.on("close", () => { clients--; leave(ws); });
     ws.on("error", () => {});
     ws.on("message", (buf) => {
-      // token bucket: 60 msgs/s sustained, bursts up to 90
-      const now = Date.now(); ws.tokens = Math.min(90, ws.tokens + (now - ws.last) * 0.06); ws.last = now;
+      if (buf.length === 4 && String(buf) === "ping") { try { ws.send("pong"); } catch { /* closed */ } return; } // heartbeat
+      // token bucket: 120 msgs/s sustained, bursts up to 240
+      const now = Date.now(); ws.tokens = Math.min(240, ws.tokens + (now - ws.last) * 0.12); ws.last = now;
       if (ws.tokens < 1) { if (++ws.strikes > 300) ws.terminate(); return; }
       ws.tokens--;
       let m; try { m = JSON.parse(buf); } catch { return; }
@@ -45,7 +47,12 @@ export function createBgRelay() {
           const bots = Math.max(0, Math.min(4, m.bots | 0)), diff = ["easy", "normal", "hard"].includes(m.diff) ? m.diff : "normal";
           r = { code: code(), pub: false, members: new Map(), host: ws.id, opts: { bots, diff } }; rooms.set(r.code, r);
         } else if (m.room) {
-          r = rooms.get(String(m.room).toUpperCase().slice(0, 4));
+          const rc = String(m.room).toUpperCase().slice(0, 4);
+          r = rooms.get(rc);
+          if (!r && m.rejoin && /^[A-Z0-9]{4}$/.test(rc) && rooms.size < MAX_ROOMS) { // reconnecting after a server restart: bring the room back
+            const bots = Math.max(0, Math.min(4, m.bots | 0)), diff = ["easy", "normal", "hard"].includes(m.diff) ? m.diff : "normal";
+            r = { code: rc, pub: false, members: new Map(), host: ws.id, opts: { bots, diff } }; rooms.set(rc, r);
+          }
           if (!r) return send(ws, { t: "err", m: "No room with that code." });
           if (r.members.size >= MAX_ROOM) return send(ws, { t: "err", m: "That room is full (8 players)." });
         } else {

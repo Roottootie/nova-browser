@@ -397,13 +397,14 @@ class Game {
     const style = STYLE_IDS.includes(d.s) ? d.s : "brawler";
     const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: d.a === 1, avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
     f.bot = null; f.isBotProxy = !!d.bot;
-    f.pos.copy(ARENA); this.fighters.push(f); f.animate(0.016);
+    f.pos.copy(ARENA); f.addedAt = performance.now() / 1000; this.fighters.push(f); f.animate(0.016);
     if (!d.bot && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> joined`);
   }
 
-  removeOwner(id) {
+  removeOwner(id, quiet) {
     for (const f of [...this.fighters]) {
       if (!f.remote || f.owner !== id) continue;
+      if (quiet) { this.dropFighter(f); continue; }
       if (f.grabbing) { f.grabbing.grabbedBy = null; f.grabbing = null; }
       for (const o of this.fighters) if (o.grabbedBy === f) o.grabbedBy = null;
       if (this.lockTarget === f) this.lockTarget = null;
@@ -421,7 +422,10 @@ class Game {
       const now = performance.now() / 1000;
       for (const a of m.d) {
         if (!Array.isArray(a) || a.length < 14) continue;
-        const f = this.fighterByKey(m.f + "." + (a[0] | 0)); if (!f || !f.remote) continue;
+        const f = this.fighterByKey(m.f + "." + (a[0] | 0));
+        if (!f) { this.askSpawn(m.f); continue; } // we never got who this is (or dropped them): ask again
+        if (!f.remote) continue;
+        f.lastNet = now;
         f.netBuf.push({ t: now, p: new THREE.Vector3(+a[1] || 0, +a[2] || 0, +a[3] || 0), v: new THREE.Vector3(+a[4] || 0, +a[5] || 0, +a[6] || 0), yaw: +a[7] || 0, hp: clamp(+a[8] || 0, 0, 100), fl: a[9] | 0, aw: clamp(a[10] | 0, 0, 100), gb: typeof a[11] === "string" ? a[11] : 0, k: a[12] | 0, de: a[13] | 0 });
         if (f.netBuf.length > 30) f.netBuf.shift();
       }
@@ -430,8 +434,17 @@ class Game {
     if (m.t === "e" && m.d && typeof m.d === "object") this.netEvent(m.f, m.d);
   }
 
+  // ask a player to re-send who their fighters are (at most every 3s per player)
+  askSpawn(owner) {
+    const n = this.net, t = performance.now() / 1000; this._asked = this._asked || {};
+    if (!n || !owner || owner === n.id || t - (this._asked[owner] || -9) < 3) return;
+    this._asked[owner] = t; n.to(owner, { k: "need" });
+  }
+
   netEvent(from, d) {
     const n = this.net;
+    if (d.k === "b" && Array.isArray(d.l)) { for (const x of d.l.slice(0, 60)) if (x && typeof x === "object" && x.k !== "b") this.netEvent(from, x); return; } // one frame's worth of events
+    if (d.k === "need") { for (const f of this.fighters) if (!f.remote && f.key) n.to(from, n.spawnInfo(f)); return; }
     if (d.k === "sp") return this.addRemote(from, d);
     if (d.k === "w" && Array.isArray(d.ops)) {
       this.netApplying = true;
@@ -475,10 +488,61 @@ class Game {
     f.netAct(d);
   }
 
+  // the connection dropped: quietly rejoin the same room and keep playing
   netClosed() {
-    if (!this.mode.online || (this.state !== "play" && this.state !== "paused")) return;
-    this.ui.toast("Lost connection to the server", "#ff5a6e", 2.5);
-    setTimeout(() => { if (this.mode.online) this.toMenu(); }, 2600);
+    if (!this.mode.online || (this.state !== "play" && this.state !== "paused") || this.reconnecting) return;
+    this.reconnect();
+  }
+  async reconnect() {
+    const old = this.net, room = old.room, kind = old.kind, s = this.save;
+    this.reconnecting = true;
+    this.ui.toast("Connection lost · reconnecting…", "#ffb060", 3);
+    try { old.close(); } catch (e) { /* already gone */ }
+    for (let tries = 0; tries < 5 && this.mode.online && this.net === old; tries++) {
+      const net = new Net(this);
+      try {
+        await net.connect({ name: this.playerName(), style: s.style, room, rejoin: true, bots: old.opts.bots | 0, diff: old.opts.diff }, null, kind === "sb" ? "sb" : kind === "cf" ? "cf" : "ws");
+        if (!this.mode.online || this.net !== old) { net.close(); break; }
+        this.adoptNet(net);
+        this.reconnecting = false;
+        this.ui.toast("Reconnected", "#7dffb0", 1.6);
+        return;
+      } catch (e) { net.close(); await new Promise((r) => setTimeout(r, 1500 + tries * 1500)); }
+    }
+    this.reconnecting = false;
+    if (this.mode.online && this.net === old) { this.ui.toast("Lost connection to the server", "#ff5a6e", 2.5); setTimeout(() => { if (this.mode.online) this.toMenu(); }, 2600); }
+  }
+  // switch to a fresh connection: our fighters get the new player id, everyone else re-learns them
+  adoptNet(net) {
+    this.net = net; this._asked = {};
+    for (const f of [...this.fighters]) if (f.remote) this.dropFighter(f); // forget everyone; they re-introduce themselves on the new connection (no ghosts)
+    this.mode.name = "Online · Room " + net.room + (net.kind === "sb" ? " (Supabase)" : net.kind === "cf" ? " (Cloudflare)" : "");
+    for (const f of [...this.fighters]) {
+      if (f.remote || !f.key) continue;
+      if (f.bot && net.host !== net.id) { this.dropFighter(f); continue; } // someone else runs the bots now
+      f.owner = net.id; f.key = net.id + "." + f.idx;
+      net.send({ t: "e", d: net.spawnInfo(f) });
+    }
+    if (net.host === net.id) this.spawnHostBots();
+    this.ui.setupHud(this.player);
+  }
+  dropFighter(f) {
+    if (f.grabbing) { f.grabbing.grabbedBy = null; f.grabbing = null; }
+    for (const o of this.fighters) if (o.grabbedBy === f) o.grabbedBy = null;
+    if (this.lockTarget === f) this.lockTarget = null;
+    f.dispose(); this.fighters.splice(this.fighters.indexOf(f), 1);
+  }
+  // players who stopped sending anything for a long time (their connection died) are removed; they come back if they reappear
+  netCleanup() {
+    const t = performance.now() / 1000;
+    if (t - (this._cleanT || 0) < 1) return; this._cleanT = t;
+    const last = new Map();
+    for (const f of this.fighters) if (f.remote) last.set(f.owner, Math.max(last.get(f.owner) || 0, f.lastNet || f.addedAt || t));
+    for (const [owner, lt] of last) if (t - lt > 45) {
+      const who = this.fighters.find((f) => f.remote && f.owner === owner && !f.isBotProxy);
+      if (who && this.state === "play") this.ui.feed(`<b style="color:${who.S.color}">${who.name.replace(/[<>&]/g, "")}</b> lost connection`);
+      this.removeOwner(owner, true);
+    }
   }
 
   spawnDummy() {
@@ -706,7 +770,7 @@ class Game {
       this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
       this.fx.update(gdt);
       this.autoTune(dt);
-      if (this.net && this.mode.online) this.net.tick(dt, this.fighters.filter((f) => !f.remote && f.key));
+      if (this.net && this.mode.online) { this.net.tick(dt, this.fighters.filter((f) => !f.remote && f.key)); this.netCleanup(); }
     }
     this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
     this.world.update(dt, this.moodV);

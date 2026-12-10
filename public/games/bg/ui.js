@@ -266,6 +266,8 @@ export class UI {
       seen.add(f);
       let pl = this.plates.get(f);
       if (!pl) { pl = document.createElement("div"); pl.className = "plate"; pl.innerHTML = `<span></span><i><em></em></i>`; $(".plates", hud).appendChild(pl); this.plates.set(f, pl); pl.firstChild.textContent = f.name; pl.firstChild.style.color = f.S.color; }
+      const away = f.remote && (f.netAway || performance.now() / 1000 - (f.lastNet || f.addedAt || 0) > 3); // tabbed out or lagging
+      if (away !== pl._away) { pl._away = away; pl.firstChild.textContent = f.name + (away ? " · AFK" : ""); pl.classList.toggle("afk", away); }
       const d = f.pos.distanceTo(cam.position);
       const s = !f.ko && f.invisible <= 0 && d < 140 ? this.project(_p.copy(f.pos).setY(f.pos.y + f.av.dims.height + 1), cam, W, H) : null;
       if (!s) { pl.style.display = "none"; continue; }
