@@ -6,7 +6,7 @@ const testNet = new URLSearchParams(location.search).get("net"); // testing only
 export const NET_URL = testNet && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/bg\/ws$/.test(testNet) ? testNet : onSite ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/bg/ws" : "wss://" + HOST + "/bg/ws";
 const WAKE_URL = onSite ? "/healthz" : "https://" + HOST + "/healthz";
 // Cloudflare relay (cloudflare-relay/). Paste the address you get from "npx wrangler deploy", e.g. "wss://neon-bg-relay.yourname.workers.dev".
-const CF_DEPLOYED = "";
+const CF_DEPLOYED = "wss://neon-bg-relay.neonbattlegrounds.workers.dev";
 const testCf = new URLSearchParams(location.search).get("cf"); // testing only: ?cf=ws://localhost:8787
 const CF_URL = testCf && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(testCf) ? testCf : CF_DEPLOYED;
 const RATE = 1 / 15, SB_RATE = 1 / 10; // the Supabase backup sends fewer, bundled messages (it bills per message)

@@ -14,7 +14,9 @@ npx wrangler login      # opens a browser to sign in to Cloudflare
 npx wrangler deploy
 ```
 
-`deploy` prints an address like `https://neon-bg-relay.<your-name>.workers.dev`.
+Deployed at `https://neon-bg-relay.neonbattlegrounds.workers.dev` (already set in `public/games/bg/net.js`).
+
+To redeploy after changes: `npx wrangler deploy`. `deploy` prints an address like `https://neon-bg-relay.<your-name>.workers.dev`.
 Put it in `public/games/bg/net.js` as `CF_DEPLOYED = "wss://neon-bg-relay.<your-name>.workers.dev"`
 (note `wss://`). After that, the game's Auto setting uses Cloudflare first, then the Nova server, then Supabase.
 
