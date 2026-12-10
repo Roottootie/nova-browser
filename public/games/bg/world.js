@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { asset } from "./config.js";
+import { Terrain } from "./terrain.js";
 
 const BASE = "assets/bg/map/";
 export const S = 2.5; // the whole map is scaled up 2.5x
@@ -21,7 +22,8 @@ export class World {
     this.bars = [];
     this.loader = new GLTFLoader();
     this.loader.setMeshoptDecoder(MeshoptDecoder);
-    this.time = 0;
+    this.time = 0; this.S = S;
+    this.terrain = new Terrain(this); this.rays = [];
   }
 
   async loadHeight() {
@@ -31,7 +33,69 @@ export class World {
     ]);
     const u = new Uint16Array(buf), f = new Float32Array(u.length);
     for (let i = 0; i < u.length; i++) f[i] = u[i] / 100 - 10;
-    this.h = f; this.meta = meta;
+    // grow the grid so the arena and a margin around the mountains are carvable terrain too
+    const M = { X0: -340, Z0: -285, NX: 681, NZ: 571, CS: 1, base: meta.base };
+    const h = new Float32Array(M.NX * M.NZ).fill(meta.base);
+    for (let j = 0; j < M.NZ; j++) for (let i = 0; i < M.NX; i++) {
+      const ox = M.X0 + i - meta.X0, oz = M.Z0 + j - meta.Z0;
+      if (ox >= 0 && oz >= 0 && ox < meta.NX && oz < meta.NZ) h[j * M.NX + i] = Math.max(meta.base, f[oz * meta.NX + ox]);
+    }
+    // The original mountains end in sheer "curtain" walls. Turn every cliff steeper than ~50° into
+    // natural foothills (cone dilation with a noisy slope), then soften the new slopes.
+    const NX = M.NX, NZ = M.NZ, raised = new Uint8Array(h.length), R2 = Math.SQRT2;
+    const slope = new Float32Array(h.length);
+    const nz2 = (x, z) => { const s1 = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s1 - Math.floor(s1); };
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a2 = nz2(Math.floor(i / 7), Math.floor(j / 7)), b2 = nz2(Math.floor(i / 7) + 1, Math.floor(j / 7)); slope[j * NX + i] = 1.75 * (0.7 + 0.6 * (a2 + (b2 - a2) * ((i % 7) / 7))); }
+    const relax = (k, n, d) => { const v = h[n] - slope[k] * d; if (v > h[k]) { h[k] = v; raised[k] = 1; } };
+    for (let it = 0; it < 2; it++) {
+      for (let j = 1; j < NZ; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i; relax(k, k - 1, 1); relax(k, k - NX, 1); relax(k, k - NX - 1, R2); relax(k, k - NX + 1, R2); }
+      for (let j = NZ - 2; j >= 0; j--) for (let i = NX - 2; i > 0; i--) { const k = j * NX + i; relax(k, k + 1, 1); relax(k, k + NX, 1); relax(k, k + NX + 1, R2); relax(k, k + NX - 1, R2); }
+    }
+    for (let pass = 0; pass < 2; pass++) { const c = h.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i; if (!raised[k] && !raised[k - 1] && !raised[k + 1]) continue; h[k] = (c[k] * 4 + c[k - 1] + c[k + 1] + c[k - NX] + c[k + NX]) / 8; } }
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const d = Math.min(i, NX - 1 - i, j, NZ - 1 - j); if (d < 28) { const k = j * NX + i, t = Math.max(0, (d - 3) / 25); h[k] = meta.base + (h[k] - meta.base) * t * t * (3 - 2 * t); } }
+    this.h = h; this.h0 = h.slice(); this.dmg = new Float32Array(h.length); this.meta = M; this.mod = null;
+  }
+
+  // ---------- destruction ----------
+  _touch(i0, i1, j0, j1) {
+    this.terrain.update(i0, i1, j0, j1);
+    const m = this.mod; this.mod = m ? [Math.min(m[0], i0), Math.max(m[1], i1), Math.min(m[2], j0), Math.max(m[3], j1)] : [i0, i1, j0, j1];
+  }
+  _cells(x, z, r) {
+    const m = this.meta, cx = x / S - m.X0, cz = z / S - m.Z0, rc = r / S;
+    return { m, cx, cz, rc, i0: Math.max(3, Math.floor(cx - rc)), i1: Math.min(m.NX - 4, Math.ceil(cx + rc)), j0: Math.max(3, Math.floor(cz - rc)), j1: Math.min(m.NZ - 4, Math.ceil(cz + rc)) };
+  }
+  // blast a bowl-shaped crater (world units). Returns how much ground was removed.
+  deform(x, z, r, depth, rim = true) {
+    const { m, cx, cz, rc, i0, i1, j0, j1 } = this._cells(x, z, r * 1.25);
+    if (i1 < i0 || j1 < j0) return 0;
+    const d = depth / S, minH = m.base - 10, h = this.h, dm = this.dmg; let removed = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dd = Math.hypot(i - cx, j - cz) / (r / S), k = j * m.NX + i;
+      if (dd < 1) { const f = (1 - dd * dd) ** 2, nh = Math.max(minH, h[k] - d * f); removed += h[k] - nh; h[k] = nh; dm[k] = Math.min(1, dm[k] + f * 0.9); }
+      else if (rim && dd < 1.25) h[k] += d * 0.16 * (1 - Math.abs(dd - 1.08) / 0.17) * (dd > 0.91 ? 1 : 0);
+    }
+    this._touch(i0, i1, j0, j1);
+    return removed * S;
+  }
+  // cut the ground down to a height (fliers and hard-thrown fighters plow trenches through mountains)
+  carveTo(x, z, r, y) {
+    const { m, cx, cz, i0, i1, j0, j1 } = this._cells(x, z, r);
+    if (i1 < i0 || j1 < j0) return 0;
+    const t = y / S, h = this.h, dm = this.dmg; let removed = 0;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dd = Math.hypot(i - cx, j - cz) / (r / S), k = j * m.NX + i; if (dd >= 1) continue;
+      const lim = t + (dd > 0.6 ? (dd - 0.6) * 2.5 * (r / S) : 0);
+      if (h[k] > lim) { removed += h[k] - lim; h[k] = Math.max(m.base - 10, lim); dm[k] = Math.min(1, dm[k] + 0.6); }
+    }
+    if (removed > 0) this._touch(i0, i1, j0, j1);
+    return removed * S;
+  }
+  resetTerrain() {
+    if (!this.mod) return;
+    const [i0, i1, j0, j1] = this.mod, NX = this.meta.NX;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * NX + i; this.h[k] = this.h0[k]; this.dmg[k] = 0; }
+    this.mod = null; this.terrain.update(i0, i1, j0, j1);
   }
 
   // terrain height at x,z (bilinear on the mountain heightmap, flat ground elsewhere)
@@ -75,30 +139,35 @@ export class World {
         o.material.color.setRGB(2.2, 2.4, 3.0); // over-bright so bloom catches it
         o.userData.base = o.material.color.clone();
         this.bars.push(o);
-      } else if (n === "lambert1") { // mountains: no UVs/normals after simplifying, so flat-shade them
-        o.geometry.computeVertexNormals();
-        o.material = new THREE.MeshStandardMaterial({ color: 0x434a68, roughness: 0.9, metalness: 0.05, flatShading: true, side: THREE.DoubleSide }); // some mountain faces point inward
-        o.userData.terrain = true;
-      } else if (n === "lambert2") { // ground plane keeps its detail maps
-        const m = o.material; m.side = THREE.DoubleSide;
-        m.color.set(0x2c3150); m.roughness = 1; m.metalness = 0; m.roughnessMap = null; m.metalnessMap = null; m.needsUpdate = true;
-        o.userData.terrain = true;
-      }
+      } else { o.visible = false; } // mountains + ground are rebuilt as destructible terrain (terrain.js)
       o.matrixAutoUpdate = false; o.updateMatrix();
     });
     this.map.scale.setScalar(S);
     this.root.add(this.map);
-    if (!this.floor) { // endless floor around the map so there's no edge on the horizon
-      this.floor = new THREE.Mesh(new THREE.CircleGeometry(14000, 64), new THREE.MeshStandardMaterial({ color: 0x2c3150, roughness: 1, metalness: 0 }));
-      this.floor.rotation.x = -Math.PI / 2; this.floor.position.y = GROUND - 0.35; this.floor.userData.terrain = true;
-      this.root.add(this.floor);
-    }
+    this.map.updateMatrixWorld(true);
     this.applyGfx(gfx);
   }
 
   applyGfx(gfx) {
     if (!this.map) return;
-    this.map.traverse((o) => { if (o.isMesh && o.userData.terrain) { o.receiveShadow = !!gfx.shadows; o.castShadow = false; } });
+    if (this.terrain.gfx !== gfx) this.terrain.build(gfx);
+    this.buildRays(gfx);
+  }
+
+  // soft light shafts under the floating light bars (Ultra and above)
+  buildRays(gfx) {
+    this.rays.forEach((r) => { this.root.remove(r); r.material.dispose(); }); this.rays = [];
+    if (!gfx.rays) return;
+    if (!this.rayGeo) this.rayGeo = new THREE.CylinderGeometry(2.5, 30, 1, 24, 1, true);
+    for (const b of this.bars) {
+      const box = new THREE.Box3().setFromObject(b), c = box.getCenter(new THREE.Vector3()), top = box.min.y, gy = this.height(c.x, c.z), h = top - gy;
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+        uniforms: { uO: { value: 0.09 } }, vertexShader: "varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 mv = modelViewMatrix*vec4(position,1.); vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }",
+        fragmentShader: "uniform float uO; varying vec2 vUv; varying vec3 vN, vV; void main(){ float e = pow(abs(dot(vN, vV)), 1.5); float a = uO * e * (0.25 + 0.75*vUv.y); gl_FragColor = vec4(vec3(0.75,0.8,1.0), a); }" });
+      const m = new THREE.Mesh(this.rayGeo, mat);
+      m.position.set(c.x, gy + h / 2, c.z); m.scale.set(1, h, 1); m.layers.set(1); m.renderOrder = 4; m.userData.bar = b;
+      this.root.add(m); this.rays.push(m);
+    }
   }
 
   buildSky(gfx) {
@@ -135,21 +204,21 @@ export class World {
     if (gfx.shadows) {
       moon.castShadow = true;
       moon.shadow.mapSize.set(gfx.shadows, gfx.shadows);
-      const s = moon.shadow.camera; s.left = -60; s.right = 60; s.top = 60; s.bottom = -60; s.near = 10; s.far = 600;
+      const A = gfx.shadowArea || 70, s = moon.shadow.camera; s.left = -A; s.right = A; s.top = A; s.bottom = -A; s.near = 10; s.far = 900;
       moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.6;
     }
     this.moon = moon;
     this.lights = [hemi, moon, rim];
     this.lights.forEach((l) => this.scene.add(l));
     this.scene.add(moon.target);
-    this.scene.fog = new THREE.Fog(0x2a1a55, 120, gfx.fog);
+    this.scene.fog = new THREE.Fog(0x2a1a55, 300, gfx.fog);
   }
 
   // keep the shadow camera centred on the player so shadows stay sharp everywhere on the big map
   follow(p) {
     if (!this.moon) return;
     this.moon.target.position.copy(p);
-    this.moon.position.set(p.x - 120, p.y + 220, p.z + 140);
+    this.moon.position.set(p.x - 200, p.y + 380, p.z + 240);
   }
 
   update(dt, mood = 0) {
@@ -159,6 +228,7 @@ export class World {
       const b = this.bars[i], k = 0.85 + 0.15 * Math.sin(t * 1.7 + i * 0.9);
       b.material.color.copy(b.userData.base).multiplyScalar(k);
     }
+    for (const r of this.rays) r.visible = r.userData.bar.visible;
     if (this.sky) { const u = this.sky.material.uniforms; if (mood >= 0) { u.tint.value.setRGB(mood * 0.12, 0, mood * 0.02); u.dark.value = 0; } else { u.tint.value.setRGB(-mood * 0.03, 0, -mood * 0.06); u.dark.value = -mood * 0.85; } }
     if (this.scene.fog) this.scene.fog.color.copy(this.fogBase || (this.fogBase = new THREE.Color(0x2a1a55))).multiplyScalar(mood < 0 ? 1 + mood * 0.8 : 1).add(_mc.setRGB(Math.max(0, mood) * 0.03, 0, 0));
   }

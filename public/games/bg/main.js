@@ -5,6 +5,8 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY } from "./config.js";
 import { World, ARENA, GROUND } from "./world.js";
 import { FX } from "./fx.js";
@@ -45,13 +47,21 @@ class Game {
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.4, 11000);
     this.camera.position.set(ARENA.x - 30, 10, ARENA.z);
+    this.camera.layers.enable(1); // layer 1 = effects (kept out of ambient occlusion)
+    this.aoCam = new THREE.PerspectiveCamera();
     this.world = new World(this.scene);
     this.gfxKey = this.pickGfx();
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.ui = new UI(this);
     this.destruct = new Destruct(this);
-    this.fx.onBlast = (p, size) => { this.destruct.blast(p, size * 1.3, 25 + size * 2.5); if (size >= 7) this.destruct.rupture(p, size); };
+    this.fx.onBlast = (p, size) => {
+      const carved = this.world.deform(p.x, p.z, size * 0.95, size * 0.5);
+      this.destruct.blast(p, size * 1.3, 25 + size * 2.5);
+      if (size >= 7) this.destruct.rupture(p, size);
+      if (carved > 0) this.destruct.chunks(p, Math.min(16, 2 + size * 0.6), 10 + size * 1.4);
+      return carved > 0;
+    };
     this.speedCv = $("#speed"); this.speedCtx = this.speedCv.getContext("2d"); this.speedK = 0;
     this.fpsAcc = 0; this.fpsN = 0; this.fps = 60; this.autoT = 0; this.autoSteps = 0;
     // avatar preview scene
@@ -99,13 +109,22 @@ class Game {
     const g = this.gfx, r = this.renderer;
     r.shadowMap.enabled = g.shadows > 0;
     if (this.composer) { this.composer.dispose(); this.composer = null; }
+    this.aoPass = null;
     if (g.bloom) {
-      const c = new EffectComposer(r);
+      const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: g.msaa || 0 });
+      const c = new EffectComposer(r, rt);
       c.addPass(new RenderPass(this.scene, this.camera));
+      if (g.ao) {
+        this.aoPass = new GTAOPass(this.scene, this.aoCam, 256, 256);
+        this.aoPass.updateGtaoMaterial({ radius: 3.5, distanceExponent: 2, thickness: 3, distanceFallOff: 1, scale: 1.2, samples: 16 });
+        this.aoPass.blendIntensity = 0.9;
+        c.addPass(this.aoPass);
+      }
       this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), this.gfxKey === "ultra" ? 0.7 : 0.55, 0.4, 0.88);
       c.addPass(this.bloom);
       if (g.distort) { this.distortPass = new ShaderPass(DistortShader); c.addPass(this.distortPass); } else this.distortPass = null;
       c.addPass(new OutputPass());
+      if (g.smaa) c.addPass(new SMAAPass(256, 256));
       this.composer = c;
     }
     this.resize();
@@ -113,7 +132,7 @@ class Game {
 
   resize() {
     const w = innerWidth, h = innerHeight;
-    const pr = Math.min(devicePixelRatio || 1, this.gfx.scale) * (this.save.rscale || 1);
+    const pr = Math.min(devicePixelRatio || 1, this.gfx.scale) * (this.save.rscale || 1) * (this.gfx.ss || 1);
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
@@ -131,6 +150,8 @@ class Game {
     this.gfxKey = key; this.gfx = GRAPHICS[key];
     this.fx.setQuality(this.gfx);
     this.world.buildLights(this.gfx); this.world.buildSky(this.gfx);
+    if (this.state === "play") this.ui.toast("Building " + this.gfx.label + " graphics…", "#9fd8ff", 1);
+    await new Promise((r) => setTimeout(r, 30));
     await this.world.loadMap(this.gfx.map, this.gfx);
     this.destruct.bindBars();
     this.setupPipeline();
@@ -165,7 +186,8 @@ class Game {
       await this.world.loadHeight();
       step(15, "Loading effects…");
       await this.fx.load();
-      step(30, "Loading the map (" + this.gfx.label + " graphics)…");
+      step(30, "Building the mountains (" + this.gfx.label + " graphics)…");
+      await new Promise((r) => setTimeout(r, 30));
       this.world.buildLights(this.gfx); this.world.buildSky(this.gfx);
       await this.world.loadMap(this.gfx.map, this.gfx, (p) => step(30 + p * 60));
       step(95, "Warming up…");
@@ -187,6 +209,7 @@ class Game {
   clearMatch() {
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0;
+    this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
   }
 
@@ -454,6 +477,7 @@ class Game {
     const imp = this.save.flash && this.fx.impactT > 0 && this.state === "play"; if (imp !== this._imp) { this._imp = imp; this.canvas.style.filter = imp ? "invert(1) grayscale(1) contrast(1.8)" : ""; }
     this.drawSpeedLines(dt);
     if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
+    if (this.aoPass) { this.aoCam.copy(this.camera); this.aoCam.layers.set(0); }
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
   }
 

@@ -160,7 +160,9 @@ const BEAM_FS = "uniform vec3 uColor; uniform float uO; varying vec2 vUv; void m
 
 export class FX {
   constructor(scene, camera, world, gfx) {
-    this.scene = scene; this.camera = camera; this.world = world;
+    this.camera = camera; this.world = world;
+    // every effect object lives on layer 1 so ambient occlusion ignores it
+    this.scene = { add: (o) => { o.traverse((c) => c.layers.set(1)); scene.add(o); }, remove: (o) => scene.remove(o) };
     this.q = gfx.particles; this.gfx = gfx;
     this.flips = []; this.rings = []; this.bolts = []; this.ghosts = []; this.decals = []; this.lights = [];
     this.tex = {}; this.meta = null;
@@ -305,6 +307,7 @@ export class FX {
   }
 
   crater(pos, size = 10, o = {}) {
+    const carved = this.onBlast ? this.onBlast(pos, size) : false; // digs into the terrain
     const y = this.world.height(pos.x, pos.z);
     const n = this.world.normal(pos.x, pos.z);
     if (this.decals.length > 12) { const d = this.decals.shift(); this.scene.remove(d.mesh); d.mesh.material.dispose(); }
@@ -313,12 +316,12 @@ export class FX {
     mesh.position.set(pos.x, y + 0.08, pos.z); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n); mesh.rotateZ(Math.random() * 6.28);
     mesh.renderOrder = 2; this.scene.add(mesh);
     this.decals.push({ mesh, t: 0, dur: o.stay ?? 9 });
+    if (carved) mesh.visible = false; // the carved terrain shows its own scorch marks
     const g = new THREE.Vector3(pos.x, y + 0.3, pos.z);
     this.rocksBurst(g, Math.round(size * 1.4), 10 + size * 1.2);
     this.burst({ pos: g, n: Math.round(size * 2.2), cell: "smoke", alpha: true, color: 0x6a6480, color2: 0x2a2638, a0: 0.75, a1: 0, ring: 0.25, speed: [size * 0.8, size * 2.2], drag: 2.5, life: [0.8, 1.6], size: [size * 0.5, size * 1.1], gravity: -1 });
     this.ring(g.clone().setY(g.y + 0.2), { color: o.color ?? 0xffffff, r1: size * 2.2, dur: 0.5, normal: n });
     this.flip("ring", g.clone().setY(g.y + 0.25), { flat: n, size: size * 1.8, tint: o.color ?? 0xffbb77, bright: 1.2 });
-    if (this.onBlast) this.onBlast(g, size);
     if (size >= 14) this.impactFrame();
   }
 

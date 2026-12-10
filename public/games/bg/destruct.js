@@ -42,7 +42,7 @@ export class Destruct {
   build(gfx, seed = 7) {
     this.clear();
     this.seed = seed; this.gfx = gfx;
-    const w = this.g.world, count = { 0.4: 70, 0.7: 120, 1: 180, 1.4: 240 }[gfx.particles] || 140;
+    const w = this.g.world, count = gfx.props || 140;
     const defs = [];
     let tries = 0;
     while (defs.length < count && tries++ < count * 30) {
@@ -228,6 +228,23 @@ export class Destruct {
       b.prop = null; b.t = 0; b.v.set(0, 0, 0); b.w.set(0, 0, 0);
       if (this.rnd() < 0.22) { b.state = FLY; b.p.copy(b.hp); b.v.set(Math.cos(a) * this.r(8, 18), this.r(14, 26), Math.sin(a) * this.r(8, 18)).multiplyScalar(sc * 0.8); b.w.set(this.r(-6, 6), this.r(-6, 6), this.r(-6, 6)); }
       else b.state = RISE;
+      this.active.add(b);
+    }
+  }
+
+  // rock chunks blasted out of the terrain
+  chunks(pos, n, power) {
+    if (!this.slabs || !this.slabs.length) return;
+    n = Math.round(n * Math.max(0.5, this.gfx.particles));
+    for (let k = 0; k < n; k++) {
+      const b = this.slabs[this.slabI++ % this.slabs.length];
+      const a = Math.random() * Math.PI * 2, s = this.r(0.7, 2.2);
+      b.prop = null; b.state = FLY; b.t = 0; b.life = 0;
+      b.s.set(s, s * this.r(0.6, 1), s * this.r(0.7, 1.2)); b.q.setFromEuler(_e.set(this.rnd() * 6, this.rnd() * 6, this.rnd() * 6));
+      b.p.set(pos.x + Math.cos(a) * this.r(0, 3), pos.y + this.r(0.5, 2.5), pos.z + Math.sin(a) * this.r(0, 3));
+      b.v.set(Math.cos(a) * this.r(0.3, 1) * power * 0.6, this.r(0.5, 1.2) * power, Math.sin(a) * this.r(0.3, 1) * power * 0.6);
+      b.w.set(this.r(-8, 8), this.r(-8, 8), this.r(-8, 8));
+      b.mesh.setColorAt(b.idx, _c.setRGB(0.2, 0.21, 0.3).multiplyScalar(this.r(0.8, 1.3))); b.mesh.instanceColor.needsUpdate = true;
       this.active.add(b);
     }
   }

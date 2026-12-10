@@ -204,7 +204,11 @@ export class Fighter {
     let hNew = gnd(nx, nz, ny);
     // steep terrain acts as a wall
     const run = Math.hypot(nx - this.pos.x, nz - this.pos.z) + 1e-4;
-    if (hNew > ny + 0.6 && (hNew - Math.max(hCur, this.pos.y)) / run > 1.4) {
+    const wall = () => hNew > ny + 0.6 && (hNew - Math.max(hCur, this.pos.y)) / run > 1.4;
+    if (wall() && hSpeed > 48 && (this.flying || (a && ["meteor", "skyfall", "charge", "dash", "phantom"].includes(a.name)) || ((this.tumble || this.ko) && hSpeed > 70))) {
+      this.plow(nx, nz, ny, hSpeed); hNew = gnd(nx, nz, ny); // smash straight through the mountain
+    }
+    if (wall()) {
       if ((this.tumble || this.ko) && hSpeed > 30) this.wallSlam(hSpeed);
       const hx = w.height(nx, this.pos.z), hz = w.height(this.pos.x, nz);
       if (hx <= ny + 0.6 || (hx - this.pos.y) / Math.abs(nx - this.pos.x + 1e-4) < 1.4) { nz = this.pos.z; this.vel.z *= 0.3; }
@@ -224,7 +228,8 @@ export class Fighter {
       if (!wasGrounded || this.vel.y < 0) this.land(preVy, hSpeed);
       this.vel.y = Math.max(0, this.vel.y);
       this.grounded = true;
-      if (this.flying && !this.in.jump) this.flying = !!this.in.flyHold && false;
+      if (this.flying && (this.in.down || hSpeed < 8) && !this.in.jump) this.flying = false; // land only when sinking or nearly stopped
+      else if (this.flying) { this.pos.y += 0.25; this.grounded = false; } // otherwise glide up over the slope
     } else if (wasGrounded && this.vel.y <= 0 && this.pos.y - hNew < 1.2 && !this.flying) {
       this.pos.y = hNew; this.grounded = true; // stick to slopes going down
     } else this.grounded = false;
@@ -241,8 +246,31 @@ export class Fighter {
     if (this.ko && this.grounded) { const f = Math.min(1, dt * 4); this.vel.x -= this.vel.x * f; this.vel.z -= this.vel.z * f; }
   }
 
+  // carve a trench through terrain while moving fast
+  plow(nx, nz, ny, hs) {
+    const g = this.game, w = g.world;
+    const dx = this.vel.x / (hs || 1), dz = this.vel.z / (hs || 1);
+    const removed = w.carveTo(nx + dx * 2, nz + dz * 2, 6.5, ny - 0.4) + w.carveTo(nx + dx * 6, nz + dz * 6, 5.5, ny - 0.2);
+    if (removed <= 0) return;
+    this.vel.x *= 0.985; this.vel.z *= 0.985;
+    this._plowT = (this._plowT || 0) - 1 / 60;
+    if (this._plowT <= 0) {
+      this._plowT = 0.05;
+      const p = _c.set(nx + dx * 3, ny + 2.5, nz + dz * 3);
+      g.fx.burst({ pos: p, n: 6, cell: "smoke", alpha: true, color: 0x8a86a0, color2: 0x3a3650, speed: [6, 16], up: 0.8, size: [3, 7], life: [0.5, 1.1], a0: 0.6 });
+      g.fx.rocksBurst(p, 4, 16);
+      if (Math.random() < 0.5) g.destruct.chunks(p, 2, 16);
+      g.fx.burst({ pos: p, n: 4, cell: "spark", color: 0xffffff, color2: this.color.getHex(), speed: [8, 20], size: [1.8, 0.2], life: [0.1, 0.25], bright: 2 });
+      if (g.isNear(p, 70)) g.fx.shake = Math.max(g.fx.shake, 0.45);
+      if (!this._crT || g.time - this._crT > 0.25) { this._crT = g.time; g.sfx3("crumble", p); }
+    }
+  }
+
   land(vy, hs) {
     const g = this.game;
+    if (this.flying && vy < -70 && !this.tumble) { // diving into the ground
+      g.fx.crater(this.pos.clone(), Math.min(12, -vy * 0.09), { color: this.color.getHex() }); g.sfx3("crater", this.pos); g.fx.shake = Math.max(g.fx.shake, 0.7);
+    }
     if ((this.tumble || this.ko) && (vy < -42 || hs > 70)) {
       const power = Math.max(-vy, hs * 0.6);
       const size = clamp(power * 0.12, 5, 16);
@@ -268,6 +296,7 @@ export class Fighter {
     g.fx.burst({ pos: p, n: 24, cell: "smoke", alpha: true, color: 0x8a84a0, speed: [6, 18], size: [3, 6], life: [0.6, 1.2], a0: 0.6 });
     g.sfx3("crater", p);
     if (g.destruct) g.destruct.blast(p, 8, 30);
+    if (g.world.deform(p.x + this.vel.x * 0.02, p.z + this.vel.z * 0.02, 6.5, 5.5, false) > 0) g.destruct.chunks(p, 5, 14); // dent the mountain
     if (!this.ko) this.takeRaw(Math.min(9, hs * 0.08), this.lastHitBy);
     this.vel.set(0, -5, 0);
   }

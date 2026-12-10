@@ -4,10 +4,12 @@ export const asset = (p) => (typeof window !== "undefined" && window.__BG_ASSETS
 // Neon Battlegrounds — static data: fighting styles, graphics presets, avatar options.
 
 export const GRAPHICS = {
-  low:    { label: "Low",    map: "map_low",    scale: 0.7,  bloom: false, shadows: 0,    particles: 0.4, fog: 1100, aa: false, light: false, distort: false, stars: 400 },
-  medium: { label: "Medium", map: "map_medium", scale: 1.0,  bloom: true,  shadows: 0,    particles: 0.7, fog: 1400, aa: false, light: false, distort: false, stars: 900 },
-  high:   { label: "High",   map: "map_high",   scale: 1.25, bloom: true,  shadows: 1024, particles: 1.0, fog: 1800, aa: true,  light: true,  distort: false, stars: 1500 },
-  ultra:  { label: "Ultra",  map: "map_high",   scale: 2.0,  bloom: true,  shadows: 2048, particles: 1.4, fog: 2400, aa: true,  light: true,  distort: true,  stars: 2500 },
+  // terrain = cells per vertex (lower = more detailed mountains), detail = extra surface noise
+  low:    { label: "Low",    map: "map_low", terrain: 3,   detail: 0, flat: true,  scale: 0.7,  ss: 1,   bloom: false, shadows: 0,    shadowArea: 70,  particles: 0.4, fog: 3600, aa: false, light: false, distort: false, rays: false, ao: false, msaa: 0, smaa: false, stars: 500,  props: 70 },
+  medium: { label: "Medium", map: "map_low", terrain: 2,   detail: 0, flat: true,  scale: 1.0,  ss: 1,   bloom: true,  shadows: 0,    shadowArea: 70,  particles: 0.7, fog: 4200, aa: false, light: false, distort: false, rays: false, ao: false, msaa: 0, smaa: false, stars: 1000, props: 120 },
+  high:   { label: "High",   map: "map_low", terrain: 1,   detail: 1, flat: false, scale: 1.25, ss: 1,   bloom: true,  shadows: 2048, shadowArea: 80,  particles: 1.0, fog: 4800, aa: true,  light: true,  distort: false, rays: false, ao: false, msaa: 0, smaa: true,  stars: 1800, props: 180 },
+  ultra:  { label: "Ultra",  map: "map_low", terrain: 0.5, detail: 1, flat: false, scale: 2.0,  ss: 1,   bloom: true,  shadows: 4096, shadowArea: 110, particles: 1.4, fog: 5600, aa: true,  light: true,  distort: true,  rays: true,  ao: false, msaa: 4, smaa: false, stars: 3000, props: 240 },
+  insane: { label: "Insane", map: "map_low", terrain: 1 / 3, detail: 2, flat: false, scale: 3.0, ss: 1.5, bloom: true, shadows: 4096, shadowArea: 150, particles: 2.0, fog: 6500, aa: true,  light: true,  distort: true,  rays: true,  ao: true,  msaa: 4, smaa: false, stars: 6000, props: 320 },
 };
 
 // key names shown in the HUD for moves 1-4

@@ -119,12 +119,12 @@
       { sec: "Controls", k: "sens", l: "Mouse sensitivity", t: "range", min: 0.0005, max: 0.004, step: 0.0001, def: 0.0022 },
       { sec: "Controls", k: "invY", l: "Invert camera Y", t: "toggle", def: false },
       { sec: "Controls", k: "vol", l: "Volume", t: "range", min: 0, max: 1, step: 0.05, def: 0.7, pct: true },
-      { sec: "Graphics", k: "gfx", l: "Graphics", t: "select", def: "auto", o: [["auto", "Auto"], ["low", "Low (Chromebook)"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]] },
+      { sec: "Graphics", k: "gfx", l: "Graphics", t: "select", def: "auto", o: [["auto", "Auto"], ["low", "Low (Chromebook)"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"], ["insane", "Insane (gaming PC)"]] },
       { sec: "Graphics", k: "rscale", l: "Render scale", t: "range", min: 0.5, max: 1, step: 0.05, def: 1, pct: true },
       { sec: "Graphics", k: "shake", l: "Camera shake", t: "toggle", def: true },
       { sec: "Graphics", k: "fps", l: "Show FPS", t: "toggle", def: false },
     ],
-    presets: { Chromebook: { gfx: "low", rscale: 0.8 }, Balanced: { gfx: "medium", rscale: 1 }, Pretty: { gfx: "high", rscale: 1 }, "Gaming PC": { gfx: "ultra", rscale: 1 } } });
+    presets: { Chromebook: { gfx: "low", rscale: 0.8 }, Balanced: { gfx: "medium", rscale: 1 }, Pretty: { gfx: "high", rscale: 1 }, "Gaming PC": { gfx: "ultra", rscale: 1 }, "Max everything": { gfx: "insane", rscale: 1 } } });
   def("minesweeper", { name: "Minesweeper", color: "#64748b", desc: "Clear the field without digging up a mine. Numbers tell you how many mines touch that square.", controls: "Click to dig · right-click to flag · click a number to clear around it",
     fmtBest: (v) => v + "s", bestKey: (o) => "minesweeper:" + (o.level === "custom" ? `${o.rows}x${o.cols}x${o.mines}` : o.level),
     schema: [
