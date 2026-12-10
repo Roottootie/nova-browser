@@ -2,6 +2,7 @@
 // lightning, rock debris, craters, afterimages and the from-scratch aura.
 import * as THREE from "three";
 import { asset } from "./config.js";
+import { SPACE_Y } from "./space.js";
 
 const FX_DIR = "assets/bg/fx/";
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -396,7 +397,14 @@ export class FX {
       while (F.wind > 1) { F.wind -= 1; const a = Math.random() * 6.28, r = rand(1.2, 4);
         this.add.spawn({ x: ch.x + Math.cos(a) * r, y: ch.y + Math.sin(a) * r, z: ch.z + rand(-2, 2), vx: f.vel.x * 0.15, vy: f.vel.y * 0.15, vz: f.vel.z * 0.15, life: rand(0.15, 0.3), s0: rand(2.5, 5), s1: rand(4, 7), c0: [1.6, 1.7, 2, 0.55], c1: [c.r, c.g, c.b, 0], g: 0, drag: 0, rot: ang, rv: 0, cell: this.cell("trace") }); }
     }
-    if (sp > 72 && F.prev <= 72 && F.boomCd <= 0) { // sonic boom
+    // punching out of (or back into) the atmosphere at speed: heat glow + bow shock
+    if (p.y > 1600 && p.y < SPACE_Y + 300 && sp > 110 && Math.abs(f.vel.y) > 50) {
+      F.heat = (F.heat || 0) - dt; const dir = _v4.copy(f.vel).normalize(), k = Math.min(1, (sp - 110) / 120);
+      if (Math.random() < dt * 60 * this.q) this.add.spawn({ x: ch.x + dir.x * 2.5 + rand(-1.2, 1.2), y: ch.y + dir.y * 2.5 + rand(-1.2, 1.2), z: ch.z + dir.z * 2.5 + rand(-1.2, 1.2), vx: -dir.x * sp * 0.25, vy: -dir.y * sp * 0.25, vz: -dir.z * sp * 0.25, life: rand(0.15, 0.3), s0: rand(3, 5) * (0.6 + k), s1: 0.5, c0: [2.2, 1.6, 0.9, 0.9], c1: [1.4, 0.3, 0.2, 0], g: 0, drag: 0.5, rot: Math.random() * 6, rv: 2, cell: this.cell("flame") });
+      if (F.heat <= 0) { F.heat = 0.12; this.ring(ch.clone().addScaledVector(dir, 3), { color: 0xffa060, r1: 4 + k * 4, normal: dir.clone(), dur: 0.25, width: 0.12 }); }
+      if (f.isPlayer) this.distort = Math.max(this.distort, 0.25 * k);
+    }
+    if (((sp > 72 && F.prev <= 72) || (sp > 170 && F.prev <= 170)) && F.boomCd <= 0) { // sonic boom
       F.boomCd = 1.2; const dir = _v4.copy(f.vel).normalize();
       this.ring(ch.clone(), { color: 0xffffff, r1: 11, normal: dir.clone(), dur: 0.45, width: 0.12 });
       this.ring(ch.clone().addScaledVector(dir, -4), { color: c.getHex(), r1: 7, normal: dir.clone(), dur: 0.35 });

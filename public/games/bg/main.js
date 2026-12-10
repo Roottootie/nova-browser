@@ -16,6 +16,7 @@ import { Brain } from "./ai.js";
 import { UI } from "./ui.js";
 import { Destruct } from "./destruct.js";
 import { Net } from "./net.js";
+import { Space, SPACE_Y } from "./space.js";
 import { AV } from "./config.js";
 import { Avatar, POSE } from "./avatar.js";
 
@@ -57,6 +58,7 @@ class Game {
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.ui = new UI(this);
     this.destruct = new Destruct(this);
+    this.space = new Space(this);
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
     this.world.onEdit = (op) => { if (this.net && this.mode.online && !this.netApplying && !this._inBlast && !this.simRemote) this.net.queue(op.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))); };
@@ -163,6 +165,7 @@ class Game {
     await this.world.loadMap(this.gfx.map, this.gfx);
     this.destruct.bindBars();
     this.setupPipeline();
+    this.space.build(this.gfx); this.space.captureMap(this.renderer, this.world);
     for (const f of this.fighters) f.av.root.traverse((o) => { if (o.isMesh) o.castShadow = this.gfx.shadows > 0; });
     this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
   }
@@ -193,13 +196,14 @@ class Game {
       step(5, "Reading the mountains…");
       await this.world.loadHeight();
       step(15, "Loading effects…");
-      await this.fx.load();
+      await Promise.all([this.fx.load(), this.space.load()]);
       step(30, "Building the mountains (" + this.gfx.label + " graphics)…");
       await new Promise((r) => setTimeout(r, 30));
       this.world.buildLights(this.gfx); this.world.buildSky(this.gfx);
       await this.world.loadMap(this.gfx.map, this.gfx, (p) => step(30 + p * 60));
       step(95, "Warming up…");
       this.setupPipeline();
+      this.space.build(this.gfx); this.space.captureMap(this.renderer, this.world);
       this.applySettings();
     } catch (e) {
       console.error(e); msg.textContent = "Couldn't load the game: " + (e && e.message ? e.message : e); return;
@@ -259,17 +263,20 @@ class Game {
     this.lastMode = kind;
     const s = this.save;
     if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
+    else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, avatar: s.avatar, isPlayer: true }, 0, 1);
     this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
-    if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
+    if (kind === "roam") this.player.awaken = 100;
+    else if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
     else this.botSet(s.bots, s.diff, false);
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
     this.ui.setupHud(this.player);
     this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
     this.state = "play";
     this.autoT = 0;
-    this.ui.toast(kind === "training" ? "Training" : "Fight!", STYLES[s.style].color, 1.2);
+    this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : "Fight!", STYLES[s.style].color, 1.2);
+    if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to reach space · B spawns a dummy", "#9fd8ff", 4), 1300);
     if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
   }
 
@@ -410,6 +417,16 @@ class Game {
     setTimeout(() => { if (this.mode.online) this.toMenu(); }, 2600);
   }
 
+  spawnDummy() {
+    const dummies = this.fighters.filter((f) => f.dummy);
+    if (dummies.length >= 6) { const old = dummies[0]; old.dispose(); this.fighters.splice(this.fighters.indexOf(old), 1); }
+    const P = this.player, p = P.front(9, 0);
+    const f = new Fighter(this, { name: "Dummy", style: STYLE_IDS[(Math.random() * 4) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), dummy: true });
+    f.pos.set(p.x, P.pos.y > SPACE_Y ? P.pos.y : this.world.height(p.x, p.z), p.z); f.faceTo(P.pos);
+    this.fighters.push(f); f.animate(0.016);
+    this.fx.beam(f.pos, 0x9fd8ff, { r: 3, height: 120, dur: 0.6 });
+  }
+
   respawn(f) {
     if (this.mode.training && f.dummy) { const p = this.player ? this.player.pos : ARENA; f.pos.copy(this.world.flatSpot(p.x + (Math.random() - 0.5) * 30, p.z + (Math.random() - 0.5) * 30, 4)); }
     else f.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
@@ -548,6 +565,7 @@ class Game {
     I.m1P = pr.has("M1") || (c.m1Held && P.m1T > 0.12);
     I.skillP = pr.has("Digit1") ? 1 : pr.has("Digit2") ? 2 : pr.has("Digit3") ? 3 : pr.has("Digit4") ? 4 : 0;
     I.awakenP = pr.has("KeyG");
+    if (pr.has("KeyB") && this.mode.freeRoam) this.spawnDummy();
     I.shiftLock = c.locked;
     I.faceYaw = c.locked ? c.yaw : null;
     I.lock = this.lockTarget;
@@ -621,6 +639,9 @@ class Game {
     }
     this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
     this.world.update(dt, this.moodV);
+    this.space.update(dt);
+    const far = this.camera.position.y > 1500 ? 26000 : 11000; if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
+    if (this.mode.freeRoam && this.player && !this.player.awakened) this.player.awaken = Math.min(100, this.player.awaken + dt * 15);
     this.updateCamera(dt);
     if (this.player) this.world.follow(this.player.pos); else if (this._actr) this.world.follow(this._actr);
     if (this.state === "play") this.ui.updateHud(dt);
@@ -652,7 +673,7 @@ class Game {
     if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
     g.clearRect(0, 0, W, H);
     const n = Math.round(30 + k * 50);
-    g.fillStyle = "rgba(255,255,255," + (0.18 + k * 0.35) + ")";
+    g.fillStyle = "rgba(235,240,255," + (0.1 + k * 0.22) + ")";
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, r0 = R * (0.55 + Math.random() * 0.3 - k * 0.15), w = (0.004 + Math.random() * 0.01) * (0.6 + k);
       g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 1.1, cy + Math.sin(a) * R * 1.1); g.lineTo(cx + Math.cos(a - w) * r0, cy + Math.sin(a - w) * r0); g.lineTo(cx + Math.cos(a + w) * r0, cy + Math.sin(a + w) * r0); g.fill();

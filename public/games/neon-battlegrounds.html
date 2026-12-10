@@ -130,6 +130,9 @@ h1, h2, h3 { margin: 0; }
 #hud .toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 900 italic 34px/1 system-ui; text-transform: uppercase; text-align: center; text-shadow: 0 0 20px var(--tc, #fff), 0 3px 0 #000; white-space: nowrap; }
 #hud .toast.small { font-size: 18px; font-style: normal; font-weight: 700; }
 #hud .cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #000; opacity: .8; }
+#hud .alt { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); text-align: center; font: 800 15px/1.1 ui-monospace, monospace; letter-spacing: .12em; color: #fff; text-shadow: 0 0 10px rgba(120,140,255,.8), 0 2px 0 #000; }
+#hud .alt small { display: block; font: 700 10px/1.4 system-ui; letter-spacing: .3em; color: var(--dim); }
+#hud .alt.space small { color: #cfd8ff; }
 #hud .fps { position: absolute; left: 14px; bottom: 14px; color: var(--dim); font: 600 11px ui-monospace, monospace; }
 #hud .lockon { position: absolute; width: 34px; height: 34px; margin: -17px; border: 2px solid var(--red); border-radius: 50%; box-shadow: 0 0 10px var(--red); }
 #hud .hint { position: absolute; right: 14px; bottom: 14px; color: var(--dim); font-size: 11.5px; text-align: right; line-height: 1.5; }
@@ -172,6 +175,7 @@ h1, h2, h3 { margin: 0; }
     <div class="btns">
       <button class="btn big primary" data-go="setup">▶ Play vs Bots</button>
       <button class="btn big" data-go="online">🌐 Play Online</button>
+      <button class="btn big" data-go="roam">🌌 Free Roam</button>
       <button class="btn big" data-go="training">🥊 Training</button>
       <button class="btn big" data-go="avatar">🧍 Avatar</button>
       <button class="btn big" data-go="styles">⚡ Fighting Styles</button>
@@ -258,7 +262,9 @@ h1, h2, h3 { margin: 0; }
       <div><kbd>F</kbd>Block (hold)</div><div><kbd>Q</kbd>Dash</div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd>Moves</div><div><kbd>G</kbd>Awaken · press again for Ultimate</div>
       <div><kbd>Tab</kbd>Lock on to the nearest enemy</div><div><kbd>Shift</kbd>Shift-lock (lock / unlock the mouse)</div>
-      <div><kbd>Space ×2</kbd>Fly (Powerhouse)</div><div><kbd>Ctrl</kbd>/<kbd>C</kbd>Fly down (Powerhouse)</div>
+      <div><kbd>Space ×2</kbd>Fly (Powerhouse, or anyone in Free Roam)</div><div><kbd>Ctrl</kbd>/<kbd>C</kbd>Fly down</div>
+      <div><kbd>W</kbd> + look up/down</div><div>Flying goes where you look. Hold W to build up to a hypersonic boost and fly into space.</div>
+      <div><kbd>B</kbd>Spawn a dummy (Free Roam)</div>
       <div><kbd>Scroll</kbd>Zoom</div><div><kbd>Right drag</kbd>Turn camera when the mouse is unlocked</div>
       <div><kbd>Esc</kbd>Pause</div>
     </div>
@@ -278,6 +284,7 @@ h1, h2, h3 { margin: 0; }
   <div class="plates"></div>
   <div class="dmgs"></div>
   <div class="lockon" hidden></div>
+  <div class="alt" hidden></div>
   <div class="cross" hidden></div>
   <div class="combo" hidden></div>
   <div class="toast" hidden></div>

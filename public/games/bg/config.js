@@ -100,6 +100,7 @@ export const CREDITS = [
   ["Map: “Bloom Light and Mountain”", "by Nurfaamk Cyform — CC BY 4.0 (simplified and compressed for the graphics modes)"],
   ["Pixel effects: VFX Free Pack", "by CodeManu — codemanu.itch.io/vfx-free-pack"],
   ["Particles: Particle Pack", "by Kenney — kenney.nl (CC0)"],
+  ["Galaxy: “Need some space?”", "by Loïc Norgeot — CC BY 4.0 (sketchfab.com/norgeotloic)"],
   ["3D engine: three.js", "MIT License"],
   ["Avatars, fighting styles, moves, aura and sounds", "made for Nova OS"],
 ];

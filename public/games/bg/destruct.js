@@ -2,6 +2,7 @@
 // ground slabs that crack up around big slams, and shatterable light bars.
 import * as THREE from "three";
 import { ARENA, LIMIT, GROUND } from "./world.js";
+import { SPACE_Y } from "./space.js";
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const ZERO = new THREE.Vector3(0, 0, 0);
@@ -320,7 +321,7 @@ export class Destruct {
       b.t += dt;
       switch (b.state) {
         case FLY: {
-          b.v.y -= 55 * dt;
+          if (b.p.y < SPACE_Y) b.v.y -= 55 * dt; else if (!b.life) b.life = b.t + 6; // chunks drift in space, then fade
           const nx = b.p.x + b.v.x * dt, nz = b.p.z + b.v.z * dt;
           const hn = w.height(nx, nz);
           if (hn > b.p.y + 1.5) { b.v.x *= -0.35; b.v.z *= -0.35; } else { b.p.x = nx; b.p.z = nz; }

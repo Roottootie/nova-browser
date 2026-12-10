@@ -24,6 +24,7 @@ export class UI {
   nav(id) {
     if (id === "back") id = this.g.state === "paused" ? "pause" : "menu";
     if (id === "training") { this.g.startMatch("training"); return; }
+    if (id === "roam") { this.g.startMatch("roam"); return; }
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
@@ -202,6 +203,9 @@ export class UI {
     else { awl.textContent = A.name + " " + Math.floor(P.awaken) + "%"; awl.classList.remove("ready"); }
     $(".blk i", hud).style.width = P.blockHP + "%";
     $(".blk", hud).style.opacity = P.blockHP < 99 || P.blocking ? 1 : 0;
+    const alt = Math.max(0, P.pos.y - g.world.height(P.pos.x, P.pos.z)), altEl = $(".alt", hud);
+    if (alt > 120 || P.flying) { altEl.hidden = false; const y = P.pos.y; altEl.innerHTML = `ALT ${Math.round(alt)}<small>${y > 2800 ? "SPACE" : y > 1600 ? "UPPER ATMOSPHERE" : y > 900 ? "CLOUDS" : P.flyBoost > 0.6 ? "HYPERSONIC" : "SKY"}</small>`; altEl.classList.toggle("space", y > 2800); }
+    else altEl.hidden = true;
     P.S.moves.forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
     // combo
     const cb = $(".combo", hud);

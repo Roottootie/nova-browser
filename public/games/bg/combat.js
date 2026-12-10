@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp } from "./avatar.js";
 import { STYLES } from "./config.js";
 import { LIMIT } from "./world.js";
+import { SPACE_Y, CEILING } from "./space.js";
 
 const V = () => new THREE.Vector3();
 const _a = V(), _b = V(), _c = V(), _d = V();
@@ -133,10 +134,13 @@ export class Fighter {
     }
     if (this.canAct() && I.jumpP) {
       const now = g.time;
-      if (this.style === "powerhouse" && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
+      if ((this.style === "powerhouse" || g.mode.freeRoam) && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
       else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); g.fx.dust(this.pos, 6, 1.1, 0.4); } }
     }
     this.blocking = this.canAct() && I.block && !this.dummyAtk;
+    // zero gravity in space: everyone can float around up there
+    if (this.pos.y > SPACE_Y && !this.flying && !this.tumble && !this.ko && this.stun <= 0 && !this.grabbedBy) { this.flying = true; this._zeroG = true; }
+    if (this._zeroG && this.pos.y < SPACE_Y - 60) { this._zeroG = false; if (!(this.style === "powerhouse" || g.mode.freeRoam)) this.flying = false; }
     if (this.dummy && this.game.mode.dummyBlock) this.blocking = this.stun <= 0 && !this.tumble;
 
     // movement
@@ -145,14 +149,25 @@ export class Fighter {
       let sp = this.flying ? (this.awakened ? 115 : 80) : 19;
       if (this.blocking) sp *= 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
-      const tx = I.mx * sp, tz = I.mz * sp;
-      const k = Math.min(1, dt * (this.grounded || this.flying ? 14 : 4));
-      this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
-      if (this.flying) {
-        const ty = (I.jump ? 1 : 0) * 34 - (I.down ? 1 : 0) * 34;
-        this.vel.y += (ty - this.vel.y) * Math.min(1, dt * 8);
-      }
       const mv = Math.hypot(I.mx, I.mz);
+      let hk = 1, ty = 0;
+      if (this.flying) {
+        // hold forward to build up to a hypersonic boost
+        this.flyHold = mv > 0.5 && !this.blocking ? (this.flyHold || 0) + dt : 0;
+        const b = Math.min(1, Math.max(0, (this.flyHold - 1) / 2)); this.flyBoost = b * b * (3 - 2 * b);
+        sp *= 1 + this.flyBoost * 1.9;
+        // fly where you look (level when the camera is at its normal angle)
+        ty = ((I.jump ? 1 : 0) - (I.down ? 1 : 0)) * 40 * (1 + this.flyBoost);
+        if (mv > 0.1 && I.aim) {
+          const ah = Math.hypot(I.aim.x, I.aim.z) || 1, fw = (I.mx * I.aim.x + I.mz * I.aim.z) / ah;
+          let pitch = I.aim.y / ah + (this.isPlayer ? 0.3 : 0); if (Math.abs(pitch) < 0.07) pitch = 0;
+          if (fw > 0) { ty += clamp(pitch, -2.5, 2.5) * fw * sp; hk = 1 / Math.sqrt(1 + pitch * pitch * fw); }
+        }
+      } else this.flyHold = 0;
+      const tx = I.mx * sp * hk, tz = I.mz * sp * hk;
+      const k = Math.min(1, dt * (this.grounded || this.flying ? (this.flyBoost > 0.2 ? 5 : 14) : 4));
+      this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
+      if (this.flying) this.vel.y += (ty - this.vel.y) * Math.min(1, dt * (this.flyBoost > 0.2 ? 4 : 8));
       if (I.faceYaw != null && (this.blocking || I.shiftLock)) this.yaw += angDiff(this.yaw, I.faceYaw) * Math.min(1, dt * 18);
       else if (mv > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(I.mx, I.mz)) * Math.min(1, dt * 12);
     } else if (this.stun > 0 || this.tumble) {
@@ -271,7 +286,9 @@ export class Fighter {
   physics(dt) {
     const g = this.game, w = g.world, a = this.action;
     const noGrav = (a && a.noGrav) || (this.flying && !this.tumble && !this.ko && this.stun <= 0) || this.grabbedBy;
-    if (!noGrav) this.vel.y -= (this.tumble || this.ko ? 70 : 80) * dt;
+    const inSpace = this.pos.y > SPACE_Y;
+    if (!noGrav) this.vel.y -= (inSpace ? 0 : this.tumble || this.ko ? 70 : 80) * dt;
+    if (inSpace && (this.tumble || this.ko || this.stun > 0)) { this.vel.multiplyScalar(1 - Math.min(1, dt * 0.6)); if (this.tumble && this.tumbleT > 1.5 && !this.ko) this.tumble = false; }
     if (this.vel.y < -140) this.vel.y = -140;
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
     const D = g.destruct, gnd = (x, z, y) => (D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z));
@@ -298,7 +315,7 @@ export class Fighter {
       if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
       nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
     }
-    this.pos.x = nx; this.pos.z = nz; this.pos.y = Math.min(1100, ny);
+    this.pos.x = nx; this.pos.z = nz; this.pos.y = Math.min(CEILING, ny);
     const wasGrounded = this.grounded;
     if (this.pos.y <= hNew) {
       this.pos.y = hNew;
@@ -311,6 +328,7 @@ export class Fighter {
       this.pos.y = hNew; this.grounded = true; // stick to slopes going down
     } else this.grounded = false;
     if (D) D.collide(this);
+    if (g.space) g.space.collide(this);
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     if (this.grounded && !this.tumble && !this.ko && !this.flying) { const f = Math.min(1, dt * 2); if (this.stun > 0) { this.vel.x -= this.vel.x * f; this.vel.z -= this.vel.z * f; } }
     // tumble recovery
@@ -471,7 +489,7 @@ export class Fighter {
       if (t.action) t.endAction();
       t.flying = s.heavy ? false : t.flying;
       t.blocking = false;
-      t.stun = Math.max(t.stun, s.stun ?? 0.5);
+      t.stun = Math.max(t.stun, s.stun ?? 0.5); t.flyHold = 0;
       if (s.kb) {
         t.vel.copy(s.kb);
         if (s.kb.length() > 24) { t.tumble = true; t.tumbleT = 0; t.grounded = false; t.pos.y += 0.1; }
