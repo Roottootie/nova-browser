@@ -73,7 +73,7 @@ export class UI {
 
   buildSettings() {
     const g = this.g, s = g.save;
-    const notes = { auto: "Picks the best mode for this computer (up to High), then adjusts while you play.", low: "Simple faceted mountains (~70k triangles), no glow or shadows. Best for Chromebooks.", medium: "Faceted mountains (~150k triangles) with glow.", high: "Full-detail smooth mountains (~600k triangles), glow, shadows, edge smoothing and lights.", ultra: "2.3 million triangle mountains with surface detail, 4K shadows, 4x anti-aliasing, light shafts and shockwave distortion.", insane: "5 million triangle mountains, ambient occlusion, 1.5x supersampling, 4K shadows over a huge area, 2x particles and more props. Gaming PCs only." };
+    const notes = { auto: "Picks the best mode for this computer (up to High), then adjusts while you play.", low: "Simple faceted mountains (~70k triangles), no glow or shadows. Best for Chromebooks.", medium: "Faceted mountains (~150k triangles) with glow.", high: "Full-detail smooth mountains (~600k triangles), glow, shadows, edge smoothing and lights.", ultra: "2.3 million triangle mountains with surface detail, 4K shadows, 4x anti-aliasing, light shafts and shockwave distortion.", insane: "5 million triangle mountains, ambient occlusion, 1.5x supersampling, 4K shadows over a huge area, and 2x particles. Gaming PCs only." };
     const gn = $("#settings .gnote");
     const gfxSeg = () => this.seg($('#settings [data-k="gfx"]'), [["auto", "Auto"], ...Object.entries(GRAPHICS).map(([k, v]) => [k, v.label])], s.gfx, (v) => { s.gfx = v; gn.textContent = notes[v]; g.persist(); g.applyGraphics(); });
     gfxSeg(); gn.textContent = notes[s.gfx];

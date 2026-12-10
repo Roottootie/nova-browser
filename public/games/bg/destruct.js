@@ -42,7 +42,7 @@ export class Destruct {
   build(gfx, seed = 7) {
     this.clear();
     this.seed = seed; this.gfx = gfx;
-    const w = this.g.world, count = gfx.props || 140;
+    const w = this.g.world, count = 0; // no ground props (terrain, slabs, chunks and light bars are still destructible)
     const defs = [];
     let tries = 0;
     while (defs.length < count && tries++ < count * 30) {
