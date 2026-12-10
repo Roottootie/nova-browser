@@ -355,6 +355,19 @@ export class FX {
     if (f._whirl <= 0) { f._whirl = 0.5 / Math.max(0.3, power); this.add.spawn({ x: p.x, y: p.y + 0.3, z: p.z, vx: 0, vy: 0.5, vz: 0, life: 0.6, s0: 3, s1: 7, c0: [color.r * 1.5, color.g * 1.5, color.b * 1.5, 0.7], c1: [color.r, color.g, color.b, 0], g: 0, drag: 0, rot: 0, rv: 6, cell: this.cell("twirl") }); }
   }
 
+  // a calm, always-on glow for ascended fighters: rising motes and a slow ring at the feet
+  ascAura(f, color, dt) {
+    f._ascT = (f._ascT || 0) + dt * this.q;
+    const p = f.pos, h = f.av.dims.height;
+    while (f._ascT > 0.07) {
+      f._ascT -= 0.07;
+      const a = Math.random() * 6.28, r = rand(0.5, 1.3);
+      this.add.spawn({ x: p.x + Math.cos(a) * r, y: p.y + rand(0, h * 0.7), z: p.z + Math.sin(a) * r, vx: 0, vy: rand(2, 4.5), vz: 0, life: rand(0.5, 0.9), s0: rand(0.5, 0.9), s1: 0.1, c0: [color.r * 2.2, color.g * 2.2, color.b * 2.2, 0.9], c1: [color.r, color.g, color.b, 0], g: 0, drag: 0.5, rot: 0, rv: 0, cell: this.cell("circle") });
+    }
+    f._ascR = (f._ascR || 0) - dt;
+    if (f._ascR <= 0) { f._ascR = 0.9; this.add.spawn({ x: p.x, y: p.y + 0.2, z: p.z, vx: 0, vy: 0.2, vz: 0, life: 0.9, s0: 3.5, s1: 5.5, c0: [color.r * 1.1, color.g * 1.1, color.b * 1.1, 0.45], c1: [color.r, color.g, color.b, 0], g: 0, drag: 0, rot: 0, rv: 3, cell: this.cell("twirl") }); }
+  }
+
   light(pos, color, intensity = 40, dur = 0.25, dist = 30) {
     if (!this.gfx.light) return;
     if (this.lights.length > 4) { const l = this.lights.shift(); this.scene.remove(l.l); l.l.dispose(); }

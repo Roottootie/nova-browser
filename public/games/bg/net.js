@@ -176,7 +176,7 @@ export class Net {
   dmg(target, amount, src) { this.to(target.owner, { k: "dmg", i: target.idx, a: src.idx, d: amount }); }
   queue(op) { if (this.pending.length < 120) this.pending.push(op); }
 
-  spawnInfo(f) { return { k: "sp", i: f.idx, n: f.name, s: f.style, av: f.av.desc, bot: f.bot ? 1 : 0 }; }
+  spawnInfo(f) { return { k: "sp", i: f.idx, n: f.name, s: f.style, a: f.asc ? 1 : 0, av: f.av.desc, bot: f.bot ? 1 : 0 }; }
 
   // snapshots of every fighter this player owns (their own + bots if they're the host)
   tick(dt, owned) {

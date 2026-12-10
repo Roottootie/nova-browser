@@ -1,6 +1,6 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
-import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar } from "./config.js";
+import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, styleDef } from "./config.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -40,7 +40,7 @@ export class UI {
   hideAll() { this.show(null); }
 
   refreshMe() {
-    const g = this.g, s = STYLES[g.save.style];
+    const g = this.g, s = styleDef(g.save.style, g.ascOn(g.save.style));
     $("#menu .me .sw").style.background = s.color; $("#menu .me .sw").style.boxShadow = `0 0 14px ${s.color}`;
     $("#menu .me .nm").textContent = g.playerName();
     $("#menu .me .st").textContent = s.name + " · " + s.tag;
@@ -49,15 +49,24 @@ export class UI {
   renderStyles(el, mini) {
     const g = this.g;
     el.innerHTML = STYLE_IDS.map((id) => {
-      const s = STYLES[id];
-      return `<button class="scard ${g.save.style === id ? "sel" : ""}" data-style="${id}" style="--c:${s.color}">
-        <h3>${s.name}</h3><p>${esc(s.tag)}</p>
+      const A = ASCENSIONS[id], st = g.ascState(id), on = g.ascOn(id), s = styleDef(id, on);
+      let asc = "";
+      if (A && !mini) {
+        if (!st.done) asc = `<div class="asc locked" style="--ac:${A.color}"><div class="ah"><span>🔒 Ascension: <b>${esc(A.name)}</b></span></div><p>${esc(A.tag)}</p>${A.task.map((t) => { const v = Math.min(t.n, st.p[t.k] || 0); return `<div class="tk"><span>${esc(t.l)}</span><em>${v.toLocaleString()} / ${t.n.toLocaleString()}</em><i><u style="width:${(v / t.n) * 100}%"></u></i></div>`; }).join("")}<p class="tn">KO tasks count in Play vs Bots and Online.</p></div>`;
+        else asc = `<div class="asc" style="--ac:${A.color}"><div class="ah"><span>★ Ascension: <b>${esc(A.name)}</b></span><span class="ascbtn ${on ? "on" : ""}" role="button" data-asc="${id}">${on ? "ON" : "OFF"}</span></div>${on ? "" : `<p>${esc(A.tag)}</p>`}</div>`;
+      }
+      return `<button class="scard ${g.save.style === id ? "sel" : ""} ${on ? "ascended" : ""}" data-style="${id}" style="--c:${s.color}">
+        <h3>${esc(s.name)}${on ? ` <small>${esc(STYLES[id].name)} · Ascended</small>` : ""}</h3><p>${esc(s.tag)}</p>
         ${mini ? "" : `<ol>${s.moves.map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}<span>${esc(m.desc)}</span></li>`).join("")}</ol>
         <div class="aw"><b>Passive:</b> ${esc(s.passive)}</div>
-        <div class="aw"><b>Awakening — ${esc(s.awaken.name)}:</b> ${esc(s.awaken.desc)}</div>`}
+        <div class="aw"><b>Awakening — ${esc(s.awaken.name)}:</b> ${esc(s.awaken.desc)}</div>${asc}`}
       </button>`;
     }).join("");
-    el.onclick = (e) => { const b = e.target.closest("[data-style]"); if (!b) return; g.save.style = b.dataset.style; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); };
+    el.onclick = (e) => {
+      const t = e.target.closest("[data-asc]");
+      if (t) { const st = g.ascState(t.dataset.asc); st.on = !st.on; g.save.style = t.dataset.asc; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe(); return; }
+      const b = e.target.closest("[data-style]"); if (!b) return; g.save.style = b.dataset.style; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe();
+    };
   }
 
   seg(el, opts, val, on) {

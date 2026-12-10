@@ -72,6 +72,72 @@ export const STYLES = {
 };
 export const STYLE_IDS = Object.keys(STYLES);
 
+// Ascensions: a stronger form of each style, unlocked by finishing its task (KO tasks count in Play vs Bots and Online).
+export const ASCENSIONS = {
+  powerhouse: {
+    name: "Sovereign", color: "#ff3046", glow: 0xff1f38, aura: 0xffc040, tag: "The strongest thing in the sky. Untouchable, unstoppable.",
+    passive: "Flies 50% faster with a far stronger boost, takes 25% less damage, and every M1 finisher craters the ground.",
+    moves: [
+      { id: "lariat",  name: "Comet Lariat",  cd: 7,  desc: "Rocket forward, catch the first person you hit and carry them straight through mountains before spiking them." },
+      { id: "orbital", name: "Orbital Drop",  cd: 13, desc: "Grab them, rocket hundreds of feet up, then dive back down together into a huge crater." },
+      { id: "gravity", name: "Gravity Crush", cd: 10, desc: "Punch the ground so hard it drags everyone nearby toward you, then a shockwave blasts them away." },
+      { id: "fists",   name: "Hundred Fists", cd: 9,  desc: "Drive them backward with a storm of punches, then send them across the map." },
+    ],
+    awaken: { name: "Unbound", ult: "Worldbreaker", desc: "Same Unbound boost. Ult: fly to the edge of the sky and dive into a crater big enough to erase mountains." },
+    task: [{ k: "space", n: 1, l: "Fly all the way into space" }, { k: "ko", n: 10, l: "KO 10 fighters as Powerhouse" }],
+  },
+  brawler: {
+    name: "Champion", color: "#3dffc8", glow: 0x2dffc0, aura: 0x9ffff0, tag: "Undefeated. Every punch is a title shot.",
+    passive: "M1s are even faster, every combo finisher fires a second shockwave, and blocking barely slows you down.",
+    moves: [
+      { id: "jet",       name: "Jet Uppercut",   cd: 8,  desc: "Launch them sky-high, follow them up and axe-kick them back into the ground." },
+      { id: "hurricane", name: "Hurricane Kick", cd: 8,  desc: "Spin forward like a drill, hitting over and over, then kick them away." },
+      { id: "cross",     name: "Impact Cross",   cd: 10, desc: "A straight punch so hard the air explodes in a cone. Breaks guards." },
+      { id: "parry",     name: "Perfect Parry",  cd: 9,  desc: "Half-second parry. If they hit you, they freeze and eat a 7-hit combo." },
+    ],
+    awaken: { name: "Second Wind", ult: "Title Fight", desc: "Same heal and speed. Ult: trap them in a ring and land 18 hits, ending with a skyward knockout." },
+    task: [{ k: "combo", n: 1, l: "Land a 20-hit combo" }, { k: "ko", n: 10, l: "KO 10 fighters as Brawler" }],
+  },
+  berserker: {
+    name: "Apex", color: "#ff2a55", glow: 0xff1040, aura: 0xff4060, tag: "Top of the food chain. Hunts, pins, devours.",
+    passive: "Every hit heals you, damage grows up to +70% as your health drops, and you move 20% faster.",
+    moves: [
+      { id: "pounce", name: "Pounce",        cd: 7,  desc: "Leap onto them, pin them down and maul them, then kick them away." },
+      { id: "split",  name: "Earthsplitter", cd: 10, desc: "Slam the ground and rip a fissure forward that launches everyone in its path." },
+      { id: "whirl",  name: "Blood Whirl",   cd: 9,  desc: "A moving red tornado that drags people in, then bursts." },
+      { id: "rend",   name: "Rending Slam",  cd: 13, desc: "Grab them and smash them into the ground left, right, left, then hurl them." },
+    ],
+    awaken: { name: "Unchained", ult: "Extinction", desc: "Same lifesteal and armor. Ult: a sky-high leap into a slam that splits the ground in every direction." },
+    task: [{ k: "lowko", n: 3, l: "KO 3 fighters while under 30% health" }, { k: "ko", n: 10, l: "KO 10 fighters as Berserker" }],
+  },
+  shadow: {
+    name: "Wraith", color: "#5dffa8", glow: 0x3dff90, aura: 0x2a8a5a, tag: "Already behind you. Always was.",
+    passive: "Stand still for a moment to turn invisible, and your dash is an instant blink.",
+    moves: [
+      { id: "chain",  name: "Blink Chain",    cd: 8,  desc: "Teleport-strike up to 3 enemies in a row (or one enemy 3 times)." },
+      { id: "legion", name: "Phantom Legion", cd: 11, desc: "Send 4 ghost clones flying at the nearest enemies." },
+      { id: "abyss",  name: "Abyss Gate",     cd: 12, desc: "Open a pool of darkness that slows and drains anyone inside. You're invisible in it." },
+      { id: "mark",   name: "Reaper's Mark",  cd: 10, desc: "Mark someone. After 2.5 seconds it detonates, stronger the more you hurt them." },
+    ],
+    awaken: { name: "Eclipse", ult: "Eternal Night", desc: "Same clone hits. Ult: the world goes dark, you vanish and every hit is a critical for 6 seconds." },
+    task: [{ k: "back", n: 25, l: "Hit enemies from behind 25 times" }, { k: "ko", n: 10, l: "KO 10 fighters as Shadow" }],
+  },
+  speedster: {
+    name: "Tempest", color: "#6ad0ff", glow: 0x4ac0ff, aura: 0xbfeaff, tag: "A storm with legs.",
+    passive: "Momentum builds twice as fast and tops out 25% higher, and running past enemies at full speed zaps them.",
+    moves: [
+      { id: "lance",    name: "Thunder Lance",    cd: 7,  desc: "Hurl a spear of lightning that pierces everyone in a long line." },
+      { id: "swarm",    name: "Afterimage Swarm", cd: 10, desc: "Six afterimages of you strike from every direction while you stand still." },
+      { id: "storm",    name: "Storm Lap",        cd: 12, desc: "Run a huge circle, then call lightning down on everyone inside it." },
+      { id: "lightpunch", name: "Lightspeed Punch", cd: 14, desc: "Back up, then hit them at the speed of light. Sends them across the map." },
+    ],
+    awaken: { name: "Overdrive", ult: "Zero Second", desc: "Same Overdrive. Ult: stop time for everyone on the map and hit them 40 times." },
+    task: [{ k: "run", n: 15000, l: "Run 15,000 studs at full Momentum" }, { k: "ko", n: 10, l: "KO 10 fighters as Speedster" }],
+  },
+};
+// the full style definition for a fighter (ascended or not)
+export function styleDef(id, asc) { const b = STYLES[id]; return asc && ASCENSIONS[id] ? Object.assign({}, b, ASCENSIONS[id], { base: b, asc: true }) : b; }
+
 export const AV = {
   skins: ["#ffd7b5", "#f1c27d", "#e0ac69", "#c68642", "#a5694f", "#8d5524", "#5c3a21", "#3b2219", "#f4e04d", "#9ad3ff", "#b3f2c2", "#d9b8ff"],
   colors: ["#ff3b4e", "#ff8a2b", "#ffd23b", "#47e06e", "#2fd8ff", "#3b6bff", "#a26bff", "#ff5ab8", "#ffffff", "#9aa3b5", "#3a3f4d", "#14161c", "#7a4a2b", "#1e7a4a", "#1d2f6e", "#6e1d2f"],

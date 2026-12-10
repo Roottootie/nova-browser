@@ -7,7 +7,8 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
-import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY } from "./config.js";
+import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, styleDef } from "./config.js";
+import "./ascend.js"; // registers the ascended movesets
 import { World, ARENA, GROUND } from "./world.js";
 import { FX } from "./fx.js";
 import { Sfx } from "./audio.js";
@@ -97,6 +98,43 @@ class Game {
     return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto" }, s, { avatar: Object.assign({}, DEFAULT_AVATAR, s.avatar || {}) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
+
+  // ---------------- ascensions ----------------
+  ascState(style) {
+    const A = this.save.asc || (this.save.asc = {});
+    const st = A[style] || (A[style] = { p: {}, done: false, on: false });
+    if (!st.p || typeof st.p !== "object") st.p = {};
+    return st;
+  }
+  ascOn(style) { const st = this.ascState(style); return !!(st.done && st.on && ASCENSIONS[style]); }
+  // count progress toward the player's current style's ascension task
+  ascProgress(k, n, onlyStyle) {
+    const P = this.player; if (!P || this.state !== "play" || P.asc) return;
+    const style = P.style; if (onlyStyle && style !== onlyStyle) return;
+    const A = ASCENSIONS[style]; if (!A) return;
+    const st = this.ascState(style); if (st.done) return;
+    const goal = A.task.find((t) => t.k === k); if (!goal) return;
+    if (k !== "space" && (this.mode.training || this.mode.attract)) return; // practice modes don't count (except reaching space)
+    const before = st.p[k] || 0; if (before >= goal.n) return;
+    st.p[k] = Math.min(goal.n, before + n);
+    if (st.p[k] >= goal.n) {
+      this.ui.toast("Task done: " + goal.l, A.color, 2.2);
+      if (A.task.every((t) => (st.p[t.k] || 0) >= t.n)) {
+        st.done = true; st.on = true;
+        setTimeout(() => { this.ui.toast("ASCENSION UNLOCKED: " + A.name.toUpperCase(), A.color, 3.5); this.fx.flash = 0.6; this.fx.flashColor = A.color; this.sfx.play("awaken"); }, 2300);
+        setTimeout(() => this.state === "play" && this.ui.toast("It's on for your next match (toggle it in Styles)", "#9fd8ff", 3), 6000);
+      }
+    }
+    if (k === "run" || k === "back") { this._ascSave = (this._ascSave || 0) + 1; if (this._ascSave % 40 && st.p[k] < goal.n) return; }
+    this.persist();
+  }
+  ascTick(dt) {
+    const P = this.player; if (!P || P.asc || this.state !== "play") return;
+    if (P.style === "powerhouse" && P.pos.y > SPACE_Y) this.ascProgress("space", 1);
+    if (P.style === "brawler" && P.combo >= 20) this.ascProgress("combo", 1);
+    if (P.style === "speedster" && P.momentum > 0.95 && P.grounded) { this._runAcc = (this._runAcc || 0) + Math.hypot(P.vel.x, P.vel.z) * dt; if (this._runAcc >= 10) { this.ascProgress("run", Math.floor(this._runAcc)); this._runAcc %= 1; } }
+  }
+  botAsc(diff) { return Math.random() < ({ hard: 0.4, normal: 0.12 }[diff] || 0); }
   playerName() {
     if (this.save.avatar.name) return this.save.avatar.name;
     try { const n = localStorage.getItem("neonDashAcct_v1"); if (n && /^[A-Za-z0-9_]{3,16}$/.test(n)) return n; } catch (e) { /* ignore */ }
@@ -255,7 +293,7 @@ class Game {
     for (let i = 0; i < n; i++) {
       const forced = params.get("bots"), style = STYLE_IDS.includes(forced) ? forced : dummy ? STYLE_IDS[i % STYLE_IDS.length] : STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0];
       const av = randomAvatar((Math.random() * 1e9) | 0);
-      this.addFighter({ name: dummy ? "Dummy " + (i + 1) : names[i % names.length], style, avatar: av, bot: dummy ? null : DIFFICULTY[diff], diff: dummy ? null : diff, dummy }, i + 1, n + 1);
+      this.addFighter({ name: dummy ? "Dummy " + (i + 1) : names[i % names.length], style, asc: !dummy && (params.get("botasc") === "1" || this.botAsc(diff)), avatar: av, bot: dummy ? null : DIFFICULTY[diff], diff: dummy ? null : diff, dummy }, i + 1, n + 1);
     }
   }
 
@@ -275,7 +313,7 @@ class Game {
     if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
     else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
-    this.player = this.addFighter({ name: this.playerName(), style: s.style, avatar: s.avatar, isPlayer: true }, 0, 1);
+    this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true }, 0, 1);
     this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
     if (kind === "roam") this.player.awaken = 100;
     else if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
@@ -285,7 +323,7 @@ class Game {
     this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
     this.state = "play";
     this.autoT = 0;
-    this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : "Fight!", STYLES[s.style].color, 1.2);
+    this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : "Fight!", this.player.S.color, 1.2);
     if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to reach space · B spawns a dummy", "#9fd8ff", 4), 1300);
     if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
   }
@@ -315,7 +353,7 @@ class Game {
     this.clearMatch();
     this.net = net; this.lastMode = "online";
     this.mode = { name: "Online · Room " + net.room + (net.kind === "sb" ? " (Supabase)" : net.kind === "cf" ? " (Cloudflare)" : ""), respawn: true, online: true };
-    this.player = this.addFighter({ name: this.playerName(), style: s.style, avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0" }, 0, 1);
+    this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0" }, 0, 1);
     this.player.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
     net.send({ t: "e", d: net.spawnInfo(this.player) });
     if (net.host === net.id) this.spawnHostBots();
@@ -332,7 +370,7 @@ class Game {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     for (let i = 0; i < cnt; i++) {
       if (this.fighterByKey(n.id + "." + (i + 1))) continue;
-      const f = this.addFighter({ name: "Bot " + names[i], style: STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
+      const f = this.addFighter({ name: "Bot " + names[i], style: STYLE_IDS[(Math.random() * STYLE_IDS.length) | 0], asc: this.botAsc(diff), avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
       n.send({ t: "e", d: n.spawnInfo(f) });
     }
   }
@@ -341,7 +379,7 @@ class Game {
     const key = owner + "." + (d.i | 0);
     if (this.fighterByKey(key) || this.fighters.length >= 40) return;
     const style = STYLE_IDS.includes(d.s) ? d.s : "brawler";
-    const f = new Fighter(this, { name: this.cleanName(d.n), style, avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
+    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: d.a === 1, avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
     f.bot = null; f.isBotProxy = !!d.bot;
     f.pos.copy(ARENA); this.fighters.push(f); f.animate(0.016);
     if (!d.bot && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> joined`);
@@ -450,7 +488,11 @@ class Game {
   onKO(f, killer) {
     const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
     if (this.state === "play") this.ui.feed(killer ? `${nm(killer)} KO'd ${nm(f)}` : `${nm(f)} fell`);
-    if (killer && killer.isPlayer && this.state === "play") { this.ui.toast("KO!", killer.S.color, 1.1); }
+    if (killer && killer.isPlayer && this.state === "play") {
+      this.ui.toast("KO!", killer.S.color, 1.1);
+      this.ascProgress("ko", 1);
+      if (killer.hp / killer.maxHp < 0.3) this.ascProgress("lowko", 1, "berserker");
+    }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
     if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
   }
@@ -643,6 +685,7 @@ class Game {
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
+      this.ascTick(gdt);
       if (this.timeStop > 0) this.timeStop = Math.max(0, this.timeStop - gdt);
       this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
       this.fx.update(gdt);

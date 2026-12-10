@@ -7,8 +7,13 @@ const RANGE = {
   slam: [6, 26], spin: [0, 5], frenzy: [0, 4], roar: [0, 11],
   step: [5, 30], phantom: [6, 24], snare: [6, 24], veil: [8, 40],
   blur: [0, 10], slip: [6, 38], cyclone: [0, 9], drag: [0, 4],
+  lariat: [6, 45], orbital: [0, 4], gravity: [0, 18], fists: [0, 10],
+  jet: [0, 4], hurricane: [0, 8], cross: [3, 20], parry: [0, 5],
+  pounce: [5, 30], split: [5, 30], whirl: [0, 8], rend: [0, 4],
+  chain: [3, 34], legion: [6, 38], abyss: [4, 18], mark: [4, 38],
+  lance: [6, 60], swarm: [3, 26], storm: [0, 11], lightpunch: [8, 55],
 };
-const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop"]);
+const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop", "lariat", "gravity", "fists", "jet", "hurricane", "cross", "pounce", "split", "whirl", "chain", "lance", "lightpunch", "worldbreaker", "titlefight", "extinction", "storm"]);
 
 export class Brain {
   constructor(f, diff) {
@@ -42,7 +47,7 @@ export class Brain {
     I.aim.set(dx, dy + 1, dz).normalize();
 
     // react to incoming attacks with a block / dodge
-    const ta = t.action, threatened = ta && ATTACKS.has(ta.name) && d3 < (ta.name === "meteor" || ta.name === "charge" || ta.name === "phantom" || ta.name === "slip" ? 25 : ta.name === "cyclone" ? 12 : 6);
+    const ta = t.action, threatened = ta && ATTACKS.has(ta.name) && d3 < (ta.name === "meteor" || ta.name === "charge" || ta.name === "phantom" || ta.name === "slip" || ta.name === "lariat" || ta.name === "lightpunch" ? 25 : ta.name === "cyclone" ? 12 : 6);
     if (threatened && this.blockT <= 0 && ta.t > D.react * 0.4) {
       this.blockT = 0.3 + Math.random() * 0.3;
       const r = Math.random();

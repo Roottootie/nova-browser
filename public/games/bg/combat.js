@@ -1,7 +1,7 @@
 // Neon Battlegrounds — fighters, physics, hits, and every move for all five styles.
 import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp } from "./avatar.js";
-import { STYLES } from "./config.js";
+import { STYLES, ASCENSIONS, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
 import { SPACE_Y, CEILING } from "./space.js";
 
@@ -20,13 +20,13 @@ let FID = 1;
 export class Fighter {
   constructor(game, o) {
     this.id = FID++;
-    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.S = STYLES[this.style];
+    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.asc = !!o.asc && !!ASCENSIONS[this.style]; this.S = styleDef(this.style, this.asc);
     this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy;
     this.remote = !!o.remote; this.owner = o.owner || 0; this.idx = o.idx || 0; this.key = o.key || null; this.netBuf = []; // online
     this.av = new Avatar(o.avatar, { shadows: game.gfx.shadows > 0 });
     game.scene.add(this.av.root);
     this.color = new THREE.Color(this.S.glow);
-    this.auraColor = this.style === "powerhouse" ? new THREE.Color(0xff1a2a) : this.color.clone();
+    this.auraColor = this.asc ? new THREE.Color(this.S.aura) : this.style === "powerhouse" ? new THREE.Color(0xff1a2a) : this.color.clone();
     this.pos = V(); this.vel = V(); this.yaw = 0; this.grounded = true;
     this.maxHp = 100; this.in = emptyInput();
     this.kills = 0; this.deaths = 0; this.dmgDone = 0;
@@ -61,7 +61,8 @@ export class Fighter {
   dmgMult() {
     let m = 1;
     if (this.awakened) m *= 1.3;
-    if (this.style === "berserker") m *= 1 + 0.5 * (1 - this.hp / this.maxHp);
+    if (this.asc) m *= 1.15;
+    if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
     return m;
@@ -116,6 +117,8 @@ export class Fighter {
     this.counterT = Math.max(0, this.counterT - dt); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
     this.getUpT = Math.max(0, this.getUpT - dt);
     if (!this.blocking) this.blockHP = Math.min(100, this.blockHP + dt * 22);
+    this.nightT = Math.max(0, (this.nightT || 0) - dt);
+    if (this.asc) this.ascPassive(dt);
     if (this.invisible > 0) { this.invisible -= dt; if (this.invisible <= 0) this.unveil(); }
     if (this.awakened) {
       this.awakenT -= dt; this.awaken = Math.max(0, (this.awakenT / 40) * 100);
@@ -149,21 +152,23 @@ export class Fighter {
     // movement
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
-      let sp = this.flying ? (this.awakened ? 115 : 80) : 19;
+      const sov = this.asc && this.style === "powerhouse";
+      let sp = this.flying ? (sov ? (this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
-        this.runT = mv > 0.5 && !this.blocking ? this.runT + dt : Math.max(0, this.runT - dt * 3);
+        this.runT = mv > 0.5 && !this.blocking ? this.runT + dt * (this.asc ? 2 : 1) : Math.max(0, this.runT - dt * 3);
         const m = clamp((this.runT - 0.25) / 1.2, 0, 1); this.momentum = m * m * (3 - 2 * m);
-        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1);
+        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc ? 1.25 : 1);
       }
-      if (this.blocking) sp *= 0.3;
+      if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
+      if (this.blocking) sp *= this.asc && this.style === "brawler" ? 0.8 : 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
       let hk = 1, ty = 0;
       if (this.flying) {
         // hold forward to build up to a hypersonic boost
         this.flyHold = mv > 0.5 && !this.blocking ? (this.flyHold || 0) + dt : 0;
         const b = Math.min(1, Math.max(0, (this.flyHold - 1) / 2)); this.flyBoost = b * b * (3 - 2 * b);
-        sp *= 1 + this.flyBoost * 1.9;
+        sp *= 1 + this.flyBoost * (sov ? 2.5 : 1.9);
         // fly where you look (level when the camera is at its normal angle)
         ty = ((I.jump ? 1 : 0) - (I.down ? 1 : 0)) * 40 * (1 + this.flyBoost);
         if (mv > 0.1 && I.aim) {
@@ -204,11 +209,31 @@ export class Fighter {
     if (this.flying && !this.ko && !this.tumble) g.fx.flyFX(this, dt, this.vel.length());
     else if (this.grounded && hs > 9 && !this.tumble && !this.ko && g.isNear(this.pos, 110)) { this._stepT = (this._stepT || 0) - dt; if (this._stepT <= 0) { this._stepT = 0.27; g.fx.dust(this.pos, 2, 0.75, 0.28); } }
     if (this.style === "speedster") this.sprintFX(dt, hs);
+    if (this.asc && this.invisible <= 0 && !this.ko && g.isNear(this.pos, 150)) g.fx.ascAura(this, this.auraColor, dt);
     this.animate(dt);
   }
 
+  // ascended passives that tick every frame
+  ascPassive(dt) {
+    const g = this.game;
+    if (this.style === "shadow") { // Wraith: stand still to fade out
+      const still = !this.action && Math.hypot(this.vel.x, this.vel.z) < 1.5 && this.stun <= 0 && !this.ko && !this.grabbedBy && !this.blocking;
+      this.stillT = still ? (this.stillT || 0) + dt : 0;
+      if (this.stillT > 1.2 && this.invisible < 0.3) { if (this.invisible <= 0) { g.fx.burst({ pos: this.chestV(V()), n: 10, cell: "smoke", alpha: true, color: 0x1a4a30, speed: [2, 6], size: [2, 4], life: [0.4, 0.8], a0: 0.6 }); } this.invisible = 0.3; this.av.root.visible = false; }
+    } else if (this.style === "speedster" && this.momentum > 0.9 && !this.flying) { // Tempest: zap people you run past
+      this._zapT = (this._zapT || 0) - dt; if (this._zapT > 0) return; this._zapT = 0.08;
+      const cd = this._zapCd || (this._zapCd = new Map());
+      for (const e of this.enemies()) {
+        if (e.pos.distanceTo(this.pos) > 4.8 || (cd.get(e) || 0) > g.time) continue;
+        cd.set(e, g.time + 0.6);
+        g.fx.bolt(this.chestV(V()), e.chestV(V()), { color: 0xbfeaff, width: 0.12, dur: 0.15, segs: 5 });
+        this.applyHit(e, { dmg: 2, stun: 0.35, kb: V().set(0, 6, 0), sound: "zap", quiet: true, color: 0xbfeaff });
+      }
+    }
+  }
+
   // dragged victims are held down at your feet, scraping along the ground
-  holdLow(t) { this.front(2.4, 0, t.pos); t.pos.y = this.game.world.height(t.pos.x, t.pos.z) + 0.3; }
+  holdLow(t) { if (this.action && this.action.hold) return this.action.hold(t); this.front(2.4, 0, t.pos); t.pos.y = this.game.world.height(t.pos.x, t.pos.z) + 0.3; }
 
   // Speedster running: lightning crackling off the heels, afterimages, and a sonic boom at full speed
   sprintFX(dt, hs) {
@@ -279,6 +304,7 @@ export class Fighter {
     if (this.grabbing && (this.grabbing.ko || this.grabbing.grabbedBy !== this)) this.grabbing = null;
     if (this.grabbing && !this.action) { this.grabbing.grabbedBy = null; this.grabbing = null; }
     if (this.grabbing && !this.grabbing.remote) { const t = this.grabbing; this.av.root.updateMatrixWorld(true); if (this.action && this.action.holdLow) this.holdLow(t); else { t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; } t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
+    if (this.asc && this.invisible <= 0 && !this.ko && g.isNear(this.pos, 150)) g.fx.ascAura(this, this.auraColor, dt);
     if (this.style === "speedster") { const hs2 = Math.hypot(this.vel.x, this.vel.z); this.momentum = this.grounded && hs2 > 30 ? Math.min(1, (hs2 - 28) / 40) : 0; this.sprintFX(dt, hs2); }
     if (this.awakened && !this.invisible && !this.ko) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
     const hs = Math.hypot(this.vel.x, this.vel.z);
@@ -327,7 +353,7 @@ export class Fighter {
     const inSpace = this.pos.y > SPACE_Y;
     if (!noGrav) this.vel.y -= (inSpace ? 0 : this.tumble || this.ko ? 70 : 80) * dt;
     if (inSpace && (this.tumble || this.ko || this.stun > 0)) { this.vel.multiplyScalar(1 - Math.min(1, dt * 0.6)); if (this.tumble && this.tumbleT > 1.5 && !this.ko) this.tumble = false; }
-    if (this.vel.y < -140) this.vel.y = -140;
+    if (this.vel.y < -140 && !(a && a.noGrav)) this.vel.y = -140; // falling speed cap (powered dives go faster)
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
     const D = g.destruct, gnd = (x, z, y) => (D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z));
     const hCur = gnd(this.pos.x, this.pos.z, this.pos.y);
@@ -337,7 +363,7 @@ export class Fighter {
     // steep terrain acts as a wall
     const run = Math.hypot(nx - this.pos.x, nz - this.pos.z) + 1e-4;
     const wall = () => hNew > ny + 0.6 && (hNew - Math.max(hCur, this.pos.y)) / run > 1.4;
-    if (wall() && hSpeed > 48 && (this.flying || (a && ["meteor", "skyfall", "charge", "dash", "phantom", "slip", "drag"].includes(a.name)) || ((this.tumble || this.ko) && hSpeed > 70))) {
+    if (wall() && hSpeed > 48 && (this.flying || (a && ["meteor", "skyfall", "charge", "dash", "phantom", "slip", "drag", "lariat", "orbital", "fists", "lightpunch", "worldbreaker"].includes(a.name)) || ((this.tumble || this.ko) && hSpeed > 70))) {
       this.plow(nx, nz, ny, hSpeed); hNew = gnd(nx, nz, ny); // smash straight through the mountain
     }
     // a Speedster at full Momentum runs straight up the slope instead of stopping
@@ -446,6 +472,7 @@ export class Fighter {
       return;
     }
     if (src && src.remote && !g.netApplying) return; // visual copies of other players' moves never deal damage
+    if (this.asc) dmg *= this.style === "powerhouse" ? 0.75 : 0.9; // ascended fighters are tougher
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
     this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
@@ -491,9 +518,10 @@ export class Fighter {
     const g = this.game;
     if (this.remote && !g.netApplying) return false;
     if (t.remote) return this.netHit(t, s);
-    if (this.invisible > 0 && !this.remote) this.unveil();
+    if (this.invisible > 0 && !this.remote && !(this.nightT > 0) && !s.keepHidden) this.unveil();
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
     const facing = t.fwd(_b).dot(_a) > 0.15;
+    if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2 && !s.raw) g.ascProgress("back", 1, "shadow");
     if (t.counterT > 0 && !s.unblockable && !s.grab) { t.doCounter(this); return false; }
     if (t.blocking && facing && !s.guardBreak && !s.grab && !s.unblockable) {
       t.blockHP -= s.dmg * 5;
@@ -509,8 +537,8 @@ export class Fighter {
       }
     } else if (t.blocking && s.guardBreak && facing) { t.guardBreak(); }
     let dmg = s.raw ? s.dmg : s.dmg * this.dmgMult();
-    if (this.critNext && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: 0xc9a2ff }); }
-    if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
+    if ((this.critNext || this.nightT > 0) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
+    this.lifesteal(dmg);
     t.lastHitBy = this;
     t.takeRaw(dmg, this);
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
@@ -550,12 +578,14 @@ export class Fighter {
     const g = this.game;
     if (t.ko || !g.net) return false;
     let dmg = s.dmg * this.dmgMult();
-    if (this.critNext) { dmg *= 1.8; this.critNext = false; }
-    if (this.invisible > 0) this.unveil();
+    if (this.critNext || this.nightT > 0) { dmg *= 1.8; this.critNext = false; }
+    if (this.invisible > 0 && !(this.nightT > 0) && !s.keepHidden) this.unveil();
+    _a.subVectors(this.pos, t.pos).setY(0).normalize();
+    if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2) g.ascProgress("back", 1, "shadow");
     const r2 = (v) => Math.round(v * 100) / 100;
     g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9);
-    if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
+    this.lifesteal(dmg);
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
     if (s.quiet) g.fx.burst({ pos: p, n: 4, cell: "spark", color: 0xffffff, color2: s.color ?? this.color.getHex(), speed: [6, 14], size: [1.4, 0.2], life: [0.12, 0.25], bright: 1.6 }); else g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
@@ -576,8 +606,11 @@ export class Fighter {
     if (this.isPlayer) g.ui.toast("GUARD BROKEN");
   }
 
+  lifesteal(dmg) { if (this.style === "berserker" && (this.awakened || this.asc)) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.asc ? (this.awakened ? 0.35 : 0.15) : 0.3)); }
+
   doCounter(attacker) {
     const g = this.game;
+    if (this.counterFn) { const fn = this.counterFn; this.counterFn = null; this.counterT = 0; if (this.action) this.endAction(); return fn(attacker); }
     this.counterT = 0; if (this.action) this.endAction();
     g.sfx3("counter", this.pos); g.fx.flash = 0.6; g.fx.flashColor = "#bff4ff";
     // appear beside the attacker and fire back
@@ -597,7 +630,7 @@ export class Fighter {
     const g = this.game;
     if (this.m1T > 0.85) this.m1i = 0;
     const i = force ? force.i : this.m1i % 4; this.m1i = i + 1; this.m1T = 0;
-    const fast = this.style === "brawler" ? (this.awakened ? 0.68 : 0.82) : 1;
+    const fast = this.style === "brawler" ? (this.asc ? (this.awakened ? 0.55 : 0.68) : this.awakened ? 0.68 : 0.82) : 1;
     const air = force ? force.air : !this.grounded && !this.flying;
     const up = force ? force.up : this.in.jump && this.grounded;
     if (!force) this.emit({ k: "m1", n: i, a: air ? 1 : 0, u: up ? 1 : 0 });
@@ -625,12 +658,18 @@ export class Fighter {
           const e = f.nearestEnemy(5, 0.3); if (e) e.takeRaw(2 * f.dmgMult(), f);
         }
         if (n && up) { f.vel.y = 36; f.grounded = false; }
+        if (final && f.asc && f.style === "brawler") { // Champion: a second shockwave rolls out of every finisher
+          const p = f.front(5, 2.9); g.fx.ring(p, { color: 0x9ffff0, r1: 7, normal: kbF, dur: 0.3 });
+          f.hitSphere(p, 3.4, { dmg: 3, heavy: true, stun: 0.8, kb: kbF.clone().multiplyScalar(32).setY(12) }, new Set());
+        }
+        if (final && n && f.asc && f.style === "powerhouse" && !f.remote) { const e = f.nearestEnemy(6); if (e) g.fx.crater(e.pos.clone().setY(g.world.height(e.pos.x, e.pos.z)), 6, { color: 0xff3046 }); }
       }]],
     });
   }
 
   dash(force) {
     const g = this.game, I = this.in;
+    if (this.asc && this.style === "shadow") return this.blink(force);
     const shadow = this.style === "shadow", speedy = this.style === "speedster";
     this.dashCd = shadow ? 1.3 : speedy ? (this.awakened ? 0.45 : 1.1) : 1.8;
     const dir = Math.hypot(I.mx, I.mz) > 0.1 ? V().set(I.mx, 0, I.mz).normalize() : this.fwd(V());
@@ -650,9 +689,31 @@ export class Fighter {
     });
   }
 
+  // Wraith dash: an instant blink
+  blink(force) {
+    const g = this.game, I = this.in;
+    this.dashCd = 1.0;
+    const dir = Math.hypot(I.mx, I.mz) > 0.1 ? V().set(I.mx, 0, I.mz).normalize() : this.fwd(V());
+    if (this.flying && I.aim) dir.copy(I.aim).normalize();
+    if (force) dir.set(force[0], force[1], force[2]);
+    else this.emit({ k: "da", d: [dir.x, dir.y, dir.z].map((v) => Math.round(v * 100) / 100) });
+    const from = this.chestV(V());
+    g.fx.flip("puff", from, { size: 5, tint: 0x5dffa8, normal: true }); g.fx.ghost(this.av, 0x3dff90, 0.4);
+    for (let k = 17; k > 1; k -= 2) {
+      const x = clamp(this.pos.x + dir.x * k, -LIMIT, LIMIT), z = clamp(this.pos.z + dir.z * k, -LIMIT, LIMIT), h = g.world.height(x, z);
+      if (this.flying) { this.pos.set(x, Math.max(h + 1, this.pos.y + dir.y * k), z); break; }
+      if (h < this.pos.y + 7) { this.pos.set(x, Math.max(h, this.grounded ? h : this.pos.y), z); break; }
+    }
+    g.fx.bolt(from, this.chestV(V()), { color: 0x5dffa8, width: 0.1, dur: 0.2, segs: 6 });
+    g.fx.flip("puff", this.chestV(V()), { size: 5, tint: 0x5dffa8, normal: true });
+    g.sfx3("teleport", this.pos);
+    this.invuln = Math.max(this.invuln, 0.2); this.vel.multiplyScalar(0.3);
+    this.act({ name: "dash", dur: 0.12, noGrav: true, anim: () => POSE.dash({ x: 0, z: 1 }) });
+  }
+
   tryAwaken(fromNet) {
     const g = this.game;
-    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.style](this); } return; }
+    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc ? this.style + "Asc" : this.style](this); } return; }
     if (this.awaken < 100) return;
     if (!fromNet) this.emit({ k: "aw" });
     this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.style === "powerhouse";
@@ -1024,7 +1085,10 @@ const MOVES = {
         const p = f.chestV(V()), last = pts[pts.length - 1];
         if (p.distanceTo(last) > 3) { g.fx.bolt(last, p, { color: 0xffe070, width: 0.12, dur: 0.6, segs: 4, jag: 0.5 }); pts.push(p); }
         if (Math.random() < dt * 40) g.fx.ghost(f.av, 0xffc21a, 0.3);
-        for (const e of f.enemies()) if (e.chestV(_a).distanceTo(p) < 3.8) crossed.add(e);
+        for (const e of f.enemies()) { // distance to the path covered this frame, not just this spot
+          const c = e.chestV(_a), back = 150 * dt, t = clamp(-V().subVectors(c, p).dot(dir), 0, back);
+          if (c.distanceTo(V().copy(p).addScaledVector(dir, -t)) < 3.8) crossed.add(e);
+        }
       } else f.vel.multiplyScalar(0.7);
     }, ev: [[0.5, (ff) => {
       g.sfx3("zap", ff.pos);
@@ -1207,37 +1271,44 @@ const ULT = {
     }]);
     f.act({ name: "cuts", dur: 2.3, noGrav: true, anim: () => ATK.point(), tick: () => f.vel.set(0, 0, 0), ev, onEnd: () => { g.mood = 0; f.av.root.visible = f.invisible <= 0; } });
   },
-  speedster(f) {
-    const g = f.game;
-    const targets = f.enemies().filter((e) => e.pos.distanceTo(f.pos) < (f.remote ? 110 : 45)); // another player's copy allows for lag
-    if (!targets.length) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("No one close enough"); return; }
-    if (f.isPlayer) g.ui.toast("FROZEN SECOND", f.S.color, 1.5);
-    const T = 2.6, N = 28;
-    g.timeStop = T;
-    for (const t of targets) if (!t.remote) { t.frozen = T; if (t.action) t.action = null; t.blocking = false; }
-    f.invuln = T + 0.3;
-    g.sfx3("teleport", f.pos); g.fx.flash = 0.45; g.fx.flashColor = "#fff6c0";
-    g.fx.ring(f.chestV(V()), { color: 0xffe070, r1: 30, dur: 0.6 });
-    const unfreeze = () => { g.timeStop = 0; for (const t of targets) if (!t.remote) t.frozen = 0; };
-    const ev = [];
-    for (let k = 0; k < N; k++) ev.push([0.15 + k * (2.0 / N), (ff) => {
-      const live = targets.filter((t) => !t.ko); if (!live.length) return;
-      const t = live[k % live.length], ang = rand(0, Math.PI * 2);
-      const from = ff.chestV(V());
-      ff.pos.set(t.pos.x + Math.sin(ang) * 2.6, t.pos.y, t.pos.z + Math.cos(ang) * 2.6); ff.faceTo(t.pos);
-      g.fx.bolt(from, ff.chestV(V()), { color: 0xffe070, width: 0.1, dur: 0.35, segs: 6 }); // trails hang in the frozen air
-      if (k % 2 === 0) g.fx.ghost(ff.av, 0xffc21a, 0.7, 0.3);
-      ff.applyHit(t, { dmg: 1.1, stun: 3, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.01, 0), sound: k % 2 ? "hit" : "zap", quiet: true });
-    }]);
-    ev.push([T - 0.25, (ff) => {
-      unfreeze();
-      for (const t of targets) {
-        if (t.ko) continue;
-        _a.subVectors(t.pos, ff.pos).setY(0); if (_a.lengthSq() < 0.01) _a.set(0, 0, 1); _a.normalize();
-        ff.applyHit(t, { dmg: 12, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.2, kb: _a.clone().multiplyScalar(48).setY(34), fx: (p) => { g.fx.flip("explosion2", p, { size: 11, tint: 0xffd040 }); g.fx.ring(p, { color: 0xffe070, r1: 10 }); } });
-      }
-      g.fx.flash = 0.5; g.fx.flashColor = "#fff2b0"; g.fx.shake = 1.2; g.fx.distort = 1; g.sfx3("boom", ff.pos);
-    }]);
-    f.act({ name: "timestop", dur: T, noGrav: true, anim: (u, a) => (a.fired % 2 ? ATK.hook((a.t * 14) % 1, 1) : ATK.kick((a.t * 14) % 1)), tick: () => f.vel.set(0, 0, 0), ev, onEnd: unfreeze });
-  },
+  speedster(f) { timeStopUlt(f, { range: 45, T: 2.6, N: 28, title: "FROZEN SECOND", color: 0xffe070, ghost: 0xffc21a }); },
+
 };
+
+// stop time for everyone nearby (Speedster's Frozen Second, Tempest's Zero Second)
+function timeStopUlt(f, o) {
+  const g = f.game;
+  const targets = f.enemies().filter((e) => e.pos.distanceTo(f.pos) < o.range + (f.remote ? 65 : 0)); // another player's copy allows for lag
+  if (!targets.length) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("No one close enough"); return; }
+  if (f.isPlayer) g.ui.toast(o.title, f.S.color, 1.5);
+  const T = o.T, N = o.N;
+  g.timeStop = T;
+  for (const t of targets) if (!t.remote) { t.frozen = T; if (t.action) t.action = null; t.blocking = false; }
+  f.invuln = T + 0.3;
+  g.sfx3("teleport", f.pos); g.fx.flash = 0.45; g.fx.flashColor = "#fff6c0";
+  g.fx.ring(f.chestV(V()), { color: o.color, r1: 30, dur: 0.6 });
+  const unfreeze = () => { g.timeStop = 0; for (const t of targets) if (!t.remote) t.frozen = 0; };
+  const ev = [];
+  for (let k = 0; k < N; k++) ev.push([0.15 + k * ((T - 0.6) / N), (ff) => {
+    const live = targets.filter((t) => !t.ko); if (!live.length) return;
+    const t = live[Math.min(live.length - 1, Math.floor((k / N) * live.length))], ang = rand(0, Math.PI * 2); // finish one target before moving to the next
+    const from = ff.chestV(V());
+    ff.pos.set(t.pos.x + Math.sin(ang) * 2.6, t.pos.y, t.pos.z + Math.cos(ang) * 2.6); ff.faceTo(t.pos);
+    if (from.distanceTo(ff.pos) < 30) g.fx.bolt(from, ff.chestV(V()), { color: o.color, width: 0.08, dur: 0.35, segs: 6 }); // trails hang in the frozen air
+    if (k % 2 === 0) g.fx.ghost(ff.av, o.ghost, 0.7, 0.3);
+    ff.applyHit(t, { dmg: 1.1, stun: 3, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.01, 0), sound: k % 2 ? "hit" : "zap", quiet: true });
+  }]);
+  ev.push([T - 0.25, (ff) => {
+    unfreeze();
+    for (const t of targets) {
+      if (t.ko) continue;
+      _a.subVectors(t.pos, ff.pos).setY(0); if (_a.lengthSq() < 0.01) _a.set(0, 0, 1); _a.normalize();
+      if (o.column) g.fx.bolt(t.chestV(V()).setY(t.pos.y + 40), t.chestV(V()), { color: o.color, width: 0.5, dur: 0.3 });
+      ff.applyHit(t, { dmg: 12, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.2, kb: _a.clone().multiplyScalar(48).setY(34), fx: (p) => { g.fx.flip("explosion2", p, { size: 11, tint: o.color }); g.fx.ring(p, { color: o.color, r1: 10 }); } });
+    }
+    g.fx.flash = 0.5; g.fx.flashColor = "#fff2b0"; g.fx.shake = 1.2; g.fx.distort = 1; g.sfx3("boom", ff.pos);
+  }]);
+  f.act({ name: "timestop", dur: T, noGrav: true, anim: (u, a) => (a.fired % 2 ? ATK.hook((a.t * 14) % 1, 1) : ATK.kick((a.t * 14) % 1)), tick: () => f.vel.set(0, 0, 0), ev, onEnd: unfreeze });
+}
+
+export { MOVES, ULT, GRAB_FOLLOW, grabAttempt, release, kbFrom, timeStopUlt, V, rand, clamp, angDiff, UP };
