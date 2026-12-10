@@ -14,6 +14,7 @@
 
   Object.assign(I, {
     neondash: '<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#0b0420"/><path d="M6 36h36" stroke="#00f3ff" stroke-width="2"/><path d="M27 36l5-9 5 9z" fill="#ff2bd6"/><rect x="11" y="20" width="11" height="11" rx="1.5" fill="#00f3ff" transform="rotate(-15 16.5 25.5)"/><path d="M6 24h4M5 28h4" stroke="#00f3ff" stroke-width="1.6" stroke-linecap="round" opacity=".6"/></svg>',
+    battlegrounds: '<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#0b0420"/><path d="M8 36l10-14 6 8 5-6 11 12z" fill="#2a2f52"/><rect x="21" y="9" width="2" height="9" fill="#fff" opacity=".9"/><rect x="29" y="11" width="2" height="7" fill="#fff" opacity=".6"/><circle cx="24" cy="28" r="9" fill="none" stroke="#ff3b4e" stroke-width="2" opacity=".85"/><rect x="20" y="20" width="8" height="7" rx="1" fill="#f1c27d"/><rect x="19" y="27" width="10" height="8" fill="#3b6bff"/><rect x="19" y="31" width="10" height="1.5" fill="#2fd8ff"/><path d="M29 29l7-3" stroke="#ffd23b" stroke-width="2.5" stroke-linecap="round"/><circle cx="37" cy="25.5" r="2.5" fill="#ffd23b"/></svg>',
     arena: '<svg viewBox="0 0 48 48"><rect x="4" y="4" width="40" height="40" rx="10" fill="#0b0420"/><circle cx="24" cy="24" r="15" fill="none" stroke="#7a5cff" stroke-width="1.5" opacity=".6"/><circle cx="24" cy="26" r="4.5" fill="#00f3ff"/><path d="M24 21V12" stroke="#ffe14d" stroke-width="2" stroke-linecap="round"/><path d="M13 14l4 4-4 4-4-4z" fill="#ff2bd6"/><path d="M36 30l3 5h-6z" fill="#ffe14d"/><rect x="32" y="12" width="6" height="6" fill="#a855f7" transform="rotate(20 35 15)"/></svg>',
   });
 
@@ -105,6 +106,25 @@
       { sec: "Graphics", k: "showfps", l: "Show FPS", t: "toggle", def: false },
     ],
     presets: { Chromebook: { q: -1, qa: true, blood: false }, Balanced: { q: 1, qa: true }, Pretty: { q: 3, qa: false }, "Gaming PC": { q: 5, qa: false }, "Low gravity party": { mode: "lowgrav" }, "Snipers only": { mode: "snipe" } } });
+  def("battlegrounds", { name: "Neon Battlegrounds", full: true, color: "#ff3b4e", sub: "Your full game", desc: "A 3D battlegrounds fighter: build your own avatar, pick Powerhouse, Brawler, Berserker or Shadow, and brawl bots across a giant mountain map.", controls: "WASD move · click M1 · 1-4 moves · F block · Q dash · G awaken · Esc pause",
+    bestKey: () => "none",
+    ext: { key: "neonBG_v1",
+      read: (raw) => { const o = {}; ["gfx", "style", "diff"].forEach((k) => { if (raw[k]) o[k] = raw[k]; }); ["vol", "sens", "rscale", "bots", "goal"].forEach((k) => { if (k in raw && isFinite(+raw[k])) o[k] = +raw[k]; }); ["shake", "invY", "fps"].forEach((k) => { if (k in raw) o[k] = !!raw[k]; }); return o; },
+      write: (o, raw) => { ["gfx", "style", "diff"].forEach((k) => (raw[k] = o[k])); ["vol", "sens", "rscale", "bots", "goal"].forEach((k) => (raw[k] = +o[k])); ["shake", "invY", "fps"].forEach((k) => (raw[k] = !!o[k])); if (o.gfx !== "auto") raw.autoPick = null; return raw; } },
+    schema: [
+      { sec: "Fighter", k: "style", l: "Fighting style", t: "select", def: "powerhouse", o: [["powerhouse", "Powerhouse"], ["brawler", "Brawler"], ["berserker", "Berserker"], ["shadow", "Shadow"]] },
+      { sec: "Match", k: "bots", l: "Bots", t: "range", min: 1, max: 7, step: 1, def: 3 },
+      { sec: "Match", k: "diff", l: "Bot difficulty", t: "select", def: "normal", o: [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]] },
+      { sec: "Match", k: "goal", l: "KOs to win (0 = endless)", t: "range", min: 0, max: 30, step: 1, def: 10 },
+      { sec: "Controls", k: "sens", l: "Mouse sensitivity", t: "range", min: 0.0005, max: 0.004, step: 0.0001, def: 0.0022 },
+      { sec: "Controls", k: "invY", l: "Invert camera Y", t: "toggle", def: false },
+      { sec: "Controls", k: "vol", l: "Volume", t: "range", min: 0, max: 1, step: 0.05, def: 0.7, pct: true },
+      { sec: "Graphics", k: "gfx", l: "Graphics", t: "select", def: "auto", o: [["auto", "Auto"], ["low", "Low (Chromebook)"], ["medium", "Medium"], ["high", "High"], ["ultra", "Ultra"]] },
+      { sec: "Graphics", k: "rscale", l: "Render scale", t: "range", min: 0.5, max: 1, step: 0.05, def: 1, pct: true },
+      { sec: "Graphics", k: "shake", l: "Camera shake", t: "toggle", def: true },
+      { sec: "Graphics", k: "fps", l: "Show FPS", t: "toggle", def: false },
+    ],
+    presets: { Chromebook: { gfx: "low", rscale: 0.8 }, Balanced: { gfx: "medium", rscale: 1 }, Pretty: { gfx: "high", rscale: 1 }, "Gaming PC": { gfx: "ultra", rscale: 1 } } });
   def("minesweeper", { name: "Minesweeper", color: "#64748b", desc: "Clear the field without digging up a mine. Numbers tell you how many mines touch that square.", controls: "Click to dig · right-click to flag · click a number to clear around it",
     fmtBest: (v) => v + "s", bestKey: (o) => "minesweeper:" + (o.level === "custom" ? `${o.rows}x${o.cols}x${o.mines}` : o.level),
     schema: [
@@ -262,7 +282,7 @@
   /* =====================================================================
      GAME HUB
      ===================================================================== */
-  const ORDER = ["neondash", "arena", "minesweeper", "solitaire", "snake", "g2048", "tictactoe", "memory", "breakout", "sudoku", "flap"];
+  const ORDER = ["neondash", "arena", "battlegrounds", "minesweeper", "solitaire", "snake", "g2048", "tictactoe", "memory", "breakout", "sudoku", "flap"];
   const bestText = (g) => { const G = GAMES[g], b = best(G.bestKey(opts(g))); if (G.bestKey(opts(g)) === "none") return G.sub || "Play a friend or the computer"; return b == null ? "Not played yet" : "Best: " + G.fmtBest(b); };
   APPS.arcade = { name: "Game Hub", icon: I.arcade, single: true, reuse(w, id) { if (id && w.select && (GAMES[id] || id === "mini")) w.select(id); }, open(id) {
     const w = openWindow({ app: "arcade", title: "Game Hub", icon: I.arcade, w: 980, h: 640, minW: 600, minH: 420 });
@@ -351,6 +371,7 @@
   }
   fullGame("neondash", "/games/neon-dash.html", { w: 1080, h: 680 });
   fullGame("arena", "/games/neon-arena.html", { w: 1180, h: 720 });
+  fullGame("battlegrounds", "/games/neon-battlegrounds.html", { w: 1180, h: 720 });
 
   /* =====================================================================
      MINESWEEPER

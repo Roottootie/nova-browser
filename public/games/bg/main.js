@@ -1,0 +1,476 @@
+// Neon Battlegrounds — game loop, renderer + graphics modes, camera, input and match flow.
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY } from "./config.js";
+import { World, ARENA, GROUND } from "./world.js";
+import { FX } from "./fx.js";
+import { Sfx } from "./audio.js";
+import { Fighter, emptyInput } from "./combat.js";
+import { Brain } from "./ai.js";
+import { UI } from "./ui.js";
+import { Avatar, POSE } from "./avatar.js";
+
+const $ = (s) => document.querySelector(s);
+const SKEY = "neonBG_v1";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const params = new URLSearchParams(location.search);
+
+const DistortShader = {
+  uniforms: { tDiffuse: { value: null }, uAmt: { value: 0 }, uCenter: { value: new THREE.Vector2(0.5, 0.5) }, uTime: { value: 0 } },
+  vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }",
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uAmt, uTime; uniform vec2 uCenter; varying vec2 vUv;
+    void main(){ vec2 d = vUv - uCenter; float r = length(d); float wave = sin(r*40. - uTime*30.) * exp(-r*3.) * 0.012 * uAmt;
+      vec2 uv = vUv + normalize(d + 1e-5) * wave; float ca = 0.004 * uAmt;
+      gl_FragColor = vec4(texture2D(tDiffuse, uv + d*ca).r, texture2D(tDiffuse, uv).g, texture2D(tDiffuse, uv - d*ca).b, 1.); }`,
+};
+
+class Game {
+  constructor() {
+    this.canvas = $("#c");
+    this.save = this.load();
+    this.sfx = new Sfx(); this.sfx.setVolume(this.save.vol);
+    this.state = "loading"; this.time = 0; this.fighters = []; this.projectiles = []; this.mood = 0; this.moodV = 0;
+    this.player = null; this.mode = { name: "", respawn: true }; this.lockTarget = null;
+    this.touch = matchMedia("(pointer: coarse)").matches || params.has("touch");
+    this.ctl = { yaw: Math.PI / 2, pitch: 0.28, dist: 16, locked: false, rmb: false, keys: new Set(), m1Held: false, pressed: new Set() };
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: "high-performance" });
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.1;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.3, 3000);
+    this.camera.position.set(ARENA.x - 30, 10, ARENA.z);
+    this.world = new World(this.scene);
+    this.gfxKey = this.pickGfx();
+    this.gfx = GRAPHICS[this.gfxKey];
+    this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
+    this.ui = new UI(this);
+    this.fpsAcc = 0; this.fpsN = 0; this.fps = 60; this.autoT = 0; this.autoSteps = 0;
+    // avatar preview scene
+    this.avScene = new THREE.Scene();
+    this.avScene.background = new THREE.Color(0x0e0b26);
+    this.avScene.add(new THREE.HemisphereLight(0xb0a8ff, 0x302040, 2.2));
+    const key = new THREE.DirectionalLight(0xffffff, 2.4); key.position.set(4, 8, 10); this.avScene.add(key);
+    const rim = new THREE.DirectionalLight(0xff5ab8, 1.6); rim.position.set(-6, 4, -8); this.avScene.add(rim);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.2, 48), new THREE.MeshStandardMaterial({ color: 0x1a1640, roughness: 0.6 }));
+    disc.position.y = -0.1; this.avScene.add(disc);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.06, 6, 64), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x2fd8ff).multiplyScalar(2) }));
+    ring.rotation.x = Math.PI / 2; this.avScene.add(ring);
+    this.avCam = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+    this.avYaw = 0.5;
+    this.bindInput();
+    addEventListener("resize", () => this.resize());
+  }
+
+  // ---------------- save ----------------
+  load() {
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false }, s);
+  }
+  persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
+  playerName() {
+    if (this.save.avatar.name) return this.save.avatar.name;
+    try { const n = localStorage.getItem("neonDashAcct_v1"); if (n && /^[A-Za-z0-9_]{3,16}$/.test(n)) return n; } catch (e) { /* ignore */ }
+    return "You";
+  }
+
+  // ---------------- graphics ----------------
+  pickGfx() {
+    const q = params.get("gfx");
+    if (q && GRAPHICS[q]) return q;
+    if (this.save.gfx !== "auto") return this.save.gfx;
+    if (this.save.autoPick && GRAPHICS[this.save.autoPick]) return this.save.autoPick;
+    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+    if (this.touch || cores <= 4 || mem <= 4 || /CrOS/.test(navigator.userAgent)) return "low";
+    if (cores <= 8) return "medium";
+    return "high";
+  }
+
+  setupPipeline() {
+    const g = this.gfx, r = this.renderer;
+    r.shadowMap.enabled = g.shadows > 0;
+    if (this.composer) { this.composer.dispose(); this.composer = null; }
+    if (g.bloom) {
+      const c = new EffectComposer(r);
+      c.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), this.gfxKey === "ultra" ? 0.7 : 0.55, 0.4, 0.88);
+      c.addPass(this.bloom);
+      if (g.distort) { this.distortPass = new ShaderPass(DistortShader); c.addPass(this.distortPass); } else this.distortPass = null;
+      c.addPass(new OutputPass());
+      this.composer = c;
+    }
+    this.resize();
+  }
+
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    const pr = Math.min(devicePixelRatio || 1, this.gfx.scale) * (this.save.rscale || 1);
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (this.composer) {
+      this.composer.setPixelRatio(pr); this.composer.setSize(w, h);
+      if (this.bloom) { const k = this.gfxKey === "medium" ? 0.5 : 1; this.bloom.resolution.set(w * pr * k, h * pr * k); }
+    }
+    this.fx.setPixelScale(h * pr);
+    this.avCam.aspect = w / h; this.avCam.updateProjectionMatrix();
+  }
+
+  async applyGraphics() {
+    const key = this.pickGfx();
+    if (key === this.gfxKey && this.world.map) return;
+    this.gfxKey = key; this.gfx = GRAPHICS[key];
+    this.fx.setQuality(this.gfx);
+    this.world.buildLights(this.gfx); this.world.buildSky(this.gfx);
+    await this.world.loadMap(this.gfx.map, this.gfx);
+    this.setupPipeline();
+    for (const f of this.fighters) f.av.root.traverse((o) => { if (o.isMesh) o.castShadow = this.gfx.shadows > 0; });
+    this.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+  }
+
+  applySettings() {
+    this.sfx.setVolume(this.save.vol);
+    $("#hud .fps").hidden = !this.save.fps;
+    this.resize();
+  }
+
+  // auto mode: step down if this computer can't keep up
+  autoTune(dt) {
+    if (this.save.gfx !== "auto" || this.state !== "play" || params.get("gfx")) return;
+    this.autoT += dt;
+    if (this.autoT < 5) return;
+    this.autoT = 0;
+    const order = ["low", "medium", "high", "ultra"], i = order.indexOf(this.gfxKey);
+    if (this.fps < 38 && i > 0 && this.autoSteps < 3) { this.save.autoPick = order[i - 1]; this.autoSteps++; this.persist(); this.applyGraphics(); this.ui.toast("Graphics: " + GRAPHICS[order[i - 1]].label + " (auto)", "#9fd8ff", 1.6); }
+    else if (this.fps > 58 && i < 2 && this.autoSteps === 0 && this.fpsStable > 3) { this.save.autoPick = order[i + 1]; this.autoSteps++; this.persist(); this.applyGraphics(); }
+    this.fpsStable = (this.fpsStable || 0) + 1;
+  }
+
+  // ---------------- boot ----------------
+  async boot() {
+    const bar = $("#loading .bar i"), msg = $("#loading .msg");
+    const step = (p, m) => { bar.style.width = p + "%"; if (m) msg.textContent = m; };
+    try {
+      step(5, "Reading the mountains…");
+      await this.world.loadHeight();
+      step(15, "Loading effects…");
+      await this.fx.load();
+      step(30, "Loading the map (" + this.gfx.label + " graphics)…");
+      this.world.buildLights(this.gfx); this.world.buildSky(this.gfx);
+      await this.world.loadMap(this.gfx.map, this.gfx, (p) => step(30 + p * 60));
+      step(95, "Warming up…");
+      this.setupPipeline();
+      this.applySettings();
+    } catch (e) {
+      console.error(e); msg.textContent = "Couldn't load the game: " + (e && e.message ? e.message : e); return;
+    }
+    step(100);
+    this.last = performance.now();
+    requestAnimationFrame((t) => this.frame(t));
+    this.startAttract();
+    this.ui.refreshMe();
+    if (params.get("auto") === "ffa" || params.get("auto") === "training") this.startMatch(params.get("auto"));
+    else this.ui.show("menu");
+  }
+
+  // ---------------- matches ----------------
+  clearMatch() {
+    this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
+    this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0;
+  }
+
+  spawnPoint(i, n) {
+    const a = (i / Math.max(1, n)) * Math.PI * 2 + Math.random() * 0.4, r = 18 + Math.random() * 10;
+    return this.world.flatSpot(ARENA.x + Math.cos(a) * r, ARENA.z + Math.sin(a) * r, 10);
+  }
+
+  addFighter(o, i, n) {
+    const f = new Fighter(this, o);
+    const p = this.spawnPoint(i, n); f.pos.copy(p); f.yaw = Math.atan2(ARENA.x - p.x, ARENA.z - p.z);
+    if (o.diff) f.brain = new Brain(f, DIFFICULTY[o.diff]);
+    this.fighters.push(f);
+    f.animate(0.016);
+    return f;
+  }
+
+  botSet(n, diff, dummy) {
+    const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < n; i++) {
+      const style = dummy ? STYLE_IDS[i % 4] : STYLE_IDS[(Math.random() * 4) | 0];
+      const av = randomAvatar((Math.random() * 1e9) | 0);
+      this.addFighter({ name: dummy ? "Dummy " + (i + 1) : names[i % names.length], style, avatar: av, bot: dummy ? null : DIFFICULTY[diff], diff: dummy ? null : diff, dummy }, i + 1, n + 1);
+    }
+  }
+
+  startAttract() {
+    this.clearMatch();
+    this.mode = { name: "Attract", respawn: true, attract: true };
+    this.botSet(4, "normal");
+    this.state = "attract";
+    this.attractCam = 0;
+  }
+
+  startMatch(kind) {
+    this.sfx.init();
+    this.clearMatch();
+    this.lastMode = kind;
+    const s = this.save;
+    if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
+    else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
+    this.player = this.addFighter({ name: this.playerName(), style: s.style, avatar: s.avatar, isPlayer: true }, 0, 1);
+    this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
+    if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
+    else this.botSet(s.bots, s.diff, false);
+    this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
+    this.ui.setupHud(this.player);
+    this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
+    this.state = "play";
+    this.autoT = 0;
+    this.ui.toast(kind === "training" ? "Training" : "Fight!", STYLES[s.style].color, 1.2);
+    if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
+  }
+
+  respawn(f) {
+    if (this.mode.training && f.dummy) { const p = this.player ? this.player.pos : ARENA; f.pos.copy(this.world.flatSpot(p.x + (Math.random() - 0.5) * 30, p.z + (Math.random() - 0.5) * 30, 4)); }
+    else f.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
+    f.reset(); f.invuln = 2; f.av.root.visible = true;
+    if (this.mode.training && f.isPlayer) f.awaken = 100;
+    this.fx.flip("charged", f.chestV(_v), { size: 7, tint: f.color, bright: 1.2 });
+  }
+
+  onKO(f, killer) {
+    const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
+    if (this.state === "play") this.ui.feed(killer ? `${nm(killer)} KO'd ${nm(f)}` : `${nm(f)} fell`);
+    if (killer && killer.isPlayer && this.state === "play") { this.ui.toast("KO!", killer.S.color, 1.1); }
+    if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
+    if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
+  }
+  onAwaken(f) { if (this.state === "play" && !f.isPlayer && this.isNear(f.pos, 120)) this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> awakened: ${f.S.awaken.name}`); }
+
+  endMatch(winner) {
+    if (this.state !== "play") return;
+    this.state = "ended";
+    this.unlockMouse();
+    $("#hud").hidden = true; $("#touch").hidden = true;
+    const e = $("#end");
+    e.querySelector(".t").textContent = winner.isPlayer ? "You win!" : winner.name + " wins";
+    e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
+    this.ui.show("end");
+    this.sfx.play(winner.isPlayer ? "awaken" : "ko");
+  }
+
+  pause() { if (this.state !== "play") return; this.state = "paused"; this.unlockMouse(); this.ui.show("pause"); this.ctl.keys.clear(); }
+  resume() { if (this.state !== "paused") return; this.state = "play"; this.ui.hideAll(); this.last = performance.now(); }
+  toMenu() { $("#hud").hidden = true; $("#touch").hidden = true; this.unlockMouse(); this.startAttract(); this.ui.refreshMe(); this.ui.show("menu"); }
+
+  // ---------------- avatar preview ----------------
+  openAvatar(d) { this.state = "avatar"; this.previewAvatar(d); }
+  previewAvatar(d) {
+    if (this.preview) { this.avScene.remove(this.preview.root); this.preview.dispose(); }
+    this.preview = new Avatar(d); this.avScene.add(this.preview.root);
+  }
+  closeAvatar() { if (this.preview) { this.avScene.remove(this.preview.root); this.preview.dispose(); this.preview = null; } this.state = "attract"; this.ui.refreshMe(); this.ui.show("menu"); }
+
+  // ---------------- input ----------------
+  bindInput() {
+    const c = this.ctl, cv = this.canvas;
+    const isGame = () => this.state === "play";
+    addEventListener("keydown", (e) => {
+      if (e.target && e.target.tagName === "INPUT") return;
+      const k = e.code;
+      if (k === "Escape") { if (this.state === "paused") this.resume(); else if (this.state === "play") this.pause(); return; }
+      if (!isGame()) return;
+      if (["Tab", "Space", "ControlLeft", "ControlRight"].includes(k) || k.startsWith("Digit")) e.preventDefault();
+      if (e.repeat) return;
+      c.keys.add(k); c.pressed.add(k);
+      if (k === "ShiftLeft" || k === "ShiftRight") { if (c.locked) this.unlockMouse(); else this.lockMouse(); }
+      if (k === "Tab") this.toggleLock();
+      this.sfx.init();
+    });
+    addEventListener("keyup", (e) => c.keys.delete(e.code));
+    addEventListener("blur", () => { c.keys.clear(); c.m1Held = false; });
+    cv.addEventListener("contextmenu", (e) => e.preventDefault());
+    cv.addEventListener("mousedown", (e) => {
+      this.sfx.init();
+      if (this.state === "avatar") { c.avDrag = true; return; }
+      if (!isGame() || this.touch) return;
+      if (e.button === 0) { if (!c.locked && !c.triedLock) { c.triedLock = true; this.lockMouse(); } c.pressed.add("M1"); c.m1Held = true; }
+      if (e.button === 2) c.rmb = true;
+      if (e.button === 1) { e.preventDefault(); this.toggleLock(); }
+    });
+    addEventListener("mouseup", (e) => { if (e.button === 0) { c.m1Held = false; c.avDrag = false; } if (e.button === 2) c.rmb = false; });
+    addEventListener("mousemove", (e) => {
+      if (this.state === "avatar" && c.avDrag) { this.avYaw += e.movementX * 0.01; return; }
+      if (!isGame()) return;
+      if (c.locked || c.rmb) this.turn(e.movementX, e.movementY);
+    });
+    cv.addEventListener("wheel", (e) => { if (isGame()) c.dist = clamp(c.dist * (e.deltaY > 0 ? 1.1 : 0.9), 6, 40); }, { passive: true });
+    document.addEventListener("pointerlockchange", () => {
+      const was = c.locked; c.locked = document.pointerLockElement === cv;
+      if (was && !c.locked && this.state === "play" && !c.shiftUnlock) this.pause();
+      c.shiftUnlock = false;
+    });
+    document.addEventListener("pointerlockerror", () => { c.locked = false; });
+    this.bindTouch();
+  }
+  turn(dx, dy) { const c = this.ctl, s = this.save.sens; c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), -0.9, 1.2); }
+  lockMouse() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ } }
+  unlockMouse() { if (document.pointerLockElement) { this.ctl.shiftUnlock = true; document.exitPointerLock(); } }
+  toggleLock() {
+    if (this.lockTarget) { this.lockTarget = null; return; }
+    const P = this.player; if (!P) return;
+    let best = null, bs = -1;
+    const cf = this.camera.getWorldDirection(_v);
+    for (const f of P.enemies()) { _v2.subVectors(f.pos, P.pos); const d = _v2.length(); if (d > 70 || f.invisible > 0) continue; const s = cf.dot(_v2.normalize()) - d / 140; if (s > bs) { bs = s; best = f; } }
+    this.lockTarget = best;
+  }
+
+  bindTouch() {
+    const t = $("#touch"), stick = t.querySelector(".stick"), knob = stick.querySelector("i");
+    this.tStick = { x: 0, y: 0, id: null };
+    stick.addEventListener("pointerdown", (e) => { this.tStick.id = e.pointerId; stick.setPointerCapture(e.pointerId); move(e); });
+    const move = (e) => { if (e.pointerId !== this.tStick.id) return; const r = stick.getBoundingClientRect(); let x = (e.clientX - r.left - r.width / 2) / (r.width / 2), y = (e.clientY - r.top - r.height / 2) / (r.height / 2); const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.tStick.x = x; this.tStick.y = y; knob.style.transform = `translate(${x * 40}px,${y * 40}px)`; };
+    stick.addEventListener("pointermove", move);
+    const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
+    stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC" };
+    t.querySelectorAll(".tb").forEach((b) => {
+      const k = map[b.dataset.t];
+      b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
+      const up = () => { this.ctl.keys.delete(k); if (k === "M1") this.ctl.m1Held = false; };
+      b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
+    });
+    // drag anywhere else to turn the camera
+    let look = null;
+    this.canvas.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch" && this.state === "play") { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; } });
+    addEventListener("pointermove", (e) => { if (look && e.pointerId === look.id) { this.turn((e.clientX - look.x) * 2.2, (e.clientY - look.y) * 2.2); look.x = e.clientX; look.y = e.clientY; } });
+    addEventListener("pointerup", (e) => { if (look && e.pointerId === look.id) look = null; });
+  }
+
+  readPlayerInput() {
+    const P = this.player, c = this.ctl, I = P.in, K = c.keys, pr = c.pressed;
+    let fx = 0, fz = 0;
+    if (K.has("KeyW")) fz += 1; if (K.has("KeyS")) fz -= 1; if (K.has("KeyD")) fx += 1; if (K.has("KeyA")) fx -= 1;
+    if (this.tStick && (this.tStick.x || this.tStick.y)) { fx = this.tStick.x; fz = -this.tStick.y; }
+    const fw = _v.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)), rt = _v2.set(-Math.cos(c.yaw), 0, Math.sin(c.yaw));
+    let mx = fw.x * fz + rt.x * fx, mz = fw.z * fz + rt.z * fx; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
+    I.mx = mx; I.mz = mz;
+    I.jump = K.has("Space"); I.jumpP = pr.has("Space");
+    I.down = K.has("ControlLeft") || K.has("ControlRight") || K.has("KeyC");
+    I.block = K.has("KeyF");
+    I.dashP = pr.has("KeyQ");
+    I.m1P = pr.has("M1") || (c.m1Held && P.m1T > 0.12);
+    I.skillP = pr.has("Digit1") ? 1 : pr.has("Digit2") ? 2 : pr.has("Digit3") ? 3 : pr.has("Digit4") ? 4 : 0;
+    I.awakenP = pr.has("KeyG");
+    I.shiftLock = c.locked;
+    I.faceYaw = c.locked ? c.yaw : null;
+    I.lock = this.lockTarget;
+    this.camera.getWorldDirection(I.aim);
+    pr.clear();
+  }
+
+  // ---------------- camera ----------------
+  updateCamera(dt) {
+    const c = this.ctl, cam = this.camera, P = this.player;
+    if (this.state === "attract" || !P) {
+      // orbit the busiest fight
+      this.attractCam = (this.attractCam || 0) + dt * 0.06;
+      const live = this.fighters.filter((f) => !f.ko);
+      const ctr = _v.set(0, 0, 0); live.forEach((f) => ctr.add(f.pos)); if (live.length) ctr.multiplyScalar(1 / live.length); else ctr.copy(ARENA);
+      this._actr = this._actr ? this._actr.lerp(ctr, Math.min(1, dt * 0.8)) : ctr.clone();
+      const a = this.attractCam;
+      cam.position.set(this._actr.x + Math.cos(a) * 34, this._actr.y + 11, this._actr.z + Math.sin(a) * 34);
+      cam.position.y = Math.max(cam.position.y, this.world.height(cam.position.x, cam.position.z) + 3);
+      cam.lookAt(this._actr.x, this._actr.y + 3, this._actr.z);
+      cam.fov = 60; cam.updateProjectionMatrix();
+      return;
+    }
+    if (this.lockTarget && (this.lockTarget.ko || this.lockTarget.pos.distanceTo(P.pos) > 90)) this.lockTarget = null;
+    if (this.lockTarget) {
+      const T = this.lockTarget, want = Math.atan2(T.pos.x - P.pos.x, T.pos.z - P.pos.z);
+      let d = want - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 6);
+    }
+    const focus = _v.copy(P.pos).setY(P.pos.y + 4.4);
+    const dir = _v2.set(Math.sin(c.yaw) * Math.cos(c.pitch), -Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));
+    if (c.locked) focus.addScaledVector(new THREE.Vector3(-Math.cos(c.yaw), 0, Math.sin(c.yaw)), -1.8);
+    // pull in if a mountain is in the way
+    let dist = c.dist;
+    for (let i = 1; i <= 10; i++) { const t = (i / 10) * c.dist; const x = focus.x - dir.x * t, y = focus.y - dir.y * t, z = focus.z - dir.z * t; if (this.world.height(x, z) + 1.2 > y) { dist = Math.max(3, t - 1.5); break; } }
+    this.camDist = this.camDist == null ? dist : this.camDist + (dist - this.camDist) * Math.min(1, dt * (dist < this.camDist ? 20 : 4));
+    cam.position.copy(focus).addScaledVector(dir, -this.camDist);
+    if (this.save.shake && this.fx.shake > 0) { const s = this.fx.shake * this.fx.shake * 0.7; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.position.z += (Math.random() - 0.5) * s; }
+    cam.lookAt(focus);
+    const sp = Math.hypot(P.vel.x, P.vel.z);
+    const fov = 70 + Math.min(12, Math.max(0, sp - 25) * 0.2) + this.fx.fovKick;
+    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
+  }
+
+  isNear(p, d) { return this.camera.position.distanceTo(p) < d; }
+  sfx3(name, pos) { this.sfx.play(name, pos, this.player ? this.player.pos : this.camera.position); }
+
+  // ---------------- loop ----------------
+  frame(now) {
+    requestAnimationFrame((t) => this.frame(t));
+    let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
+    this.fpsAcc += dt; this.fpsN++;
+    if (this.fpsAcc > 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; if (this.save.fps) $("#hud .fps").textContent = Math.round(this.fps) + " fps · " + this.gfx.label; }
+
+    if (this.state === "avatar") { this.renderAvatar(dt); return; }
+
+    const sim = this.state === "play" || this.state === "attract" || this.state === "ended";
+    if (sim) {
+      let gdt = dt;
+      if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * 0.08; }
+      this.time += gdt;
+      if (this.player && this.state === "play") this.readPlayerInput();
+      for (const f of this.fighters) if (f.brain && (this.state !== "ended")) f.brain.update(gdt);
+      for (const f of this.fighters) f.update(gdt);
+      this.separate();
+      for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
+      if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
+      this.fx.update(gdt);
+      this.autoTune(dt);
+    }
+    this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
+    this.world.update(dt, this.moodV);
+    this.updateCamera(dt);
+    if (this.player) this.world.follow(this.player.pos); else if (this._actr) this.world.follow(this._actr);
+    if (this.state === "play") this.ui.updateHud(dt);
+    // screen flash
+    const fl = $("#flash"); fl.style.opacity = this.fx.flash; if (this.fx.flash > 0) fl.style.background = this.fx.flashColor;
+    if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
+    if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+  }
+
+  renderAvatar(dt) {
+    const av = this.preview; if (!av) return;
+    this.avYaw += dt * 0.25;
+    av.root.rotation.y = this.avYaw; av.blend(POSE.idle(av.time), Math.min(1, dt * 10)); av.update(dt, 0, 0);
+    const w = innerWidth, wide = w > 760;
+    this.avCam.position.set(0, 4.2, 22); this.avCam.lookAt(0, 3.1, 0);
+    if (wide) this.avCam.setViewOffset(w, innerHeight, -w * 0.2, 0, w, innerHeight); else this.avCam.clearViewOffset();
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.avScene, this.avCam);
+  }
+
+  // keep fighters from standing inside each other
+  separate() {
+    const F = this.fighters;
+    for (let i = 0; i < F.length; i++) for (let j = i + 1; j < F.length; j++) {
+      const a = F[i], b = F[j]; if (a.ko || b.ko || a.grabbedBy || b.grabbedBy) continue;
+      const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dy = Math.abs(b.pos.y - a.pos.y);
+      const d = Math.hypot(dx, dz); if (d > 2.4 || dy > 4.5 || d < 1e-4) continue;
+      const push = (2.4 - d) * 0.5, nx = dx / d, nz = dz / d;
+      a.pos.x -= nx * push; a.pos.z -= nz * push; b.pos.x += nx * push; b.pos.z += nz * push;
+    }
+  }
+}
+
+const game = new Game();
+window.__bg = game;
+game.boot();

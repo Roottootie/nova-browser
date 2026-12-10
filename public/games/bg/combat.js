@@ -1,0 +1,846 @@
+// Neon Battlegrounds — fighters, physics, hits, and every move for the four styles.
+import * as THREE from "three";
+import { Avatar, POSE, ATK, lerp } from "./avatar.js";
+import { STYLES } from "./config.js";
+import { LIMIT } from "./world.js";
+
+const V = () => new THREE.Vector3();
+const _a = V(), _b = V(), _c = V(), _d = V();
+const UP = new THREE.Vector3(0, 1, 0);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
+
+export function emptyInput() {
+  return { mx: 0, mz: 0, jump: false, jumpP: false, m1P: false, m1: false, block: false, dashP: false, skillP: 0, awakenP: false, up: false, down: false, faceYaw: null, aim: new THREE.Vector3(0, 0, 1), lock: null };
+}
+
+let FID = 1;
+export class Fighter {
+  constructor(game, o) {
+    this.id = FID++;
+    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.S = STYLES[this.style];
+    this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy;
+    this.av = new Avatar(o.avatar, { shadows: game.gfx.shadows > 0 });
+    game.scene.add(this.av.root);
+    this.color = new THREE.Color(this.S.glow);
+    this.auraColor = this.style === "powerhouse" ? new THREE.Color(0xff1a2a) : this.color.clone();
+    this.pos = V(); this.vel = V(); this.yaw = 0; this.grounded = true;
+    this.maxHp = 100; this.in = emptyInput();
+    this.kills = 0; this.deaths = 0; this.dmgDone = 0;
+    this.reset();
+  }
+
+  reset() {
+    this.hp = this.maxHp; this.awaken = this.awaken ?? 0; this.awakened = false; this.awakenT = 0; this.ultUsed = false;
+    this.cds = [0, 0, 0, 0]; this.dashCd = 0; this.m1i = 0; this.m1T = 9; this.m1Cd = 0;
+    this.action = null; this.stun = 0; this.tumble = false; this.tumbleT = 0; this.blocking = false; this.blockHP = 100;
+    this.flying = false; this.grabbedBy = null; this.grabbing = null; this.ko = false; this.koT = 0;
+    this.invuln = 0; this.invisible = 0; this.critNext = false; this.superArmor = 0; this.dmgBuff = 0; this.counterT = 0;
+    this.combo = 0; this.comboT = 0; this.lastJumpP = -9; this.airTime = 0; this.lastHitBy = null; this.getUpT = 0;
+    this.vel.set(0, 0, 0); this.av.root.visible = true;
+  }
+
+  dispose() { this.game.scene.remove(this.av.root); this.av.dispose(); }
+
+  get chest() { return _d.copy(this.pos).setY(this.pos.y + 2.9); }
+  chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + 2.9); }
+  fwd(out = V()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+  right(out = V()) { return out.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); }
+  front(dist, h = 2.9, out = V()) { return this.fwd(out).multiplyScalar(dist).add(this.pos).setY(this.pos.y + h); }
+  canAct() { return !this.ko && !this.action && this.stun <= 0 && !this.tumble && !this.grabbedBy && this.getUpT <= 0; }
+  enemies() { return this.game.fighters.filter((f) => f !== this && !f.ko); }
+
+  dmgMult() {
+    let m = 1;
+    if (this.awakened) m *= 1.3;
+    if (this.style === "berserker") m *= 1 + 0.5 * (1 - this.hp / this.maxHp);
+    if (this.dmgBuff > 0) m *= 1.25;
+    if (this.bot) m *= this.bot.dmg;
+    return m;
+  }
+
+  nearestEnemy(range = 30, coneDot = -2, from = this.pos) {
+    let best = null, bd = range;
+    const f = this.fwd(_a);
+    for (const e of this.enemies()) {
+      _b.subVectors(e.pos, from); const d = _b.length();
+      if (d > bd) continue;
+      _b.y = 0; _b.normalize();
+      if (coneDot > -2 && f.dot(_b) < coneDot) continue;
+      if (e.invisible > 0 && d > 6 && !this.isPlayer) continue;
+      bd = d; best = e;
+    }
+    return best;
+  }
+
+  faceTo(p, k = 1) { const y = Math.atan2(p.x - this.pos.x, p.z - this.pos.z); this.yaw += angDiff(this.yaw, y) * k; }
+
+  // aim helper: snap toward a nearby enemy in front (soft lock) or the desired facing
+  aimAtTarget(range = 14) {
+    const t = this.in.lock && !this.in.lock.ko ? this.in.lock : null;
+    if (t && t.pos.distanceTo(this.pos) < range * 2.5) { this.faceTo(t.pos); return t; }
+    if (this.in.faceYaw != null) this.yaw = this.in.faceYaw;
+    const e = this.nearestEnemy(range, 0.45);
+    if (e) this.faceTo(e.pos);
+    return e;
+  }
+
+  act(a) {
+    this.action = Object.assign({ t: 0, dur: 0.5, ev: [], fired: 0, lockMove: true, noGrav: false }, a);
+    this.action.ev.sort((x, y) => x[0] - y[0]);
+    this.blocking = false;
+  }
+  endAction() { const a = this.action; this.action = null; if (a && a.onEnd) a.onEnd(); }
+
+  // ---------------- input & state ----------------
+  update(dt) {
+    const g = this.game, I = this.in;
+    // timers
+    for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt);
+    this.dashCd = Math.max(0, this.dashCd - dt); this.m1Cd = Math.max(0, this.m1Cd - dt); this.m1T += dt;
+    this.invuln = Math.max(0, this.invuln - dt); this.superArmor = Math.max(0, this.superArmor - dt); this.dmgBuff = Math.max(0, this.dmgBuff - dt);
+    this.counterT = Math.max(0, this.counterT - dt); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
+    this.getUpT = Math.max(0, this.getUpT - dt);
+    if (!this.blocking) this.blockHP = Math.min(100, this.blockHP + dt * 22);
+    if (this.invisible > 0) { this.invisible -= dt; if (this.invisible <= 0) this.unveil(); }
+    if (this.awakened) {
+      this.awakenT -= dt; this.awaken = Math.max(0, (this.awakenT / 40) * 100);
+      if (this.awakenT <= 0) { this.awakened = false; this.awaken = 0; if (this.isPlayer) g.ui.toast(this.S.awaken.name + " faded"); }
+      if (!this.invisible) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
+    }
+
+    if (this.ko) { this.koT += dt; this.physics(dt); this.animate(dt); if (this.koT > 4 && g.mode.respawn) g.respawn(this); return; }
+    if (this.grabbedBy) { this.stun = 0.2; this.animate(dt); return; }
+
+    if (this.stun > 0) { this.stun -= dt; if (this.action && !this.superArmor) this.endAction(); }
+
+    // inputs
+    if (this.canAct() && !this.dummy) {
+      if (I.awakenP) this.tryAwaken();
+      else if (I.skillP) this.trySkill(I.skillP - 1);
+      else if (I.dashP && this.dashCd <= 0) this.dash();
+      else if (I.m1P && this.m1Cd <= 0) this.m1();
+    }
+    if (this.canAct() && I.jumpP) {
+      const now = g.time;
+      if (this.style === "powerhouse" && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
+      else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); } }
+    }
+    this.blocking = this.canAct() && I.block && !this.dummyAtk;
+    if (this.dummy && this.game.mode.dummyBlock) this.blocking = this.stun <= 0 && !this.tumble;
+
+    // movement
+    const locked = this.action && this.action.lockMove;
+    if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
+      let sp = this.flying ? (this.awakened ? 82 : 58) : 19;
+      if (this.blocking) sp *= 0.3;
+      if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
+      const tx = I.mx * sp, tz = I.mz * sp;
+      const k = Math.min(1, dt * (this.grounded || this.flying ? 14 : 4));
+      this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
+      if (this.flying) {
+        const ty = (I.jump ? 1 : 0) * 34 - (I.down ? 1 : 0) * 34;
+        this.vel.y += (ty - this.vel.y) * Math.min(1, dt * 8);
+      }
+      const mv = Math.hypot(I.mx, I.mz);
+      if (I.faceYaw != null && (this.blocking || I.shiftLock)) this.yaw += angDiff(this.yaw, I.faceYaw) * Math.min(1, dt * 18);
+      else if (mv > 0.1) this.yaw += angDiff(this.yaw, Math.atan2(I.mx, I.mz)) * Math.min(1, dt * 12);
+    } else if (this.stun > 0 || this.tumble) {
+      const k = Math.min(1, dt * (this.grounded ? 6 : 0.4));
+      if (!this.tumble) { this.vel.x -= this.vel.x * k; this.vel.z -= this.vel.z * k; }
+    }
+
+    // action
+    const a = this.action;
+    if (a) {
+      a.t += dt;
+      while (a.fired < a.ev.length && a.t >= a.ev[a.fired][0]) { const e = a.ev[a.fired++]; e[1](this, a); if (this.action !== a) break; }
+      if (this.action === a) {
+        if (a.tick) a.tick(dt, a);
+        if (this.action === a && a.t >= a.dur) this.endAction();
+      }
+    }
+    if (this.grabbing && (this.grabbing.ko || this.grabbing.grabbedBy !== this)) this.grabbing = null;
+    if (this.grabbing && !this.action) { const t = this.grabbing; t.grabbedBy = null; this.grabbing = null; t.stun = 0.3; t.vel.set(0, 5, 0); }
+    if (this.grabbing) { const t = this.grabbing; t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
+
+    this.physics(dt);
+    this.animate(dt);
+  }
+
+  toggleFly() {
+    this.flying = !this.flying;
+    if (this.flying) { this.vel.y = 24; this.grounded = false; this.game.fx.ring(this.pos.clone().setY(this.pos.y + 0.3), { color: 0xff6070, r1: 7, dur: 0.4 }); this.game.fx.burst({ pos: this.pos, n: 14, cell: "smoke", alpha: true, color: 0x9a90b0, ring: 0.2, speed: [8, 16], size: [2, 4], life: [0.4, 0.8] }); this.game.sfx3("fly", this.pos); }
+  }
+
+  // ---------------- physics ----------------
+  physics(dt) {
+    const g = this.game, w = g.world, a = this.action;
+    const noGrav = (a && a.noGrav) || (this.flying && !this.tumble && !this.ko && this.stun <= 0) || this.grabbedBy;
+    if (!noGrav) this.vel.y -= (this.tumble || this.ko ? 70 : 80) * dt;
+    if (this.vel.y < -140) this.vel.y = -140;
+    const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
+    const hCur = w.height(this.pos.x, this.pos.z);
+    let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
+    const ny = this.pos.y + this.vel.y * dt;
+    let hNew = w.height(nx, nz);
+    // steep terrain acts as a wall
+    const run = Math.hypot(nx - this.pos.x, nz - this.pos.z) + 1e-4;
+    if (hNew > ny + 0.6 && (hNew - Math.max(hCur, this.pos.y)) / run > 1.4) {
+      if ((this.tumble || this.ko) && hSpeed > 30) this.wallSlam(hSpeed);
+      const hx = w.height(nx, this.pos.z), hz = w.height(this.pos.x, nz);
+      if (hx <= ny + 0.6 || (hx - this.pos.y) / Math.abs(nx - this.pos.x + 1e-4) < 1.4) { nz = this.pos.z; this.vel.z *= 0.3; }
+      else if (hz <= ny + 0.6 || (hz - this.pos.y) / Math.abs(nz - this.pos.z + 1e-4) < 1.4) { nx = this.pos.x; this.vel.x *= 0.3; }
+      else { nx = this.pos.x; nz = this.pos.z; this.vel.x *= -0.2; this.vel.z *= -0.2; }
+      hNew = w.height(nx, nz);
+    }
+    // map bounds = invisible wall
+    if (Math.abs(nx) > LIMIT || Math.abs(nz) > LIMIT) {
+      if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
+      nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
+    }
+    this.pos.x = nx; this.pos.z = nz; this.pos.y = Math.min(420, ny);
+    const wasGrounded = this.grounded;
+    if (this.pos.y <= hNew) {
+      this.pos.y = hNew;
+      if (!wasGrounded || this.vel.y < 0) this.land(preVy, hSpeed);
+      this.vel.y = Math.max(0, this.vel.y);
+      this.grounded = true;
+      if (this.flying && !this.in.jump) this.flying = !!this.in.flyHold && false;
+    } else if (wasGrounded && this.vel.y <= 0 && this.pos.y - hNew < 1.2 && !this.flying) {
+      this.pos.y = hNew; this.grounded = true; // stick to slopes going down
+    } else this.grounded = false;
+    this.airTime = this.grounded ? 0 : this.airTime + dt;
+    if (this.grounded && !this.tumble && !this.ko && !this.flying) { const f = Math.min(1, dt * 2); if (this.stun > 0) { this.vel.x -= this.vel.x * f; this.vel.z -= this.vel.z * f; } }
+    // tumble recovery
+    if (this.tumble) {
+      this.tumbleT += dt;
+      if (hSpeed > 50 && Math.random() < dt * 30) g.fx.burst({ pos: this.chestV(_c), n: 2, cell: "smoke", alpha: true, color: 0xb0a8c8, color2: 0x403850, speed: [0, 2], size: [2.5, 4.5], life: [0.4, 0.8], a0: 0.6 });
+      if (this.grounded && hSpeed < 10 && this.tumbleT > 0.35 && !this.ko) { this.tumble = false; this.getUpT = 0.45; this.invuln = Math.max(this.invuln, 0.5); this.stun = 0; }
+      if (this.grounded && !this.ko) { const f = Math.min(1, dt * 3.5); this.vel.x -= this.vel.x * f; this.vel.z -= this.vel.z * f; }
+    }
+    if (this.ko && this.grounded) { const f = Math.min(1, dt * 4); this.vel.x -= this.vel.x * f; this.vel.z -= this.vel.z * f; }
+  }
+
+  land(vy, hs) {
+    const g = this.game;
+    if ((this.tumble || this.ko) && (vy < -42 || hs > 70)) {
+      const power = Math.max(-vy, hs * 0.6);
+      const size = clamp(power * 0.12, 5, 16);
+      g.fx.crater(this.pos, size, { color: this.lastHitBy ? this.lastHitBy.color : 0xffffff });
+      g.sfx3("crater", this.pos);
+      g.fx.shake = Math.max(g.fx.shake, Math.min(1, power / 90) * (g.isNear(this.pos, 80) ? 1 : 0.2));
+      if (!this.ko && this.slamDmg !== false) this.takeRaw(Math.min(10, power * 0.08), this.lastHitBy);
+      this.vel.y = Math.min(16, power * 0.18);
+      this.vel.x *= 0.5; this.vel.z *= 0.5;
+      this.pos.y += 0.05; this.grounded = false;
+      return;
+    }
+    if (vy < -36 && !this.tumble) { g.fx.burst({ pos: this.pos, n: 8, cell: "smoke", alpha: true, color: 0x8a84a0, ring: 0.1, speed: [4, 9], size: [1.5, 3], life: [0.3, 0.6], a0: 0.5 }); g.sfx3("land", this.pos); }
+  }
+
+  wallSlam(hs) {
+    const g = this.game;
+    if (this._lastWall && g.time - this._lastWall < 0.4) return;
+    this._lastWall = g.time;
+    const p = this.chestV(V());
+    g.fx.impact(p, 0xffffff, true); g.fx.rocksBurst(p, 14, 20);
+    g.fx.flip("explosion2", p, { size: 9, bright: 1.2 });
+    g.fx.burst({ pos: p, n: 24, cell: "smoke", alpha: true, color: 0x8a84a0, speed: [6, 18], size: [3, 6], life: [0.6, 1.2], a0: 0.6 });
+    g.sfx3("crater", p);
+    if (!this.ko) this.takeRaw(Math.min(9, hs * 0.08), this.lastHitBy);
+    this.vel.set(0, -5, 0);
+  }
+
+  // ---------------- damage ----------------
+  takeRaw(dmg, src) {
+    if (this.ko || dmg <= 0) return;
+    dmg = Math.round(dmg * 10) / 10;
+    this.hp -= dmg;
+    this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
+    if (src && src !== this) { src.dmgDone += dmg; if (!src.awakened) src.awaken = Math.min(100, src.awaken + dmg * 0.9); }
+    if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.55);
+    if (this.hp <= 0) this.die(src);
+  }
+
+  die(src) {
+    const g = this.game;
+    this.hp = 0; this.ko = true; this.koT = 0; this.tumble = true; this.action = null; this.flying = false; this.blocking = false; this.awakened = false; this.awaken = Math.max(0, this.awaken * 0.5);
+    if (this.grabbing) { this.grabbing.grabbedBy = null; this.grabbing = null; }
+    if (this.grabbedBy) { this.grabbedBy.grabbing = null; this.grabbedBy = null; }
+    this.deaths++;
+    const killer = src && src !== this ? src : this.lastHitBy;
+    if (killer && killer !== this) killer.kills++;
+    g.onKO(this, killer);
+    g.sfx3("ko", this.pos);
+    g.fx.flip("explosion", this.chestV(V()), { size: 8, tint: this.color, bright: 1.2 });
+  }
+
+  // generic hit test: sphere vs. fighter body segment
+  hitSphere(center, radius, spec, set) {
+    let n = 0;
+    for (const t of this.game.fighters) {
+      if (t === this || t.ko || (set && set.has(t))) continue;
+      if (t.invuln > 0 && !spec.ignoreInvuln) continue;
+      const by = t.pos.y + 0.6, ty = t.pos.y + 5;
+      const cy = clamp(center.y, by, ty);
+      const d = Math.hypot(center.x - t.pos.x, center.y - cy, center.z - t.pos.z);
+      if (d > radius + 1.15) continue;
+      if (set) set.add(t);
+      if (this.applyHit(t, spec)) n++;
+    }
+    return n;
+  }
+
+  // spec: dmg, stun, kb (Vector3 world), heavy, guardBreak, grab, unblockable, fx, sound, onHit(t), magnet
+  applyHit(t, s) {
+    const g = this.game;
+    if (this.invisible > 0) this.unveil();
+    _a.subVectors(this.pos, t.pos).setY(0).normalize();
+    const facing = t.fwd(_b).dot(_a) > 0.15;
+    if (t.counterT > 0 && !s.unblockable && !s.grab) { t.doCounter(this); return false; }
+    if (t.blocking && facing && !s.guardBreak && !s.grab && !s.unblockable) {
+      t.blockHP -= s.dmg * 5;
+      const p = t.chestV(V()).addScaledVector(_a, 1.2);
+      if (t.blockHP <= 0) { t.guardBreak(); }
+      else {
+        g.fx.flip("shield", p, { size: 4.5, tint: t.color, bright: 1.3, dur: 0.3 });
+        g.fx.burst({ pos: p, n: 6, cell: "spark4", color: 0xffffff, color2: t.color, speed: [5, 12], size: [1.4, 0.2], life: [0.1, 0.25], bright: 2 });
+        g.sfx3("block", p);
+        t.takeRaw(s.dmg * 0.1, this);
+        t.vel.addScaledVector(_a, -(s.heavy ? 18 : 6));
+        return false;
+      }
+    } else if (t.blocking && s.guardBreak && facing) { t.guardBreak(); }
+    let dmg = s.dmg * this.dmgMult();
+    if (this.critNext) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: 0xc9a2ff }); }
+    if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
+    t.lastHitBy = this;
+    t.takeRaw(dmg, this);
+    this.combo++; this.comboT = 1.6;
+    const p = t.chestV(V());
+    g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
+    if (s.fx) s.fx(p, t);
+    g.sfx3(s.sound || (s.heavy ? "heavy" : "hit"), p);
+    if (t.ko) { t.vel.copy(s.kb || _c.set(0, 15, 0)).multiplyScalar(1.2); if (t.vel.y < 15) t.vel.y = 15; return true; }
+    if (s.grab) {
+      if (t.grabbing) { t.grabbing.grabbedBy = null; t.grabbing = null; }
+      t.grabbedBy = this; this.grabbing = t; t.action = null; t.flying = false; t.tumble = false; t.blocking = false; g.sfx3("grab", p);
+      return true;
+    }
+    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened)) && !s.heavy;
+    if (!armored) {
+      if (t.action) t.endAction();
+      t.flying = s.heavy ? false : t.flying;
+      t.blocking = false;
+      t.stun = Math.max(t.stun, s.stun ?? 0.5);
+      if (s.kb) {
+        t.vel.copy(s.kb);
+        if (s.kb.length() > 24) { t.tumble = true; t.tumbleT = 0; t.grounded = false; t.pos.y += 0.1; }
+      }
+      if (s.magnet) { // keep the target in combo range in front of the attacker
+        const want = this.front(2.8, 0, _c); t.vel.x = (want.x - t.pos.x) * 6; t.vel.z = (want.z - t.pos.z) * 6;
+        if (!t.grounded && t.vel.y < 0) t.vel.y = Math.max(t.vel.y, -4);
+      }
+      t.faceTo(this.pos);
+    }
+    if (s.onHit) s.onHit(t);
+    return true;
+  }
+
+  guardBreak() {
+    const g = this.game;
+    this.blocking = false; this.blockHP = 40; this.stun = 1.3; if (this.action) this.endAction();
+    g.fx.flip("shield", this.chestV(V()), { size: 6, tint: 0xffffff, bright: 2 });
+    g.fx.burst({ pos: this.chestV(V()), n: 20, cell: "spark", color: 0xffffff, color2: this.color, speed: [8, 20], size: [2, 0.2], life: [0.2, 0.4], bright: 2 });
+    g.sfx3("guardbreak", this.pos);
+    if (this.isPlayer) g.ui.toast("GUARD BROKEN");
+  }
+
+  doCounter(attacker) {
+    const g = this.game;
+    this.counterT = 0; if (this.action) this.endAction();
+    g.sfx3("counter", this.pos); g.fx.flash = 0.6; g.fx.flashColor = "#bff4ff";
+    // appear beside the attacker and fire back
+    _a.copy(attacker.pos).addScaledVector(attacker.right(_b), 2.6);
+    g.fx.ghost(this.av, this.color.getHex(), 0.4);
+    this.pos.copy(_a); this.faceTo(attacker.pos);
+    this.invuln = 0.6;
+    this.act({ name: "counterHit", dur: 0.45, anim: (t) => ATK.heavy(t, 1), ev: [[0.18, (f) => {
+      f.hitSphere(f.front(2.6), 2.6, { dmg: 14, heavy: true, unblockable: true, stun: 1, kb: f.fwd(V()).multiplyScalar(50).setY(16) });
+    }]] });
+  }
+
+  unveil() { this.invisible = 0; this.av.root.visible = true; this.game.fx.burst({ pos: this.chestV(V()), n: 14, cell: "smoke", alpha: true, color: 0x3a2a5a, speed: [3, 8], size: [2, 4], life: [0.4, 0.8], a0: 0.7 }); }
+
+  // ---------------- basic moves ----------------
+  m1() {
+    const g = this.game;
+    if (this.m1T > 0.85) this.m1i = 0;
+    const i = this.m1i % 4; this.m1i++; this.m1T = 0;
+    const fast = this.style === "brawler" ? (this.awakened ? 0.68 : 0.82) : 1;
+    const air = !this.grounded && !this.flying;
+    const up = this.in.jump && this.grounded;
+    const final = i === 3;
+    this.aimAtTarget(14);
+    const side = i % 2 ? 1 : -1;
+    const anim = final ? (air ? ATK.slamDown : up ? ATK.uppercut : ATK.heavy) : i === 2 ? (this.style === "brawler" ? ATK.hook : ATK.kick) : ATK.jab;
+    const dur = (final ? 0.46 : 0.3) * fast;
+    if (final) this.m1Cd = 1.0;
+    g.sfx3("swing", this.pos);
+    this.act({
+      name: "m1", dur, lockMove: true, noGrav: air && !final,
+      anim: (t) => anim(t, final ? 1 : side),
+      tick: (dt, a) => { if (a.t < dur * 0.5) { const e = this.nearestEnemy(4, 0.5); const lunge = e && e.pos.distanceTo(this.pos) < 3.2 ? 0 : 10; this.fwd(_a); this.vel.x = _a.x * lunge; this.vel.z = _a.z * lunge; } else { this.vel.x *= 0.8; this.vel.z *= 0.8; } if (air && !final) this.vel.y = Math.max(this.vel.y, -2); },
+      ev: [[dur * (final ? 0.5 : 0.42), (f) => {
+        const kbF = f.fwd(V());
+        let spec;
+        if (!final) spec = { dmg: 3.5, stun: 0.6, kb: kbF.clone().multiplyScalar(4), magnet: true };
+        else if (air) spec = { dmg: 5, heavy: true, stun: 0.8, guardBreak: f.style === "brawler", kb: kbF.clone().multiplyScalar(8).setY(-75) };
+        else if (up) spec = { dmg: 5, heavy: true, stun: 0.9, guardBreak: f.style === "brawler", kb: kbF.clone().multiplyScalar(3).setY(48) };
+        else spec = { dmg: 5, heavy: true, stun: 0.8, guardBreak: f.style === "brawler", kb: kbF.clone().multiplyScalar(46).setY(14) };
+        const n = f.hitSphere(f.front(2.7), 2.1, spec, new Set());
+        if (n && f.style === "shadow" && f.awakened) { // Eclipse: a clone copies the hit
+          g.fx.ghost(f.av, 0x8a4bff, 0.35);
+          const e = f.nearestEnemy(5, 0.3); if (e) e.takeRaw(2 * f.dmgMult(), f);
+        }
+        if (n && up) { f.vel.y = 36; f.grounded = false; }
+      }]],
+    });
+  }
+
+  dash() {
+    const g = this.game, I = this.in;
+    const shadow = this.style === "shadow";
+    this.dashCd = shadow ? 1.3 : 1.8;
+    const dir = Math.hypot(I.mx, I.mz) > 0.1 ? V().set(I.mx, 0, I.mz).normalize() : this.fwd(V());
+    if (this.flying && I.aim) dir.copy(I.aim).normalize();
+    const sp = shadow ? 78 : 60, dur = 0.26;
+    const local = V().set(dir.dot(this.right(_a)) * -1, 0, dir.dot(this.fwd(_b)));
+    this.invuln = Math.max(this.invuln, 0.14);
+    g.sfx3("dash", this.pos);
+    g.fx.flip("hyper", this.chestV(V()), { size: 7, tint: this.color, bright: 0.9, dur: 0.3, rot: Math.atan2(dir.x, dir.z) });
+    g.fx.burst({ pos: this.pos, n: 6, cell: "smoke", alpha: true, color: 0x9088a8, speed: [2, 6], size: [1.5, 3], life: [0.3, 0.5], a0: 0.5 });
+    this.act({
+      name: "dash", dur, noGrav: true, anim: () => POSE.dash({ x: local.x, z: local.z }),
+      tick: (dt, a) => { const k = 1 - a.t / dur * 0.6; this.vel.set(dir.x * sp * k, this.flying ? dir.y * sp * k : 0, dir.z * sp * k); if (shadow && Math.random() < dt * 40) g.fx.ghost(this.av, 0x8a4bff, 0.3); },
+      onEnd: () => { this.vel.multiplyScalar(0.35); },
+    });
+  }
+
+  tryAwaken() {
+    const g = this.game;
+    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; ULT[this.style](this); } return; }
+    if (this.awaken < 100) return;
+    this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.style === "powerhouse";
+    if (this.style === "brawler") this.hp = Math.min(this.maxHp, this.hp + 25);
+    this.invuln = 1.2;
+    g.sfx3("awaken", this.pos);
+    if (this.isPlayer) { g.ui.toast(this.S.awaken.name.toUpperCase() + "!", this.S.color, 2); g.fx.flash = 0.7; g.fx.flashColor = this.S.color; }
+    g.onAwaken(this);
+    this.act({ name: "awaken", dur: 1.1, noGrav: true, anim: (t) => ATK.roar(t), ev: [[0.15, (f) => {
+      const p = f.pos.clone();
+      for (let k = 0; k < 3; k++) setTimeout(() => g.fx.ring(p.clone().setY(p.y + 0.4 + k * 1.5), { color: f.auraColor.getHex(), r1: 16 + k * 6, dur: 0.7 }), k * 120);
+      g.fx.flip("anima", p.clone().setY(p.y + 4), { size: 10, tint: f.auraColor.getHex(), bright: 1.6, dur: 1 });
+      g.fx.flip(f.style === "berserker" ? "tentacles" : "charged", p.clone().setY(p.y + 3), { size: 9, tint: f.auraColor.getHex(), bright: 1.4, dur: 0.9 });
+      g.fx.burst({ pos: p.clone().setY(p.y + 2), n: 40, cell: "flame", color: f.auraColor.getHex(), speed: [6, 20], up: 1.4, size: [3, 0.5], life: [0.5, 1], bright: 1.8 });
+      g.fx.shake = 1; g.fx.distort = 1; g.fx.light(f.chestV(V()), f.auraColor.getHex(), 120, 0.8, 50);
+      for (const e of f.enemies()) if (e.pos.distanceTo(f.pos) < 12) { _a.subVectors(e.pos, f.pos).setY(0).normalize(); e.vel.copy(_a.multiplyScalar(30)).setY(10); e.stun = Math.max(e.stun, 0.4); }
+    }]] });
+  }
+
+  trySkill(i) {
+    if (this.cds[i] > 0) return;
+    const m = this.S.moves[i];
+    const ok = MOVES[m.id](this);
+    if (ok !== false) this.cds[i] = m.cd * (this.awakened ? 0.75 : 1);
+  }
+
+  // ---------------- animation ----------------
+  animate(dt) {
+    const av = this.av, t = av.time, a = this.action;
+    let pose, k = Math.min(1, dt * 16);
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.ko) pose = this.grounded ? POSE.ko() : POSE.tumble();
+    else if (this.grabbedBy) pose = POSE.grabbed(t);
+    else if (a && a.anim) { pose = a.anim(a.t / a.dur, a); k = Math.min(1, dt * 30); }
+    else if (this.tumble) pose = POSE.tumble();
+    else if (this.getUpT > 0) pose = ATK.crouch(0);
+    else if (this.stun > 0) pose = POSE.stun(t);
+    else if (this.blocking) pose = POSE.block();
+    else if (this.flying) pose = hs > 18 ? POSE.fly(t) : POSE.hover(t);
+    else if (!this.grounded) pose = POSE.air(this.vel.y);
+    else if (hs > 2) pose = POSE.run(t, Math.min(1.3, hs / 19));
+    else pose = this.m1T < 2 || this.combo ? POSE.fight(t) : POSE.idle(t);
+    av.blend(pose, k);
+    // tumble / KO spin
+    const r = av.root;
+    r.position.copy(this.pos);
+    if ((this.tumble || this.ko) && !this.grounded) { this._spin = (this._spin || 0) + dt * Math.min(16, 4 + hs * 0.15); r.rotation.set(this._spin, this.yaw, 0, "YXZ"); }
+    else if (this.flying && hs > 18 && !a) { const pitch = clamp(-this.vel.y / 60, -0.8, 0.8); r.rotation.set(pitch, this.yaw, 0, "YXZ"); }
+    else { this._spin = 0; r.rotation.set(0, this.yaw, 0, "YXZ"); }
+    av.update(dt, hs, this.vel.y);
+  }
+}
+
+// ======================================================================
+// Move helpers
+// ======================================================================
+const kbFrom = (f, fwd, up) => f.fwd(V()).multiplyScalar(fwd).setY(up);
+
+function grabAttempt(f, onGrab, range = 4.6, whiff = 0.45) {
+  const g = f.game;
+  f.aimAtTarget(10);
+  f.act({ name: "grabTry", dur: 0.32, anim: (t) => ATK.grab(t), tick: (dt, a) => { f.fwd(_a); f.vel.x = _a.x * 14; f.vel.z = _a.z * 14; }, ev: [[0.2, (ff) => {
+    const hit = ff.hitSphere(ff.front(2.4), range * 0.55, { dmg: 2, grab: true, stun: 9 }, new Set());
+    if (hit && ff.grabbing) onGrab(ff, ff.grabbing);
+    else ff.act({ name: "whiff", dur: whiff, anim: (t) => ATK.grab(1 - t) });
+  }]] });
+  g.sfx3("swing", f.pos);
+}
+function release(f, kb, dmg, heavy = true) {
+  const t = f.grabbing; if (!t) return null;
+  t.grabbedBy = null; f.grabbing = null; t.stun = 0;
+  f.applyHit(t, { dmg, heavy, unblockable: true, stun: 0.9, kb });
+  return t;
+}
+
+const MOVES = {
+  // ------------------------- POWERHOUSE -------------------------
+  meteor(f) {
+    const g = f.game;
+    const tgt = f.aimAtTarget(40);
+    const dir = f.flying ? (tgt ? _a.subVectors(tgt.chestV(_b), f.chestV(_c)).normalize().clone() : f.in.aim.clone().normalize()) : f.fwd(V());
+    if (!f.flying && tgt) { const d = _a.subVectors(tgt.pos, f.pos); dir.set(d.x, clamp(d.y * 0.05, -0.2, 0.4), d.z).normalize(); }
+    const set = new Set();
+    f.act({ name: "meteor", dur: 0.85, noGrav: true, anim: (t, a) => (a.t < 0.24 ? ATK.crouch(0) : ATK.meteor(t)), ev: [[0.24, () => {
+      g.sfx3("whoosh", f.pos); g.fx.ring(f.chestV(V()), { color: 0xff5060, r1: 6, normal: dir, dur: 0.3 });
+      g.fx.flip("hyper", f.chestV(V()), { size: 9, tint: 0xff4050, dur: 0.4, rot: Math.atan2(dir.x, dir.z) });
+    }]], tick: (dt, a) => {
+      if (a.t < 0.24) { f.vel.multiplyScalar(0.8); g.fx.burst({ pos: f.chestV(_c), n: 2, cell: "magic", color: 0xff4050, radius: 2, speed: [-6, -2], size: [1.2, 0.2], life: [0.2, 0.3], bright: 2 }); return; }
+      f.yaw = Math.atan2(dir.x, dir.z);
+      f.vel.copy(dir).multiplyScalar(f.awakened ? 105 : 88);
+      if (Math.random() < dt * 60) g.fx.burst({ pos: f.chestV(_c), n: 2, cell: "flame", color: 0xff3040, color2: 0xffb030, speed: [0, 3], size: [3, 0.5], life: [0.15, 0.3], bright: 1.6 });
+      const n = f.hitSphere(f.front(2.4), 2.8, { dmg: 13, heavy: true, stun: 1.1, kb: dir.clone().multiplyScalar(78).setY(Math.max(12, dir.y * 78)), fx: (p) => { g.fx.flip("explosion2", p, { size: 10, bright: 1.2 }); g.fx.ring(p, { color: 0xffd0a0, r1: 10, normal: dir }); g.fx.distort = 0.6; g.fx.fovKick = 8; } }, set);
+      if (n) { f.vel.multiplyScalar(0.1); f.endAction(); }
+    }, onEnd: () => { f.vel.multiplyScalar(0.25); } });
+  },
+  sky(f) {
+    const g = f.game;
+    grabAttempt(f, (ff, t) => {
+      g.sfx3("whoosh", ff.pos);
+      ff.act({ name: "skybreaker", dur: 1.55, noGrav: true, anim: (u, a) => (a.t < 0.95 ? ATK.grab(1) : ATK.throw((a.t - 0.95) / 0.6)), tick: (dt, a) => {
+        if (a.t < 0.85) { ff.vel.set(0, 62, 0); if (Math.random() < dt * 40) g.fx.burst({ pos: ff.pos, n: 2, cell: "trace", color: 0xff5060, dir: new THREE.Vector3(0, -1, 0), spread: 0.1, speed: [10, 20], size: [3, 1], life: [0.2, 0.3], bright: 1.6 }); }
+        else ff.vel.multiplyScalar(0.85);
+      }, ev: [[1.12, (fx) => {
+        const t2 = release(fx, fx.fwd(V()).multiplyScalar(8).setY(-120), 9);
+        if (t2) { t2.tumble = true; t2.slamDmg = true; g.fx.flip("bighit", t2.chestV(V()), { size: 11, tint: 0xff4050 }); g.fx.shake = 0.8; }
+        g.sfx3("heavy", fx.pos);
+      }]], onEnd: () => { if (ff.grabbing) release(ff, V().set(0, -40, 0), 4); if (!ff.flying) ff.vel.y = -5; } });
+    });
+  },
+  clap(f) {
+    const g = f.game;
+    f.aimAtTarget(26);
+    f.act({ name: "clap", dur: 0.75, anim: (t) => ATK.clap(t * 1.3), ev: [[0.38, (ff) => {
+      const fw = ff.fwd(V()), p = ff.front(3, 3);
+      g.sfx3("clap", p); g.fx.shake = 1; g.fx.distort = 0.9; g.fx.flash = 0.35; g.fx.flashColor = "#fff";
+      g.fx.flip("chords", ff.front(9, 3), { size: 16, tint: 0xd8f0ff, bright: 1.3, rot: 0 });
+      g.fx.ring(p, { color: 0xffffff, r1: 14, normal: fw, dur: 0.4 }); g.fx.ring(ff.front(8, 3), { color: 0xbfe6ff, r1: 18, normal: fw, dur: 0.55 });
+      for (let k = 0; k < 5; k++) g.fx.bolt(p, ff.front(16 + Math.random() * 10, 3).addScaledVector(ff.right(V()), rand(-8, 8)).setY(ff.pos.y + rand(1, 6)), { color: 0xcfe8ff, dur: 0.22 });
+      g.fx.burst({ pos: ff.front(4, 0.5), n: 30, cell: "smoke", alpha: true, color: 0xb0b0c8, color2: 0x404058, dir: fw, spread: 0.5, speed: [15, 40], size: [3, 7], life: [0.5, 1.0], a0: 0.6 });
+      g.fx.light(p, 0xbfe6ff, 100, 0.3, 50);
+      for (const e of ff.enemies()) {
+        _a.subVectors(e.pos, ff.pos); const d = _a.length(); _a.y = 0; _a.normalize();
+        if (d < 28 && fw.dot(_a) > 0.45 && Math.abs(e.pos.y - ff.pos.y) < 10) ff.applyHit(e, { dmg: 9 * (1 - d / 60), heavy: true, guardBreak: d < 10, stun: 1.2, kb: _a.clone().multiplyScalar(52 * (1 - d / 50)).setY(14) });
+      }
+    }]] });
+  },
+  toss(f) {
+    const g = f.game;
+    grabAttempt(f, (ff) => {
+      ff.act({ name: "toss", dur: 1.05, anim: (u, a) => (a.t < 0.6 ? ATK.spin(a.t * 0.7) : ATK.throw((a.t - 0.6) / 0.45)), tick: (dt, a) => { ff.vel.x *= 0.8; ff.vel.z *= 0.8; if (a.t < 0.6) ff.yaw += dt * 18; }, ev: [[0.6, (fx) => {
+        const tgt = fx.nearestEnemy(400, -2, fx.pos);
+        fx.aimAtTarget(10);
+        const t2 = release(fx, fx.fwd(V()).multiplyScalar(150).setY(38), 10);
+        if (t2) { g.fx.flip("explosion2", t2.chestV(V()), { size: 9 }); g.fx.ring(t2.chestV(V()), { color: 0xffd0a0, r1: 12, normal: fx.fwd(V()) }); g.fx.shake = 0.7; g.sfx3("boom", fx.pos); }
+      }]] });
+    });
+  },
+  // ------------------------- BRAWLER -------------------------
+  rush(f) {
+    const g = f.game, set = () => new Set();
+    f.aimAtTarget(10);
+    const ev = [];
+    for (let k = 0; k < 11; k++) ev.push([0.06 + k * 0.075, (ff) => { ff.hitSphere(ff.front(2.8), 2.2, { dmg: 1.3, stun: 0.45, kb: ff.fwd(V()).multiplyScalar(3), magnet: true, sound: "hit" }, set()); g.fx.burst({ pos: ff.front(2.5), n: 2, cell: "trace", color: 0x9fefff, dir: ff.fwd(V()), spread: 0.3, speed: [4, 10], size: [2, 0.4], life: [0.1, 0.2], bright: 1.6 }); }]);
+    ev.push([0.95, (ff) => ff.hitSphere(ff.front(2.8), 2.4, { dmg: 6, heavy: true, stun: 1, kb: kbFrom(ff, 40, 20) }, set())]);
+    f.act({ name: "rush", dur: 1.15, anim: (t, a) => (a.t < 0.9 ? ATK.barrage(a.t) : ATK.hook((a.t - 0.9) / 0.25, 1)), tick: (dt, a) => { const e = f.nearestEnemy(4, 0.4); const s = e && e.pos.distanceTo(f.pos) < 3 ? 0 : 6; f.fwd(_a); f.vel.x = _a.x * s; f.vel.z = _a.z * s; }, ev });
+    g.sfx3("swing", f.pos);
+  },
+  upper(f) {
+    const g = f.game;
+    f.aimAtTarget(10);
+    f.act({ name: "upper", dur: 0.6, anim: (t) => ATK.uppercut(t * 1.1), tick: (dt, a) => { if (a.t < 0.25) { f.fwd(_a); f.vel.x = _a.x * 16; f.vel.z = _a.z * 16; } }, ev: [[0.25, (ff) => {
+      const n = ff.hitSphere(ff.front(2.6), 2.5, { dmg: 8, heavy: true, stun: 1.2, kb: kbFrom(ff, 3, 54), fx: (p) => { g.fx.flip("wheel", p, { size: 7, tint: 0x9fefff, bright: 1.1 }); g.fx.ring(p, { color: 0x9fefff, r1: 6 }); } }, new Set());
+      if (n) { ff.vel.y = 44; ff.grounded = false; }
+    }]] });
+    g.sfx3("swing", f.pos);
+  },
+  charge(f) {
+    const g = f.game, set = new Set();
+    f.aimAtTarget(18);
+    g.sfx3("dash", f.pos);
+    f.act({ name: "charge", dur: 0.62, anim: (t) => ATK.charge(t), tick: (dt, a) => {
+      f.fwd(_a); f.vel.x = _a.x * 58; f.vel.z = _a.z * 58;
+      if (Math.random() < dt * 30) g.fx.burst({ pos: f.pos, n: 2, cell: "smoke", alpha: true, color: 0x9a94b0, speed: [1, 4], size: [1.5, 3], life: [0.3, 0.5], a0: 0.5 });
+      if (f.hitSphere(f.front(2), 2.4, { dmg: 9, heavy: true, guardBreak: true, stun: 1, kb: kbFrom(f, 50, 12), fx: (p) => g.fx.flip("explosion", p, { size: 7, tint: 0x9fefff }) }, set)) { f.vel.multiplyScalar(0.2); f.endAction(); }
+    }, onEnd: () => f.vel.multiplyScalar(0.2) });
+  },
+  counter(f) {
+    const g = f.game;
+    f.counterT = 1.0;
+    g.fx.flip("shield", f.chestV(V()), { size: 5, tint: 0x9fefff, dur: 1, loop: true, life: 0.9, follow: f, off: new THREE.Vector3(0, 2.9, 0) });
+    f.act({ name: "counterStance", dur: 1.0, anim: (t) => ATK.counter(t), onEnd: () => { f.counterT = 0; } });
+  },
+  // ------------------------- BERSERKER -------------------------
+  slam(f) {
+    const g = f.game;
+    const tgt = f.nearestEnemy(30, 0.2) || f.aimAtTarget(30);
+    let vx, vz; const T = 0.9;
+    if (tgt) { f.faceTo(tgt.pos); vx = (tgt.pos.x - f.pos.x) / T; vz = (tgt.pos.z - f.pos.z) / T; const s = Math.hypot(vx, vz); if (s > 40) { vx *= 40 / s; vz *= 40 / s; } }
+    else { f.fwd(_a); vx = _a.x * 22; vz = _a.z * 22; }
+    f.vel.set(vx, 46, vz); f.grounded = false; f.pos.y += 0.2;
+    const y0 = f.pos.y;
+    g.sfx3("jump", f.pos);
+    f.act({ name: "slam", dur: 2.2, lockMove: true, anim: (t, a) => (f.vel.y > 0 ? POSE.air(f.vel.y) : ATK.slamDown(0.45)), tick: (dt, a) => {
+      if (a.t > 0.12 && f.grounded) {
+        const fall = Math.max(0, a.peak - f.pos.y), size = clamp(7 + fall * 0.25, 7, 16), p = f.pos.clone();
+        g.fx.crater(p, size, { color: 0xff5ab8 }); g.fx.flip("explosion", p.clone().setY(p.y + 2), { size: size * 0.9, tint: 0xff80c0 }); g.sfx3("crater", p); g.fx.shake = 1;
+        for (const e of f.enemies()) { _a.subVectors(e.pos, p); const d = _a.length(); if (d < size * 0.9) { _a.y = 0; _a.normalize(); f.applyHit(e, { dmg: 11 + fall * 0.1, heavy: true, stun: 1, kb: _a.clone().multiplyScalar(34).setY(20) }); } }
+        f.endAction();
+      }
+      a.peak = Math.max(a.peak || y0, f.pos.y);
+      if (f.vel.y < 0) f.vel.y -= 60 * dt;
+    }, ev: [] });
+  },
+  spin(f) {
+    const g = f.game;
+    const ev = [];
+    for (let k = 0; k < 6; k++) ev.push([0.08 + k * 0.14, (ff) => { for (const e of ff.enemies()) { const d = e.pos.distanceTo(ff.pos); if (d < 5.2) { _a.subVectors(e.pos, ff.pos).setY(0).normalize(); ff.applyHit(e, { dmg: 2, stun: 0.45, kb: _a.clone().multiplyScalar(3).setY(2) }); } } }]);
+    ev.push([0.95, (ff) => { for (const e of ff.enemies()) { const d = e.pos.distanceTo(ff.pos); if (d < 6) { _a.subVectors(e.pos, ff.pos).setY(0).normalize(); ff.applyHit(e, { dmg: 5, heavy: true, stun: 0.9, kb: _a.clone().multiplyScalar(38).setY(12) }); } } }]);
+    g.fx.flip("wheel", f.pos.clone().setY(f.pos.y + 2.6), { size: 12, tint: 0xff5ab8, bright: 1, flat: UP, dur: 1, follow: f, off: new THREE.Vector3(0, 2.6, 0) });
+    g.sfx3("whoosh", f.pos);
+    f.act({ name: "spin", dur: 1.05, lockMove: false, moveMul: 0.55, anim: (t) => ATK.spin(t), ev });
+  },
+  frenzy(f) {
+    const g = f.game;
+    grabAttempt(f, (ff) => {
+      const ev = [];
+      for (let k = 0; k < 6; k++) ev.push([0.1 + k * 0.17, (fx) => { const t = fx.grabbing; if (!t) return; fx.applyHit(t, { dmg: 2.5, stun: 9, unblockable: true }); t.grabbedBy = fx; }]);
+      ev.push([1.2, (fx) => { const t2 = release(fx, kbFrom(fx, 62, 22), 6); if (t2) { g.fx.flip("explosion2", t2.chestV(V()), { size: 9, tint: 0xff80c0 }); g.fx.shake = 0.7; } }]);
+      ff.act({ name: "frenzy", dur: 1.45, anim: (u, a) => (a.t < 1.15 ? ATK.barrage(a.t * 0.8) : ATK.throw((a.t - 1.15) / 0.3)), ev });
+    });
+  },
+  roar(f) {
+    const g = f.game;
+    g.sfx3("roar", f.pos);
+    f.act({ name: "roar", dur: 0.95, anim: (t) => ATK.roar(t), ev: [[0.15, (ff) => {
+      const p = ff.pos.clone();
+      for (let k = 0; k < 3; k++) setTimeout(() => g.fx.ring(p.clone().setY(p.y + 0.4 + k * 1.2), { color: 0xff5ab8, r1: 12 + k * 4, width: 0.06, bright: 1, dur: 0.5 }), k * 110);
+      g.fx.flip("tentacles", p.clone().setY(p.y + 3), { size: 10, tint: 0xff80c0, bright: 1.3, dur: 0.9 });
+      g.fx.shake = 0.9; g.fx.distort = 0.7;
+      ff.dmgBuff = 6;
+      for (const e of ff.enemies()) { const d = e.pos.distanceTo(p); if (d < 15) { _a.subVectors(e.pos, p).setY(0).normalize(); ff.applyHit(e, { dmg: 4, stun: 1.5, unblockable: true, kb: _a.clone().multiplyScalar(12).setY(3) }); } }
+    }]] });
+  },
+  // ------------------------- SHADOW -------------------------
+  step(f) {
+    const g = f.game;
+    const t = f.nearestEnemy(32);
+    const from = f.pos.clone();
+    g.fx.flip("puff", f.chestV(V()), { size: 5, tint: 0xb090ff, normal: true, bright: 1 }); g.fx.ghost(f.av, 0x8a4bff, 0.5);
+    if (t) { t.fwd(_a); f.pos.copy(t.pos).addScaledVector(_a, -2.6); f.pos.y = Math.max(g.world.height(f.pos.x, f.pos.z), t.pos.y); f.faceTo(t.pos); }
+    else { f.fwd(_a); f.pos.addScaledVector(_a, 14); f.pos.y = Math.max(f.pos.y, g.world.height(f.pos.x, f.pos.z)); }
+    g.fx.flip("puff", f.chestV(V()), { size: 5, tint: 0xb090ff, normal: true, bright: 1 });
+    g.fx.bolt(from.setY(from.y + 2.9), f.chestV(V()), { color: 0xa070ff, width: 0.15, dur: 0.2 });
+    g.sfx3("teleport", f.pos);
+    f.vel.set(0, 0, 0);
+    f.act({ name: "step", dur: 0.5, noGrav: !f.grounded, anim: (u) => ATK.kick(u * 1.1), ev: [[0.16, (ff) => {
+      ff.hitSphere(ff.front(2.6), 2.6, { dmg: 9, heavy: true, stun: 1, kb: kbFrom(ff, 40, 14), fx: (p) => g.fx.flip("smallhit", p, { size: 8, tint: 0xb090ff }) }, new Set());
+    }]] });
+  },
+  phantom(f) {
+    const g = f.game;
+    f.aimAtTarget(30);
+    const start = f.pos.clone(), dir = f.fwd(V()), hits = new Set();
+    g.sfx3("dash", f.pos);
+    f.invuln = 0.4;
+    f.act({ name: "phantom", dur: 0.8, noGrav: true, anim: (u, a) => (a.t < 0.3 ? POSE.dash({ x: 0, z: 1 }) : ATK.point()), tick: (dt, a) => {
+      if (a.t < 0.3) {
+        f.vel.copy(dir).multiplyScalar(130);
+        if (Math.random() < dt * 60) g.fx.ghost(f.av, 0x8a4bff, 0.5);
+        f.hitSphere(f.chestV(V()), 2.8, { dmg: 3, stun: 1.2, kb: V().set(0, 4, 0) }, hits);
+      } else f.vel.multiplyScalar(0.7);
+    }, ev: [[0.45, (ff) => {
+      g.sfx3("zap", ff.pos);
+      for (const e of hits) {
+        if (e.ko) continue;
+        const p = e.chestV(V());
+        for (let k = 0; k < 3; k++) g.fx.burst({ pos: p, n: 3, cell: "slash", color: 0xc0a0ff, speed: [0, 1], size: [5, 4], life: [0.15, 0.25], bright: 2, spin: 0 });
+        g.fx.flip("smallhit", p, { size: 7, tint: 0xa070ff });
+        ff.applyHit(e, { dmg: 6, heavy: true, stun: 0.9, unblockable: true, kb: dir.clone().multiplyScalar(26).setY(16) });
+      }
+    }]] });
+  },
+  snare(f) {
+    const g = f.game;
+    f.aimAtTarget(30);
+    f.act({ name: "snare", dur: 0.45, anim: (u) => ATK.throw(u * 1.2), ev: [[0.2, (ff) => {
+      g.sfx3("vortex", ff.pos);
+      const p = ff.front(2.5, 2.8), dir = ff.fwd(V());
+      if (ff.flying && ff.in.aim) dir.copy(ff.in.aim).normalize();
+      const vis = g.fx.flip("vortex", p, { size: 5, tint: 0xb090ff, bright: 1.3, loop: true, dur: 0.8, life: 99 });
+      const proj = { t: 0, state: 0, p: p.clone(), hold: 0, tick: 0 };
+      g.projectiles.push((dt) => {
+        proj.t += dt;
+        if (proj.state === 0) {
+          proj.p.addScaledVector(dir, 34 * dt);
+          const gy = g.world.height(proj.p.x, proj.p.z) + 1.5; if (proj.p.y < gy) proj.p.y = gy;
+          let near = false; for (const e of ff.enemies()) if (e.chestV(_a).distanceTo(proj.p) < 4) near = true;
+          if (near || proj.t > 1.1) { proj.state = 1; proj.t = 0; vis.mat.uniforms.uScale.value.set(11, 11); }
+        } else if (proj.state === 1) {
+          proj.tick -= dt;
+          for (const e of ff.enemies()) { _a.subVectors(proj.p, e.chestV(_b)); const d = _a.length(); if (d < 12 && !e.grabbedBy) { e.vel.addScaledVector(_a.normalize(), 90 * dt); e.vel.multiplyScalar(0.9); e.stun = Math.max(e.stun, 0.3); if (proj.tick <= 0 && d < 5) { e.takeRaw(1 * ff.dmgMult(), ff); e.lastHitBy = ff; } } }
+          if (proj.tick <= 0) proj.tick = 0.2;
+          g.fx.burst({ pos: proj.p, n: 2, cell: "twirl", color: 0x8a4bff, radius: 3, speed: [0, 1], size: [3, 0.5], life: [0.2, 0.4], bright: 1.6 });
+          if (proj.t > 1.3) {
+            g.fx.flip("explosion2", proj.p, { size: 12, tint: 0xb090ff }); g.fx.ring(proj.p, { color: 0xb090ff, r1: 12 }); g.fx.shake = 0.6; g.sfx3("boom", proj.p);
+            for (const e of ff.enemies()) { _a.subVectors(e.chestV(_b), proj.p); const d = _a.length(); if (d < 7) ff.applyHit(e, { dmg: 7, heavy: true, stun: 1, unblockable: true, kb: _a.normalize().multiplyScalar(30).setY(16) }); }
+            vis.life = 0.01; vis.t = 99; return false;
+          }
+        }
+        vis.mesh.position.copy(proj.p);
+        return true;
+      });
+    }]] });
+  },
+  veil(f) {
+    const g = f.game;
+    g.fx.flip("puff", f.chestV(V()), { size: 6, tint: 0x8060c0, normal: true });
+    g.fx.flip("constel", f.chestV(V()), { size: 7, tint: 0xa070ff });
+    g.fx.burst({ pos: f.chestV(V()), n: 26, cell: "smoke", alpha: true, color: 0x2a1a44, speed: [3, 10], size: [3, 6], life: [0.6, 1.2], a0: 0.8 });
+    g.sfx3("teleport", f.pos);
+    f.invisible = 3; f.critNext = true; f.av.root.visible = false;
+    if (f.isPlayer) g.ui.toast("Invisible — next hit is a critical");
+    return true;
+  },
+};
+
+// ======================================================================
+// Ultimates (used while awakened, key G again)
+// ======================================================================
+const ULT = {
+  powerhouse(f) {
+    const g = f.game; let target = null, aimP = null;
+    f.invuln = 3.2; f.superArmor = 3.2;
+    g.sfx3("whoosh", f.pos);
+    if (f.isPlayer) g.ui.toast("SKYFALL DROP", f.S.color, 1.5);
+    f.act({ name: "skyfall", dur: 3.4, noGrav: true, anim: (u, a) => (a.t < 0.9 ? POSE.fly(a.t) : a.t < 1.35 ? POSE.hover(a.t) : ATK.meteor(0)), tick: (dt, a) => {
+      if (a.t < 0.9) { f.vel.set(0, 95, 0); g.fx.burst({ pos: f.pos, n: 2, cell: "flame", color: 0xff2030, color2: 0xffb030, speed: [0, 4], size: [4, 0.6], life: [0.2, 0.35], bright: 1.8 }); }
+      else if (a.t < 1.35) {
+        f.vel.multiplyScalar(0.8);
+        if (!aimP) { target = f.nearestEnemy(90); aimP = target ? target.pos.clone() : f.front(30, 0); aimP.y = g.world.height(aimP.x, aimP.z); }
+        f.faceTo(aimP);
+        g.fx.burst({ pos: f.chestV(V()), n: 3, cell: "magic", color: 0xff3040, radius: 3, speed: [-8, -3], size: [2, 0.3], life: [0.2, 0.3], bright: 2 });
+      } else {
+        if (target && !target.ko) { aimP.x += (target.pos.x - aimP.x) * dt * 2; aimP.z += (target.pos.z - aimP.z) * dt * 2; aimP.y = g.world.height(aimP.x, aimP.z); }
+        _a.subVectors(aimP, f.pos).normalize(); f.vel.copy(_a).multiplyScalar(170);
+        f.yaw = Math.atan2(_a.x, _a.z);
+        if (Math.random() < dt * 80) g.fx.burst({ pos: f.chestV(_c), n: 3, cell: "flame", color: 0xff2030, color2: 0xffd040, speed: [0, 4], size: [5, 1], life: [0.2, 0.4], bright: 1.8 });
+        if (f.pos.y - g.world.height(f.pos.x, f.pos.z) < 2.5 || f.pos.distanceTo(aimP) < 3) {
+          const p = f.pos.clone(); p.y = g.world.height(p.x, p.z);
+          g.fx.crater(p, 26, { color: 0xff3040, stay: 14 });
+          g.fx.flip("explosion", p.clone().setY(p.y + 6), { size: 30, bright: 1.3 });
+          g.fx.flip("explosion2", p.clone().setY(p.y + 3), { size: 22, tint: 0xff6040 });
+          g.fx.flip("magma", p.clone().setY(p.y + 4), { size: 26, bright: 1.2 });
+          g.fx.kaboom(p.clone().setY(p.y + 12), 16);
+          for (let k = 0; k < 3; k++) setTimeout(() => g.fx.ring(p.clone().setY(p.y + 0.5), { color: 0xff5040, r1: 30 + k * 12, dur: 0.8 }), k * 120);
+          g.fx.shake = 1.6; g.fx.distort = 1.4; g.fx.flash = 0.9; g.fx.flashColor = "#ffb0a0"; g.fx.light(p.clone().setY(p.y + 5), 0xff4030, 300, 1.2, 120);
+          g.sfx3("boom", p); g.sfx3("crater", p);
+          for (const e of f.enemies()) { _b.subVectors(e.pos, p); const d = _b.length(); if (d < 26) { _b.y = 0; _b.normalize(); f.applyHit(e, { dmg: 30 * (1 - d / 40), heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.5, kb: _b.clone().multiplyScalar(70 * (1 - d / 40)).setY(34) }); } }
+          f.vel.set(0, 18, 0); f.endAction();
+        }
+      }
+    } });
+  },
+  brawler(f) {
+    const g = f.game;
+    const t = f.nearestEnemy(14);
+    if (!t) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("Get closer to someone first"); return; }
+    if (f.isPlayer) g.ui.toast("FINAL ROUND", f.S.color, 1.5);
+    f.invuln = 2.8; t.stun = 3; t.action = null; t.blocking = false;
+    const ev = [];
+    for (let k = 0; k < 12; k++) ev.push([0.1 + k * 0.17, (ff) => {
+      if (t.ko) return;
+      const ang = k * 2.1 + rand(-0.4, 0.4);
+      g.fx.ghost(ff.av, 0x2fd8ff, 0.3);
+      ff.pos.set(t.pos.x + Math.sin(ang) * 2.6, t.pos.y, t.pos.z + Math.cos(ang) * 2.6); ff.faceTo(t.pos);
+      t.pos.y = Math.max(t.pos.y, g.world.height(t.pos.x, t.pos.z) + 1.5 + k * 0.3); t.vel.set(0, 0, 0);
+      ff.applyHit(t, { dmg: 2.2, stun: 3, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.5, 0), sound: k % 3 ? "hit" : "heavy" });
+      g.fx.flip(k % 2 ? "impact" : "smallhit", t.chestV(V()), { size: 6, tint: 0x9fefff });
+    }]);
+    ev.push([2.2, (ff) => { if (!t.ko) { ff.faceTo(t.pos); ff.applyHit(t, { dmg: 12, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.2, kb: kbFrom(ff, 10, 70), fx: (p) => { g.fx.flip("explosion2", p, { size: 14, tint: 0x9fefff }); g.fx.kaboom(p.clone().setY(p.y + 4), 10); g.fx.shake = 1.3; g.fx.flash = 0.6; g.fx.distort = 1; } }); } }]);
+    f.act({ name: "finalround", dur: 2.6, noGrav: true, anim: (u, a) => (a.t < 2.1 ? ((a.fired % 3 === 0) ? ATK.hook((a.t * 6) % 1, 1) : (a.fired % 3 === 1) ? ATK.kick((a.t * 6) % 1) : ATK.jab((a.t * 6) % 1, -1)) : ATK.uppercut((a.t - 2.1) / 0.4)), tick: () => { f.vel.set(0, 0, 0); if (!t.ko) t.vel.set(0, 0, 0); }, ev });
+  },
+  berserker(f) {
+    const g = f.game;
+    if (f.isPlayer) g.ui.toast("CATACLYSM", f.S.color, 1.5);
+    f.superArmor = 4; f.invuln = 0.5;
+    let n = 0;
+    const leap = () => {
+      if (f.ko) return;
+      const big = n === 5, tgt = f.nearestEnemy(40);
+      let vx = 0, vz = 0; const T = big ? 1.1 : 0.6;
+      if (tgt) { vx = (tgt.pos.x - f.pos.x) / T; vz = (tgt.pos.z - f.pos.z) / T; f.faceTo(tgt.pos); const s = Math.hypot(vx, vz); if (s > 60) { vx *= 60 / s; vz *= 60 / s; } }
+      f.vel.set(vx, big ? 60 : 32, vz); f.grounded = false; f.pos.y += 0.2;
+      f.act({ name: "cata", dur: 2.5, anim: () => (f.vel.y > 0 ? POSE.air(f.vel.y) : ATK.slamDown(0.45)), tick: (dt, a) => {
+        if (f.vel.y < 0) f.vel.y -= 70 * dt;
+        if (a.t > 0.1 && f.grounded) {
+          const p = f.pos.clone(), R = big ? 17 : 9;
+          g.fx.crater(p, big ? 20 : 9, { color: 0xff3fa4 }); g.fx.flip("explosion", p.clone().setY(p.y + 2), { size: R, tint: 0xff80c0 });
+          if (big) { g.fx.kaboom(p.clone().setY(p.y + 9), 13); g.fx.flash = 0.6; g.fx.flashColor = "#ffb0e0"; g.fx.distort = 1.2; g.fx.flip("magma", p.clone().setY(p.y + 3), { size: 20, tint: 0xff80c0 }); }
+          g.fx.shake = big ? 1.5 : 0.8; g.sfx3(big ? "boom" : "crater", p);
+          for (const e of f.enemies()) { _a.subVectors(e.pos, p); const d = _a.length(); if (d < R) { _a.y = 0; _a.normalize(); f.applyHit(e, { dmg: big ? 14 : 7, heavy: true, unblockable: big, ignoreInvuln: true, stun: 1, kb: _a.clone().multiplyScalar(big ? 52 : 22).setY(big ? 30 : 14) }); } }
+          n++; f.endAction(); if (n <= 5) setTimeout(leap, 60);
+        }
+      } });
+    };
+    leap();
+  },
+  shadow(f) {
+    const g = f.game;
+    const targets = f.enemies().filter((e) => e.pos.distanceTo(f.pos) < 26);
+    if (!targets.length) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("No one close enough"); return; }
+    if (f.isPlayer) g.ui.toast("THOUSAND CUTS", f.S.color, 1.5);
+    g.mood = -1; f.invuln = 2.6; f.av.root.visible = false;
+    targets.forEach((t) => { t.stun = 2.6; t.action = null; t.blocking = false; });
+    const ev = [];
+    for (let k = 0; k < 18; k++) ev.push([0.1 + k * 0.1, (ff) => {
+      for (const t of targets) {
+        if (t.ko) continue;
+        const p = t.chestV(V()), a = Math.random() * 6.28;
+        g.fx.burst({ pos: p, n: 2, cell: "slash", color: 0xc0a0ff, speed: [0, 1], size: [6, 5], life: [0.12, 0.2], bright: 2.2, spin: 0 });
+        g.fx.bolt(p.clone().add(V().set(Math.cos(a) * 5, rand(-2, 3), Math.sin(a) * 5)), p.clone().add(V().set(-Math.cos(a) * 5, rand(-2, 3), -Math.sin(a) * 5)), { color: 0xd0b0ff, width: 0.12, segs: 3, jag: 0.2, dur: 0.12 });
+        t.vel.set(0, 0, 0);
+        ff.applyHit(t, { dmg: 1.4, stun: 2.5, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.6, 0), sound: "zap" });
+      }
+    }]);
+    ev.push([2.0, (ff) => {
+      g.mood = 0; ff.av.root.visible = true;
+      for (const t of targets) if (!t.ko) { _a.subVectors(t.pos, ff.pos).setY(0).normalize(); ff.applyHit(t, { dmg: 10, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1, kb: _a.clone().multiplyScalar(30).setY(40), fx: (p) => g.fx.flip("explosion2", p, { size: 10, tint: 0xa070ff }) }); }
+      g.fx.flash = 0.5; g.fx.flashColor = "#d0b0ff"; g.fx.shake = 1.1;
+    }]);
+    f.act({ name: "cuts", dur: 2.3, noGrav: true, anim: () => ATK.point(), tick: () => f.vel.set(0, 0, 0), ev, onEnd: () => { g.mood = 0; f.av.root.visible = f.invisible <= 0; } });
+  },
+};

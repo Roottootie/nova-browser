@@ -1,0 +1,100 @@
+// Neon Battlegrounds — static data: fighting styles, graphics presets, avatar options.
+
+export const GRAPHICS = {
+  low:    { label: "Low",    map: "map_low",    scale: 0.7,  bloom: false, shadows: 0,    particles: 0.4, fog: 260, aa: false, light: false, distort: false, stars: 400 },
+  medium: { label: "Medium", map: "map_medium", scale: 1.0,  bloom: true,  shadows: 0,    particles: 0.7, fog: 420, aa: false, light: false, distort: false, stars: 900 },
+  high:   { label: "High",   map: "map_high",   scale: 1.25, bloom: true,  shadows: 1024, particles: 1.0, fog: 620, aa: true,  light: true,  distort: false, stars: 1500 },
+  ultra:  { label: "Ultra",  map: "map_high",   scale: 2.0,  bloom: true,  shadows: 2048, particles: 1.4, fog: 800, aa: true,  light: true,  distort: true,  stars: 2500 },
+};
+
+// key names shown in the HUD for moves 1-4
+export const STYLES = {
+  powerhouse: {
+    name: "Powerhouse", color: "#ff3b4e", glow: 0xff2b3e, tag: "Raw strength. Flies. Hits like a falling star.",
+    passive: "Double-tap Space to fly. Space / Ctrl to rise and sink. Every big hit craters the ground.",
+    moves: [
+      { id: "meteor",  name: "Meteor Punch",  cd: 7,  desc: "Rocket forward and punch through anything. Huge knockback, craters walls." },
+      { id: "sky",     name: "Skybreaker",    cd: 12, desc: "Grab, carry them into the sky, then spike them into the ground." },
+      { id: "clap",    name: "Thunderclap",   cd: 9,  desc: "A clap so hard it sends a shockwave cone in front of you." },
+      { id: "toss",    name: "Planet Toss",   cd: 14, desc: "Grab and throw them clean across the map." },
+    ],
+    awaken: { name: "Unbound", ult: "Skyfall Drop", desc: "Red aura, faster flight, +30% damage. Ult: fly up and dive into a map-shaking crater." },
+  },
+  brawler: {
+    name: "Brawler", color: "#2fd8ff", glow: 0x2fd8ff, tag: "Fast hands, clean combos, never backs down.",
+    passive: "M1 combos are faster and the 4th hit always breaks guard.",
+    moves: [
+      { id: "rush",    name: "Rush Combo",      cd: 7,  desc: "A blur of punches, ending with a launcher hook." },
+      { id: "upper",   name: "Rising Uppercut", cd: 8,  desc: "Launch them straight up and jump after them." },
+      { id: "charge",  name: "Shoulder Charge", cd: 9,  desc: "Tackle forward. Breaks blocks and carries them." },
+      { id: "counter", name: "Counter Stance",  cd: 11, desc: "Brace for 1 second. If they hit you, you hit back twice as hard." },
+    ],
+    awaken: { name: "Second Wind", ult: "Final Round", desc: "Heal 25, faster attacks. Ult: an unstoppable 12-hit finisher." },
+  },
+  berserker: {
+    name: "Berserker", color: "#ff5ab8", glow: 0xff3fa4, tag: "Gets scarier the more you hurt them.",
+    passive: "Deals more damage the lower your health is (up to +50%).",
+    moves: [
+      { id: "slam",    name: "Rampage Slam", cd: 8,  desc: "Leap high and smash the ground. Bigger crater from higher up." },
+      { id: "spin",    name: "Savage Spin",  cd: 8,  desc: "Spin like a blender, hitting everyone around you." },
+      { id: "frenzy",  name: "Frenzy Grab",  cd: 12, desc: "Grab, pummel, then hurl them away." },
+      { id: "roar",    name: "War Cry",      cd: 14, desc: "Roar that stuns nearby fighters and boosts your damage." },
+    ],
+    awaken: { name: "Unchained", ult: "Cataclysm", desc: "Hits heal you and M1s can't stagger you. Ult: five slams in a row." },
+  },
+  shadow: {
+    name: "Shadow", color: "#a26bff", glow: 0x8a4bff, tag: "Now you see me. Now you're on the ground.",
+    passive: "Dashes are longer and leave an afterimage.",
+    moves: [
+      { id: "step",    name: "Shadow Step",      cd: 6,  desc: "Teleport behind the nearest enemy and kick." },
+      { id: "phantom", name: "Phantom Barrage",  cd: 10, desc: "Afterimages slash through everyone in a line." },
+      { id: "snare",   name: "Void Snare",       cd: 10, desc: "Throw a vortex that pulls enemies in, then bursts." },
+      { id: "veil",    name: "Night Veil",       cd: 13, desc: "Go invisible for 3 seconds. Your next hit is a critical." },
+    ],
+    awaken: { name: "Eclipse", ult: "Thousand Cuts", desc: "Shadow clones copy your M1s. Ult: slash everyone near you from every angle." },
+  },
+};
+export const STYLE_IDS = Object.keys(STYLES);
+
+export const AV = {
+  skins: ["#ffd7b5", "#f1c27d", "#e0ac69", "#c68642", "#a5694f", "#8d5524", "#5c3a21", "#3b2219", "#f4e04d", "#9ad3ff", "#b3f2c2", "#d9b8ff"],
+  colors: ["#ff3b4e", "#ff8a2b", "#ffd23b", "#47e06e", "#2fd8ff", "#3b6bff", "#a26bff", "#ff5ab8", "#ffffff", "#9aa3b5", "#3a3f4d", "#14161c", "#7a4a2b", "#1e7a4a", "#1d2f6e", "#6e1d2f"],
+  faces: ["smile", "grin", "focus", "shades", "angry", "happy", "smirk", "visor"],
+  hairs: ["none", "spiky", "buzz", "long", "ponytail", "mohawk", "puff", "cap", "beanie"],
+  shirts: ["tee", "stripe", "split", "hoodie", "jacket", "tank", "gi"],
+  accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles"],
+  builds: ["classic", "slim", "buff"],
+};
+
+export const DEFAULT_AVATAR = {
+  name: "", build: "classic", skin: "#f1c27d", face: "focus", hair: "spiky", hairColor: "#14161c",
+  shirt: "hoodie", shirtColor: "#3b6bff", shirt2: "#ffffff", pants: "#14161c", shoes: "#ffffff",
+  acc: "scarf", accColor: "#ff3b4e", neon: "#2fd8ff",
+};
+
+export function randomAvatar(seed) {
+  let s = seed >>> 0 || (Math.random() * 1e9) >>> 0;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const p = (a) => a[Math.floor(r() * a.length)];
+  return {
+    name: "", build: p(AV.builds), skin: p(AV.skins.slice(0, 8)), face: p(AV.faces), hair: p(AV.hairs), hairColor: p(AV.colors),
+    shirt: p(AV.shirts), shirtColor: p(AV.colors), shirt2: p(AV.colors), pants: p(AV.colors), shoes: p(AV.colors),
+    acc: p(AV.accs), accColor: p(AV.colors), neon: p(AV.colors.slice(0, 8)),
+  };
+}
+
+export const BOT_NAMES = ["Vex", "Kairo", "Juno", "Rook", "Mika", "Dax", "Nova", "Zed", "Lumi", "Bolt", "Ash", "Kit", "Rex", "Ivy", "Orin", "Pax", "Sora", "Tav"];
+
+export const DIFFICULTY = {
+  easy:   { react: 0.55, block: 0.15, aggro: 0.45, moves: 0.25, dmg: 0.7, dash: 0.1 },
+  normal: { react: 0.32, block: 0.35, aggro: 0.7,  moves: 0.55, dmg: 0.9, dash: 0.25 },
+  hard:   { react: 0.16, block: 0.6,  aggro: 0.9,  moves: 0.85, dmg: 1.0, dash: 0.45 },
+};
+
+export const CREDITS = [
+  ["Map: “Bloom Light and Mountain”", "by Nurfaamk Cyform — CC BY 4.0 (simplified and compressed for the graphics modes)"],
+  ["Pixel effects: VFX Free Pack", "by CodeManu — codemanu.itch.io/vfx-free-pack"],
+  ["Particles: Particle Pack", "by Kenney — kenney.nl (CC0)"],
+  ["3D engine: three.js", "MIT License"],
+  ["Avatars, fighting styles, moves, aura and sounds", "made for Nova OS"],
+];

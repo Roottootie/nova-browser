@@ -1,0 +1,230 @@
+// Neon Battlegrounds — menus, avatar creator, settings and HUD.
+import * as THREE from "three";
+import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar } from "./config.js";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const _p = new THREE.Vector3();
+
+export class UI {
+  constructor(game) {
+    this.g = game; this.cur = null; this.prev = "menu";
+    this.toastT = 0; this.dmgs = []; this.plates = new Map(); this.feedItems = [];
+    document.addEventListener("click", (e) => {
+      const go = e.target.closest("[data-go]"); if (go) { this.g.sfx.init(); this.g.sfx.play("ui"); this.nav(go.dataset.go); }
+      const st = e.target.closest("[data-start]"); if (st) { this.g.sfx.init(); this.g.startMatch(st.dataset.start); }
+    });
+    $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "quit") this.g.toMenu(); });
+    $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") this.g.startMatch(this.g.lastMode || "ffa"); if (a.dataset.a === "quit") this.g.toMenu(); });
+    $(".credits").innerHTML = CREDITS.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
+    this.buildSetup(); this.buildSettings(); this.buildAvatarEditor();
+  }
+
+  nav(id) {
+    if (id === "back") id = this.g.state === "paused" ? "pause" : "menu";
+    if (id === "training") { this.g.startMatch("training"); return; }
+    if (id === "avatar") { this.openAvatar(); return; }
+    if (id === "setup") this.buildSetup();
+    if (id === "styles") this.renderStyles($("#styles .full"), false);
+    if (id === "menu") this.refreshMe();
+    this.show(id);
+  }
+
+  show(id) {
+    for (const s of ["loading", "menu", "setup", "styles", "avatar", "settings", "controls", "credits", "pause", "end"]) $("#" + s).hidden = s !== id;
+    this.cur = id;
+  }
+  hideAll() { this.show(null); }
+
+  refreshMe() {
+    const g = this.g, s = STYLES[g.save.style];
+    $("#menu .me .sw").style.background = s.color; $("#menu .me .sw").style.boxShadow = `0 0 14px ${s.color}`;
+    $("#menu .me .nm").textContent = g.playerName();
+    $("#menu .me .st").textContent = s.name + " · " + s.tag;
+  }
+
+  renderStyles(el, mini) {
+    const g = this.g;
+    el.innerHTML = STYLE_IDS.map((id) => {
+      const s = STYLES[id];
+      return `<button class="scard ${g.save.style === id ? "sel" : ""}" data-style="${id}" style="--c:${s.color}">
+        <h3>${s.name}</h3><p>${esc(s.tag)}</p>
+        ${mini ? "" : `<ol>${s.moves.map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}<span>${esc(m.desc)}</span></li>`).join("")}</ol>
+        <div class="aw"><b>Passive:</b> ${esc(s.passive)}</div>
+        <div class="aw"><b>Awakening — ${esc(s.awaken.name)}:</b> ${esc(s.awaken.desc)}</div>`}
+      </button>`;
+    }).join("");
+    el.onclick = (e) => { const b = e.target.closest("[data-style]"); if (!b) return; g.save.style = b.dataset.style; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); };
+  }
+
+  seg(el, opts, val, on) {
+    el.innerHTML = opts.map(([v, l]) => `<button class="btn ${String(v) === String(val) ? "sel" : ""}" data-v="${v}">${esc(l)}</button>`).join("");
+    el.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; $$(".btn", el).forEach((x) => x.classList.toggle("sel", x === b)); this.g.sfx.play("ui"); on(b.dataset.v); };
+  }
+
+  buildSetup() {
+    const g = this.g, s = g.save;
+    this.renderStyles($("#setup .mini"), true);
+    this.seg($('#setup [data-k="bots"]'), [1, 2, 3, 4, 5, 7].map((n) => [n, n]), s.bots, (v) => { s.bots = +v; g.persist(); });
+    this.seg($('#setup [data-k="diff"]'), [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], s.diff, (v) => { s.diff = v; g.persist(); });
+    this.seg($('#setup [data-k="goal"]'), [5, 10, 20, 0].map((n) => [n, n || "Endless"]), s.goal, (v) => { s.goal = +v; g.persist(); });
+  }
+
+  buildSettings() {
+    const g = this.g, s = g.save;
+    const notes = { auto: "Picks the best mode for this computer, then adjusts while you play.", low: "Simplified mountains (42k triangles), no glow or shadows. Best for Chromebooks.", medium: "Medium mountains (158k triangles) with glow.", high: "The full map (525k triangles), glow, shadows and lights.", ultra: "Everything on High plus sharper rendering, more particles and shockwave distortion." };
+    const gn = $("#settings .gnote");
+    const gfxSeg = () => this.seg($('#settings [data-k="gfx"]'), [["auto", "Auto"], ...Object.entries(GRAPHICS).map(([k, v]) => [k, v.label])], s.gfx, (v) => { s.gfx = v; gn.textContent = notes[v]; g.persist(); g.applyGraphics(); });
+    gfxSeg(); gn.textContent = notes[s.gfx];
+    const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
+    yn("shake"); yn("invY"); yn("fps");
+    const rng = (k, mul) => { const el = $(`#settings [data-k="${k}"]`); el.value = Math.round(s[k] * mul); el.oninput = () => { s[k] = el.value / mul; g.persist(); g.applySettings(); }; };
+    rng("rscale", 100); rng("sens", 10000); rng("vol", 100);
+  }
+
+  // ---------------- avatar creator ----------------
+  buildAvatarEditor() {
+    const tabs = [["body", "Body"], ["face", "Face"], ["hair", "Hair"], ["shirt", "Shirt"], ["pants", "Pants & Shoes"], ["acc", "Extras"], ["neon", "Neon"]];
+    $("#avatar .tabs").innerHTML = tabs.map(([k, l]) => `<button class="btn" data-tab="${k}">${l}</button>`).join("");
+    $("#avatar .tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; this.avTab = b.dataset.tab; this.g.sfx.play("ui"); this.renderAvatarTab(); };
+    $("#avatar").addEventListener("click", (e) => {
+      const a = e.target.closest("[data-a]"); if (!a) return;
+      if (a.dataset.a === "random") { const n = this.draft.name; this.draft = randomAvatar(); this.draft.name = n; this.g.sfx.play("ui"); this.renderAvatarTab(); this.g.previewAvatar(this.draft); }
+      if (a.dataset.a === "save") { this.draft.name = $("#avatar .name").value.replace(/[^A-Za-z0-9_ .-]/g, "").slice(0, 16); this.g.save.avatar = this.draft; this.g.persist(); this.g.sfx.play("ui"); this.g.closeAvatar(); }
+      if (a.dataset.a === "cancel") { this.g.sfx.play("uiback"); this.g.closeAvatar(); }
+    });
+    $("#avatar .name").addEventListener("keydown", (e) => e.stopPropagation());
+  }
+
+  openAvatar() {
+    this.draft = JSON.parse(JSON.stringify(this.g.save.avatar));
+    $("#avatar .name").value = this.draft.name || "";
+    $("#avatar .name").placeholder = this.g.playerName();
+    this.avTab = this.avTab || "body";
+    this.renderAvatarTab();
+    this.show("avatar");
+    this.g.openAvatar(this.draft);
+  }
+
+  renderAvatarTab() {
+    const d = this.draft, el = $("#avatar .opts");
+    $$("#avatar .tabs .btn").forEach((b) => b.classList.toggle("sel", b.dataset.tab === this.avTab));
+    const sw = (key, list, label) => `<div><div class="lbl">${label}</div><div class="sws" data-key="${key}">${list.map((c) => `<button class="swb ${d[key] === c ? "sel" : ""}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join("")}<input type="color" value="${d[key]}" data-pick="${key}" title="Any colour"></div></div>`;
+    const grid = (key, list, label) => `<div><div class="lbl">${label}</div><div class="grid" data-key="${key}">${list.map((v) => `<button class="btn ${d[key] === v ? "sel" : ""}" data-v="${v}">${v}</button>`).join("")}</div></div>`;
+    let h = "";
+    switch (this.avTab) {
+      case "body": h = grid("build", AV.builds, "Build") + sw("skin", AV.skins, "Skin"); break;
+      case "face": h = grid("face", AV.faces, "Face"); break;
+      case "hair": h = grid("hair", AV.hairs, "Hair / hat") + sw("hairColor", AV.colors, "Colour"); break;
+      case "shirt": h = grid("shirt", AV.shirts, "Top") + sw("shirtColor", AV.colors, "Main colour") + sw("shirt2", AV.colors, "Second colour"); break;
+      case "pants": h = sw("pants", AV.colors, "Pants") + sw("shoes", AV.colors, "Shoes"); break;
+      case "acc": h = grid("acc", AV.accs, "Extra") + sw("accColor", AV.colors, "Colour"); break;
+      case "neon": h = sw("neon", AV.colors, "Neon trim (belt, wrists, soles)") + `<p style="color:var(--dim);font-size:12.5px;margin:0">Your neon trim glows in the dark map. Your fighting style adds its own aura when you awaken.</p>`; break;
+    }
+    el.innerHTML = h;
+    el.onclick = (e) => {
+      const c = e.target.closest("[data-c]"), v = e.target.closest("[data-v]"); const box = e.target.closest("[data-key]"); if (!box) return;
+      if (c) d[box.dataset.key] = c.dataset.c; else if (v) d[box.dataset.key] = v.dataset.v; else return;
+      this.g.sfx.play("ui"); this.renderAvatarTab(); this.g.previewAvatar(d);
+    };
+    $$("[data-pick]", el).forEach((p) => { p.oninput = () => { d[p.dataset.pick] = p.value; this.g.previewAvatar(d); }; p.onchange = () => this.renderAvatarTab(); });
+  }
+
+  // ---------------- HUD ----------------
+  setupHud(player) {
+    const s = player.S;
+    const hud = $("#hud"); hud.style.setProperty("--sc", s.color);
+    $(".moves", hud).innerHTML = s.moves.map((m, i) => `<div class="mv"><b>${i + 1}</b><span>${esc(m.name)}</span><div class="cd" hidden></div></div>`).join("");
+    this.mvEls = $$(".mv", hud).map((el) => ({ el, cd: $(".cd", el) }));
+    $(".plates", hud).innerHTML = ""; this.plates.clear();
+    $(".dmgs", hud).innerHTML = ""; this.dmgs = [];
+    $(".feed", hud).innerHTML = ""; this.feedItems = [];
+    $(".toast", hud).hidden = true; this.toastT = 0;
+    $("#touch [data-t=down]").hidden = player.style !== "powerhouse";
+  }
+
+  toast(text, color = "#fff", dur = 1.4) {
+    const el = $("#hud .toast"); el.textContent = text; el.style.setProperty("--tc", color); el.hidden = false; this.toastT = dur;
+    el.classList.toggle("small", text.length > 18);
+  }
+
+  feed(html) {
+    const el = document.createElement("div"); el.innerHTML = html; $("#hud .feed").prepend(el);
+    this.feedItems.push({ el, t: 5 });
+    while (this.feedItems.length > 6) { const x = this.feedItems.shift(); x.el.remove(); }
+  }
+
+  dmgNumber(pos, amount, color) {
+    if (!this.g.player || this.g.state !== "play") return;
+    if (this.dmgs.length > 30) { const d = this.dmgs.shift(); d.el.remove(); }
+    const el = document.createElement("div"); el.className = "dmg"; el.textContent = amount >= 10 ? Math.round(amount) : amount.toFixed(1).replace(/\.0$/, "");
+    el.style.color = color; el.style.fontSize = Math.min(34, 14 + amount * 1.2) + "px";
+    $("#hud .dmgs").appendChild(el);
+    this.dmgs.push({ el, p: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)), t: 0 });
+  }
+
+  project(v, cam, w, h) { _p.copy(v).project(cam); return _p.z < 1 ? [(_p.x * 0.5 + 0.5) * w, (-_p.y * 0.5 + 0.5) * h] : null; }
+
+  updateHud(dt) {
+    const g = this.g, P = g.player, cam = g.camera, W = innerWidth, H = innerHeight, hud = $("#hud");
+    if (!P) return;
+    // health + awakening + block
+    const hp = Math.max(0, P.hp / P.maxHp);
+    $(".hp .cur", hud).style.width = hp * 100 + "%"; $(".hp .lag", hud).style.width = hp * 100 + "%";
+    $(".hp .cur", hud).style.background = hp > 0.5 ? "linear-gradient(90deg,#47e06e,#b5ff6a)" : hp > 0.25 ? "linear-gradient(90deg,#ffb02b,#ffd23b)" : "linear-gradient(90deg,#ff3b4e,#ff7a5a)";
+    $(".hp span", hud).textContent = Math.ceil(P.hp) + " / " + P.maxHp;
+    $(".aw i", hud).style.width = P.awaken + "%";
+    const awl = $(".awl", hud), A = P.S.awaken;
+    if (P.awakened) { awl.textContent = P.ultUsed ? A.name + " · " + Math.ceil(P.awakenT) + "s" : "G — " + A.ult; awl.classList.toggle("ready", !P.ultUsed); }
+    else if (P.awaken >= 100) { awl.textContent = "G — Awaken: " + A.name; awl.classList.add("ready"); }
+    else { awl.textContent = A.name + " " + Math.floor(P.awaken) + "%"; awl.classList.remove("ready"); }
+    $(".blk i", hud).style.width = P.blockHP + "%";
+    $(".blk", hud).style.opacity = P.blockHP < 99 || P.blocking ? 1 : 0;
+    P.S.moves.forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
+    // combo
+    const cb = $(".combo", hud);
+    if (P.combo >= 2) { cb.hidden = false; cb.innerHTML = P.combo + "<small>combo</small>"; } else cb.hidden = true;
+    // toast
+    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) $(".toast", hud).hidden = true; }
+    // feed
+    for (let i = this.feedItems.length - 1; i >= 0; i--) { const f = this.feedItems[i]; f.t -= dt; if (f.t <= 0) { f.el.remove(); this.feedItems.splice(i, 1); } }
+    // scoreboard
+    if ((this._sbT = (this._sbT || 0) - dt) <= 0) {
+      this._sbT = 0.25;
+      const list = [...g.fighters].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).slice(0, 8);
+      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span>${esc(f.name)}</span><span>${f.kills} / ${f.deaths}</span></div>`).join("");
+    }
+    // name plates
+    const seen = new Set();
+    for (const f of g.fighters) {
+      if (f === P) continue;
+      seen.add(f);
+      let pl = this.plates.get(f);
+      if (!pl) { pl = document.createElement("div"); pl.className = "plate"; pl.innerHTML = `<span></span><i><em></em></i>`; $(".plates", hud).appendChild(pl); this.plates.set(f, pl); pl.firstChild.textContent = f.name; pl.firstChild.style.color = f.S.color; }
+      const d = f.pos.distanceTo(cam.position);
+      const s = !f.ko && f.invisible <= 0 && d < 140 ? this.project(_p.copy(f.pos).setY(f.pos.y + f.av.dims.height + 1), cam, W, H) : null;
+      if (!s) { pl.style.display = "none"; continue; }
+      pl.style.display = ""; pl.style.left = s[0] + "px"; pl.style.top = s[1] + "px"; pl.style.opacity = d > 80 ? 0.6 : 1;
+      pl.lastChild.firstChild.style.width = (f.hp / f.maxHp) * 100 + "%";
+    }
+    for (const [f, el] of this.plates) if (!seen.has(f)) { el.remove(); this.plates.delete(f); }
+    // damage numbers
+    for (let i = this.dmgs.length - 1; i >= 0; i--) {
+      const d = this.dmgs[i]; d.t += dt; d.p.y += dt * 3;
+      if (d.t > 0.9) { d.el.remove(); this.dmgs.splice(i, 1); continue; }
+      const s = this.project(d.p, cam, W, H);
+      if (!s) { d.el.style.display = "none"; continue; }
+      d.el.style.display = ""; d.el.style.left = s[0] + "px"; d.el.style.top = s[1] + "px"; d.el.style.opacity = d.t > 0.6 ? (0.9 - d.t) / 0.3 : 1;
+      d.el.style.transform = `translate(-50%,-50%) scale(${d.t < 0.08 ? 1.6 - d.t * 7 : 1})`;
+    }
+    // lock-on marker
+    const lk = $(".lockon", hud), T = g.lockTarget;
+    const ls = T && !T.ko ? this.project(T.chestV(_p), cam, W, H) : null;
+    lk.hidden = !ls; if (ls) { lk.style.left = ls[0] + "px"; lk.style.top = ls[1] + "px"; }
+    $(".cross", hud).hidden = !g.ctl.locked;
+    $(".hint", hud).hidden = g.ctl.locked || g.touch;
+    // low health vignette
+    $("#vig").style.boxShadow = `inset 0 0 ${hp < 0.3 ? 200 : 0}px rgba(255,0,30,${hp < 0.3 ? 0.35 + Math.sin(g.time * 6) * 0.1 : 0})`;
+  }
+}
