@@ -21,6 +21,7 @@ export class Fighter {
     this.id = FID++;
     this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.S = STYLES[this.style];
     this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy;
+    this.remote = !!o.remote; this.owner = o.owner || 0; this.idx = o.idx || 0; this.key = o.key || null; this.netBuf = []; // online
     this.av = new Avatar(o.avatar, { shadows: game.gfx.shadows > 0 });
     game.scene.add(this.av.root);
     this.color = new THREE.Color(this.S.glow);
@@ -98,7 +99,11 @@ export class Fighter {
   endAction() { const a = this.action; this.action = null; if (a && a.onEnd) a.onEnd(); }
 
   // ---------------- input & state ----------------
+  // send an online event about something this fighter just did
+  emit(d) { const n = this.game.net; if (n && !this.remote && this.key) n.ev(this, d); }
+
   update(dt) {
+    if (this.remote) return this.remoteUpdate(dt);
     const g = this.game, I = this.in;
     // timers
     for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt);
@@ -176,7 +181,79 @@ export class Fighter {
     this.animate(dt);
   }
 
-  toggleFly() {
+  // ---------------- online: mirror another player's fighter ----------------
+  netState() {
+    const B = this.netBuf; if (!B.length) return null;
+    const rt = performance.now() / 1000 - 0.11;
+    while (B.length > 2 && B[1].t <= rt) B.shift();
+    const a = B[0], b = B[1];
+    if (!b || rt <= a.t) return a;
+    const k = Math.min(1, (rt - a.t) / Math.max(1e-3, b.t - a.t));
+    if (a.p.distanceTo(b.p) > 40) return b; // teleport/respawn: snap
+    const o = this._ns || (this._ns = { p: V(), v: V() });
+    Object.assign(o, b); o.p = (this._ns.pp || (this._ns.pp = V())).lerpVectors(a.p, b.p, k); o.v = b.v;
+    let dy = b.yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); o.yaw = a.yaw + dy * k;
+    return o;
+  }
+
+  remoteUpdate(dt) {
+    const g = this.game;
+    this.m1T += dt; this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
+    for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt);
+    this.counterT = Math.max(0, this.counterT - dt);
+    const s = this.netState();
+    if (s) {
+      this.hp = s.hp; this.awaken = s.aw; this.kills = s.k; this.deaths = s.de;
+      const f = s.fl;
+      this.grounded = !!(f & 1); this.flying = !!(f & 2); this.blocking = !!(f & 4); this.tumble = !!(f & 8);
+      const ko = !!(f & 16); if (ko && !this.ko) { this.ko = true; this.koT = 0; this.action = null; } else if (!ko) this.ko = false;
+      this.awakened = !!(f & 32);
+      const inv = !!(f & 64); if (inv !== this.invisible > 0) { this.invisible = inv ? 99 : 0; this.av.root.visible = !inv; }
+      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024);
+      if (!(f & 2048) && this.action && this.action.t > 0.2) this.action = null; // the real fighter got interrupted
+      const gb = s.gb ? g.fighterByKey(s.gb) : null;
+      if (gb !== this.grabbedBy && !(this.grabbedBy && !this.grabbedBy.remote)) this.grabbedBy = gb;
+    }
+    // play the move visually (hits/damage come from the owner's game, not from here)
+    const a = this.action;
+    if (a) {
+      g.simRemote = true;
+      a.t += dt;
+      while (a.fired < a.ev.length && a.t >= a.ev[a.fired][0]) { const e = a.ev[a.fired++]; e[1](this, a); if (this.action !== a) break; }
+      if (this.action === a) { if (a.tick) a.tick(dt, a); if (this.action === a && a.t >= a.dur) this.endAction(); }
+      g.simRemote = false;
+    }
+    if (s && !(this.grabbedBy && !this.grabbedBy.remote)) { this.pos.copy(s.p); this.vel.copy(s.v); this.yaw = s.yaw; }
+    if (this.grabbing && (this.grabbing.ko || this.grabbing.grabbedBy !== this)) this.grabbing = null;
+    if (this.grabbing && !this.action) { this.grabbing.grabbedBy = null; this.grabbing = null; }
+    if (this.grabbing && !this.grabbing.remote) { const t = this.grabbing; this.av.root.updateMatrixWorld(true); t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
+    if (this.awakened && !this.invisible && !this.ko) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.flying && !this.ko && !this.tumble) g.fx.flyFX(this, dt, this.vel.length());
+    else if (this.grounded && hs > 9 && !this.tumble && g.isNear(this.pos, 110)) { this._stepT = (this._stepT || 0) - dt; if (this._stepT <= 0) { this._stepT = 0.27; g.fx.dust(this.pos, 2, 0.75, 0.28); } }
+    if (this.plowing && Math.random() < dt * 20) { const p = this.chestV(V()); g.fx.burst({ pos: p, n: 4, cell: "smoke", alpha: true, color: 0x8a86a0, speed: [6, 16], up: 0.8, size: [3, 7], life: [0.5, 1.1], a0: 0.6 }); g.fx.rocksBurst(p, 3, 16); }
+    this.animate(dt);
+  }
+
+  // an online event from this fighter's owner: replay it so everyone sees the move
+  netAct(d) {
+    const g = this.game;
+    g.simRemote = true;
+    try {
+      switch (d.k) {
+        case "m1": this.m1({ i: d.n | 0, air: !!d.a, up: !!d.u }); break;
+        case "da": this.dash(d.d); break;
+        case "sk": { const m = this.S.moves[d.n | 0]; if (m) MOVES[m.id](this); break; }
+        case "aw": this.awaken = 100; this.awakened = false; this.tryAwaken(true); break;
+        case "ult": this.awakened = true; this.ultUsed = false; this.tryAwaken(true); break;
+        case "fl": this.flying = !d.on; this.toggleFly(true); break;
+        case "gk": { const t = g.fighterByKey(d.t); const fn = GRAB_FOLLOW[d.m]; if (t && fn) { this.grabbing = t; t.grabbedBy = this; fn(this, t); } break; }
+      }
+    } finally { g.simRemote = false; }
+  }
+
+  toggleFly(fromNet) {
+    if (!fromNet) this.emit({ k: "fl", on: !this.flying });
     this.flying = !this.flying;
     const fx = this.game.fx;
     if (this.flying) {
@@ -252,7 +329,7 @@ export class Fighter {
     const dx = this.vel.x / (hs || 1), dz = this.vel.z / (hs || 1);
     const removed = w.carveTo(nx + dx * 2, nz + dz * 2, 6.5, ny - 0.4) + w.carveTo(nx + dx * 6, nz + dz * 6, 5.5, ny - 0.2);
     if (removed <= 0) return;
-    this.vel.x *= 0.985; this.vel.z *= 0.985;
+    this.vel.x *= 0.985; this.vel.z *= 0.985; this._plowAt = g.time;
     this._plowT = (this._plowT || 0) - 1 / 60;
     if (this._plowT <= 0) {
       this._plowT = 0.05;
@@ -304,6 +381,12 @@ export class Fighter {
   // ---------------- damage ----------------
   takeRaw(dmg, src) {
     if (this.ko || dmg <= 0) return;
+    const g = this.game;
+    if (this.remote) { // damage to another player is sent to their game, which applies it
+      if (src && !src.remote && !g.netApplying && g.net) { g.net.dmg(this, Math.round(dmg * 10) / 10, src); g.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), Math.round(dmg * 10) / 10, src.isPlayer ? "#ffd23b" : "#fff"); }
+      return;
+    }
+    if (src && src.remote && !g.netApplying) return; // visual copies of other players' moves never deal damage
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
     this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
@@ -319,7 +402,8 @@ export class Fighter {
     if (this.grabbedBy) { this.grabbedBy.grabbing = null; this.grabbedBy = null; }
     this.deaths++;
     const killer = src && src !== this ? src : this.lastHitBy;
-    if (killer && killer !== this) killer.kills++;
+    if (killer && killer !== this && !killer.remote) killer.kills++;
+    this.emit({ k: "ko", by: killer && killer !== this ? killer.key : null });
     g.onKO(this, killer);
     g.sfx3("ko", this.pos);
     g.fx.flip("explosion", this.chestV(V()), { size: 8, tint: this.color, bright: 1.2 });
@@ -327,6 +411,7 @@ export class Fighter {
 
   // generic hit test: sphere vs. fighter body segment
   hitSphere(center, radius, spec, set) {
+    if (this.remote) return 0;
     let n = 0;
     for (const t of this.game.fighters) {
       if (t === this || t.ko || (set && set.has(t))) continue;
@@ -345,7 +430,9 @@ export class Fighter {
   // spec: dmg, stun, kb (Vector3 world), heavy, guardBreak, grab, unblockable, fx, sound, onHit(t), magnet
   applyHit(t, s) {
     const g = this.game;
-    if (this.invisible > 0) this.unveil();
+    if (this.remote && !g.netApplying) return false;
+    if (t.remote) return this.netHit(t, s);
+    if (this.invisible > 0 && !this.remote) this.unveil();
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
     const facing = t.fwd(_b).dot(_a) > 0.15;
     if (t.counterT > 0 && !s.unblockable && !s.grab) { t.doCounter(this); return false; }
@@ -362,8 +449,8 @@ export class Fighter {
         return false;
       }
     } else if (t.blocking && s.guardBreak && facing) { t.guardBreak(); }
-    let dmg = s.dmg * this.dmgMult();
-    if (this.critNext) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: 0xc9a2ff }); }
+    let dmg = s.raw ? s.dmg : s.dmg * this.dmgMult();
+    if (this.critNext && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: 0xc9a2ff }); }
     if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
     t.lastHitBy = this;
     t.takeRaw(dmg, this);
@@ -399,6 +486,28 @@ export class Fighter {
     return true;
   }
 
+  // we hit another player's fighter: show it right away, and tell their game to apply it
+  netHit(t, s) {
+    const g = this.game;
+    if (t.ko || !g.net) return false;
+    let dmg = s.dmg * this.dmgMult();
+    if (this.critNext) { dmg *= 1.8; this.critNext = false; }
+    if (this.invisible > 0) this.unveil();
+    const r2 = (v) => Math.round(v * 100) / 100;
+    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
+    this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9);
+    if (this.style === "berserker" && this.awakened) this.hp = Math.min(this.maxHp, this.hp + dmg * 0.3);
+    this.combo++; this.comboT = 1.6;
+    const p = t.chestV(V());
+    g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
+    if (s.fx) s.fx(p, t);
+    g.sfx3(s.sound || (s.heavy ? "heavy" : "hit"), p);
+    g.ui.dmgNumber(t.chestV(V()).setY(t.pos.y + 5.5), Math.round(dmg * 10) / 10, this.isPlayer ? "#ffd23b" : "#fff");
+    if (s.grab) { t.grabbedBy = this; this.grabbing = t; }
+    if (s.onHit) s.onHit(t);
+    return true;
+  }
+
   guardBreak() {
     const g = this.game;
     this.blocking = false; this.blockHP = 40; this.stun = 1.3; if (this.action) this.endAction();
@@ -425,13 +534,14 @@ export class Fighter {
   unveil() { this.invisible = 0; this.av.root.visible = true; this.game.fx.burst({ pos: this.chestV(V()), n: 14, cell: "smoke", alpha: true, color: 0x3a2a5a, speed: [3, 8], size: [2, 4], life: [0.4, 0.8], a0: 0.7 }); }
 
   // ---------------- basic moves ----------------
-  m1() {
+  m1(force) {
     const g = this.game;
     if (this.m1T > 0.85) this.m1i = 0;
-    const i = this.m1i % 4; this.m1i++; this.m1T = 0;
+    const i = force ? force.i : this.m1i % 4; this.m1i = i + 1; this.m1T = 0;
     const fast = this.style === "brawler" ? (this.awakened ? 0.68 : 0.82) : 1;
-    const air = !this.grounded && !this.flying;
-    const up = this.in.jump && this.grounded;
+    const air = force ? force.air : !this.grounded && !this.flying;
+    const up = force ? force.up : this.in.jump && this.grounded;
+    if (!force) this.emit({ k: "m1", n: i, a: air ? 1 : 0, u: up ? 1 : 0 });
     const final = i === 3;
     this.aimAtTarget(14);
     const side = i % 2 ? 1 : -1;
@@ -460,12 +570,14 @@ export class Fighter {
     });
   }
 
-  dash() {
+  dash(force) {
     const g = this.game, I = this.in;
     const shadow = this.style === "shadow";
     this.dashCd = shadow ? 1.3 : 1.8;
     const dir = Math.hypot(I.mx, I.mz) > 0.1 ? V().set(I.mx, 0, I.mz).normalize() : this.fwd(V());
     if (this.flying && I.aim) dir.copy(I.aim).normalize();
+    if (force) dir.set(force[0], force[1], force[2]);
+    else this.emit({ k: "da", d: [dir.x, dir.y, dir.z].map((v) => Math.round(v * 100) / 100) });
     const sp = shadow ? 78 : 60, dur = 0.26;
     const local = V().set(dir.dot(this.right(_a)) * -1, 0, dir.dot(this.fwd(_b)));
     this.invuln = Math.max(this.invuln, 0.14);
@@ -479,10 +591,11 @@ export class Fighter {
     });
   }
 
-  tryAwaken() {
+  tryAwaken(fromNet) {
     const g = this.game;
-    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; ULT[this.style](this); } return; }
+    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.style](this); } return; }
     if (this.awaken < 100) return;
+    if (!fromNet) this.emit({ k: "aw" });
     this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.style === "powerhouse";
     if (this.style === "brawler") this.hp = Math.min(this.maxHp, this.hp + 25);
     this.invuln = 1.2;
@@ -504,6 +617,7 @@ export class Fighter {
   trySkill(i) {
     if (this.cds[i] > 0) return;
     const m = this.S.moves[i];
+    this.emit({ k: "sk", n: i });
     const ok = MOVES[m.id](this);
     if (ok !== false) this.cds[i] = m.cd * (this.awakened ? 0.75 : 1);
   }
@@ -555,12 +669,15 @@ const _t = new THREE.Vector3(), _red = new THREE.Color(0xff3b4e);
 // ======================================================================
 const kbFrom = (f, fwd, up) => f.fwd(V()).multiplyScalar(fwd).setY(up);
 
-function grabAttempt(f, onGrab, range = 4.6, whiff = 0.45) {
+const GRAB_FOLLOW = {};
+function grabAttempt(f, id, onGrab, range = 4.6, whiff = 0.45) {
   const g = f.game;
+  GRAB_FOLLOW[id] = onGrab;
   f.aimAtTarget(10);
   f.act({ name: "grabTry", dur: 0.32, anim: (t) => ATK.grab(t), tick: (dt, a) => { f.fwd(_a); f.vel.x = _a.x * 14; f.vel.z = _a.z * 14; }, ev: [[0.2, (ff) => {
+    if (ff.remote) return; // the owner tells us if the grab landed
     const hit = ff.hitSphere(ff.front(2.4), range * 0.55, { dmg: 2, grab: true, stun: 9 }, new Set());
-    if (hit && ff.grabbing) onGrab(ff, ff.grabbing);
+    if (hit && ff.grabbing) { ff.emit({ k: "gk", m: id, t: ff.grabbing.key }); onGrab(ff, ff.grabbing); }
     else ff.act({ name: "whiff", dur: whiff, anim: (t) => ATK.grab(1 - t) });
   }]] });
   g.sfx3("swing", f.pos);
@@ -568,7 +685,7 @@ function grabAttempt(f, onGrab, range = 4.6, whiff = 0.45) {
 function release(f, kb, dmg, heavy = true) {
   const t = f.grabbing; if (!t) return null;
   t.grabbedBy = null; f.grabbing = null; t.stun = 0;
-  f.applyHit(t, { dmg, heavy, unblockable: true, stun: 0.9, kb });
+  f.applyHit(t, { dmg, heavy, unblockable: true, stun: 0.9, kb, release: true });
   return t;
 }
 
@@ -594,7 +711,7 @@ const MOVES = {
   },
   sky(f) {
     const g = f.game;
-    grabAttempt(f, (ff, t) => {
+    grabAttempt(f, "sky", (ff, t) => {
       g.sfx3("whoosh", ff.pos);
       ff.act({ name: "skybreaker", dur: 1.55, noGrav: true, anim: (u, a) => (a.t < 0.95 ? ATK.grab(1) : ATK.throw((a.t - 0.95) / 0.6)), tick: (dt, a) => {
         if (a.t < 0.85) { ff.vel.set(0, 62, 0); if (Math.random() < dt * 40) g.fx.burst({ pos: ff.pos, n: 2, cell: "trace", color: 0xff5060, dir: new THREE.Vector3(0, -1, 0), spread: 0.1, speed: [10, 20], size: [3, 1], life: [0.2, 0.3], bright: 1.6 }); }
@@ -626,7 +743,7 @@ const MOVES = {
   },
   toss(f) {
     const g = f.game;
-    grabAttempt(f, (ff) => {
+    grabAttempt(f, "toss", (ff) => {
       ff.act({ name: "toss", dur: 1.05, anim: (u, a) => (a.t < 0.6 ? ATK.spin(a.t * 0.7) : ATK.throw((a.t - 0.6) / 0.45)), tick: (dt, a) => { ff.vel.x *= 0.8; ff.vel.z *= 0.8; if (a.t < 0.6) ff.yaw += dt * 18; }, ev: [[0.6, (fx) => {
         const tgt = fx.nearestEnemy(400, -2, fx.pos);
         fx.aimAtTarget(10);
@@ -702,7 +819,7 @@ const MOVES = {
   },
   frenzy(f) {
     const g = f.game;
-    grabAttempt(f, (ff) => {
+    grabAttempt(f, "frenzy", (ff) => {
       const ev = [];
       for (let k = 0; k < 6; k++) ev.push([0.1 + k * 0.17, (fx) => { const t = fx.grabbing; if (!t) return; fx.applyHit(t, { dmg: 2.5, stun: 9, unblockable: true }); t.grabbedBy = fx; }]);
       ev.push([1.2, (fx) => { const t2 = release(fx, kbFrom(fx, 62, 22), 6); if (t2) { g.fx.flip("explosion2", t2.chestV(V()), { size: 9, tint: 0xff80c0 }); g.fx.shake = 0.7; } }]);
@@ -846,19 +963,19 @@ const ULT = {
     const t = f.nearestEnemy(14);
     if (!t) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("Get closer to someone first"); return; }
     if (f.isPlayer) g.ui.toast("FINAL ROUND", f.S.color, 1.5);
-    f.invuln = 2.8; t.stun = 3; t.action = null; t.blocking = false;
+    f.invuln = 2.8; if (!f.remote) { t.stun = 3; t.action = null; t.blocking = false; }
     const ev = [];
     for (let k = 0; k < 12; k++) ev.push([0.1 + k * 0.17, (ff) => {
       if (t.ko) return;
       const ang = k * 2.1 + rand(-0.4, 0.4);
       g.fx.ghost(ff.av, 0x2fd8ff, 0.3);
       ff.pos.set(t.pos.x + Math.sin(ang) * 2.6, t.pos.y, t.pos.z + Math.cos(ang) * 2.6); ff.faceTo(t.pos);
-      t.pos.y = Math.max(t.pos.y, g.world.height(t.pos.x, t.pos.z) + 1.5 + k * 0.3); t.vel.set(0, 0, 0);
+      if (!t.remote && !ff.remote) { t.pos.y = Math.max(t.pos.y, g.world.height(t.pos.x, t.pos.z) + 1.5 + k * 0.3); t.vel.set(0, 0, 0); }
       ff.applyHit(t, { dmg: 2.2, stun: 3, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.5, 0), sound: k % 3 ? "hit" : "heavy" });
       g.fx.flip(k % 2 ? "impact" : "smallhit", t.chestV(V()), { size: 6, tint: 0x9fefff });
     }]);
     ev.push([2.2, (ff) => { if (!t.ko) { ff.faceTo(t.pos); ff.applyHit(t, { dmg: 12, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.2, kb: kbFrom(ff, 10, 70), fx: (p) => { g.fx.flip("explosion2", p, { size: 14, tint: 0x9fefff }); g.fx.kaboom(p.clone().setY(p.y + 4), 10); g.fx.shake = 1.3; g.fx.flash = 0.6; g.fx.distort = 1; } }); } }]);
-    f.act({ name: "finalround", dur: 2.6, noGrav: true, anim: (u, a) => (a.t < 2.1 ? ((a.fired % 3 === 0) ? ATK.hook((a.t * 6) % 1, 1) : (a.fired % 3 === 1) ? ATK.kick((a.t * 6) % 1) : ATK.jab((a.t * 6) % 1, -1)) : ATK.uppercut((a.t - 2.1) / 0.4)), tick: () => { f.vel.set(0, 0, 0); if (!t.ko) t.vel.set(0, 0, 0); }, ev });
+    f.act({ name: "finalround", dur: 2.6, noGrav: true, anim: (u, a) => (a.t < 2.1 ? ((a.fired % 3 === 0) ? ATK.hook((a.t * 6) % 1, 1) : (a.fired % 3 === 1) ? ATK.kick((a.t * 6) % 1) : ATK.jab((a.t * 6) % 1, -1)) : ATK.uppercut((a.t - 2.1) / 0.4)), tick: () => { f.vel.set(0, 0, 0); if (!t.ko && !f.remote && !t.remote) t.vel.set(0, 0, 0); }, ev });
   },
   berserker(f) {
     const g = f.game;
@@ -891,7 +1008,7 @@ const ULT = {
     if (!targets.length) { f.ultUsed = false; if (f.isPlayer) g.ui.toast("No one close enough"); return; }
     if (f.isPlayer) g.ui.toast("THOUSAND CUTS", f.S.color, 1.5);
     g.mood = -1; f.invuln = 2.6; f.av.root.visible = false;
-    targets.forEach((t) => { t.stun = 2.6; t.action = null; t.blocking = false; });
+    if (!f.remote) targets.forEach((t) => { if (!t.remote) { t.stun = 2.6; t.action = null; t.blocking = false; } });
     const ev = [];
     for (let k = 0; k < 18; k++) ev.push([0.1 + k * 0.1, (ff) => {
       for (const t of targets) {
@@ -899,7 +1016,7 @@ const ULT = {
         const p = t.chestV(V()), a = Math.random() * 6.28;
         g.fx.burst({ pos: p, n: 2, cell: "slash", color: 0xc0a0ff, speed: [0, 1], size: [6, 5], life: [0.12, 0.2], bright: 2.2, spin: 0 });
         g.fx.bolt(p.clone().add(V().set(Math.cos(a) * 5, rand(-2, 3), Math.sin(a) * 5)), p.clone().add(V().set(-Math.cos(a) * 5, rand(-2, 3), -Math.sin(a) * 5)), { color: 0xd0b0ff, width: 0.12, segs: 3, jag: 0.2, dur: 0.12 });
-        t.vel.set(0, 0, 0);
+        if (!t.remote && !ff.remote) t.vel.set(0, 0, 0);
         ff.applyHit(t, { dmg: 1.4, stun: 2.5, unblockable: true, ignoreInvuln: true, kb: V().set(0, 0.6, 0), sound: "zap" });
       }
     }]);

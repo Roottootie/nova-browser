@@ -11,6 +11,8 @@ import { libcurlPath } from "@mercuryworkshop/libcurl-transport";
 import { baremuxPath } from "@mercuryworkshop/bare-mux/node";
 import { createRequire } from "node:module";
 import { HOSTNAME_BLACKLIST, filteredLookup } from "./filter.js";
+import { createBgRelay } from "./bg-relay.js";
+const bgRelay = createBgRelay();
 import { dirname } from "node:path";
 const require = createRequire(import.meta.url);
 const html2canvasPath = dirname(require.resolve("html2canvas/dist/html2canvas.min.js"));
@@ -58,7 +60,8 @@ const fastify = Fastify({
         handler(req, res);
       })
       .on("upgrade", (req, socket, head) => {
-        if (req.url.endsWith("/wisp/") && hasAuth(req.headers.cookie)) wisp.routeRequest(req, socket, head);
+        if (req.url.split("?")[0] === "/bg/ws") bgRelay.handle(req, socket, head); // Neon Battlegrounds online (open so the standalone game file can connect too)
+        else if (req.url.endsWith("/wisp/") && hasAuth(req.headers.cookie)) wisp.routeRequest(req, socket, head);
         else socket.end();
       }),
 });

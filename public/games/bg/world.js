@@ -69,6 +69,7 @@ export class World {
   deform(x, z, r, depth, rim = true) {
     const { m, cx, cz, rc, i0, i1, j0, j1 } = this._cells(x, z, r * 1.25);
     if (i1 < i0 || j1 < j0) return 0;
+    if (this.onEdit) this.onEdit(["d", x, z, r, depth, rim ? 1 : 0]);
     const d = depth / S, minH = m.base - 10, h = this.h, dm = this.dmg; let removed = 0;
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const dd = Math.hypot(i - cx, j - cz) / (r / S), k = j * m.NX + i;
@@ -88,7 +89,7 @@ export class World {
       const lim = t + (dd > 0.6 ? (dd - 0.6) * 2.5 * (r / S) : 0);
       if (h[k] > lim) { removed += h[k] - lim; h[k] = Math.max(m.base - 10, lim); dm[k] = Math.min(1, dm[k] + 0.6); }
     }
-    if (removed > 0) this._touch(i0, i1, j0, j1);
+    if (removed > 0) { this._touch(i0, i1, j0, j1); if (this.onEdit) this.onEdit(["v", x, z, r, y]); }
     return removed * S;
   }
   resetTerrain() {
@@ -106,7 +107,7 @@ export class World {
     if (fx < 0 || fz < 0 || fx >= m.NX - 1 || fz >= m.NZ - 1) return GROUND;
     const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, NX = m.NX, h = this.h;
     const a = h[j * NX + i], b = h[j * NX + i + 1], c = h[(j + 1) * NX + i], d = h[(j + 1) * NX + i + 1];
-    return Math.max(GROUND, ((a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz) * S);
+    return ((a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz) * S; // can go below ground level inside craters
   }
 
   normal(x, z, out = new THREE.Vector3()) {

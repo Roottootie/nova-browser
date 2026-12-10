@@ -26,13 +26,14 @@ export class UI {
     if (id === "training") { this.g.startMatch("training"); return; }
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
+    if (id === "online") this.buildOnline();
     if (id === "styles") this.renderStyles($("#styles .full"), false);
     if (id === "menu") this.refreshMe();
     this.show(id);
   }
 
   show(id) {
-    for (const s of ["loading", "menu", "setup", "styles", "avatar", "settings", "controls", "credits", "pause", "end"]) $("#" + s).hidden = s !== id;
+    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end"]) $("#" + s).hidden = s !== id;
     this.cur = id;
   }
   hideAll() { this.show(null); }
@@ -70,6 +71,25 @@ export class UI {
     this.seg($('#setup [data-k="diff"]'), [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], s.diff, (v) => { s.diff = v; g.persist(); });
     this.seg($('#setup [data-k="goal"]'), [5, 10, 20, 0].map((n) => [n, n || "Endless"]), s.goal, (v) => { s.goal = +v; g.persist(); });
   }
+
+  buildOnline() {
+    const g = this.g, s = g.save;
+    this.renderStyles($("#online .mini"), true);
+    if (s.obots == null) s.obots = 2;
+    this.seg($('#online [data-k="obots"]'), [[0, "No bots"], [2, "2 bots"], [4, "4 bots"]], s.obots, (v) => { s.obots = +v; g.persist(); });
+    this.onlineStatus("");
+    const code = $("#online .code");
+    code.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") $('#online [data-on="join"]').click(); };
+    code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
+    $("#online").onclick = (e) => {
+      const b = e.target.closest("[data-on]"); if (!b || g.connecting) return;
+      g.sfx.init(); g.sfx.play("ui");
+      if (b.dataset.on === "quick") g.startOnline({});
+      if (b.dataset.on === "create") g.startOnline({ create: true, bots: s.obots, diff: s.diff });
+      if (b.dataset.on === "join") { if (code.value.length !== 4) return this.onlineStatus("Codes are 4 letters/numbers.", true); g.startOnline({ room: code.value }); }
+    };
+  }
+  onlineStatus(msg, err) { const el = $("#online .onstatus"); if (!el) return; el.textContent = msg; el.classList.toggle("err", !!err); }
 
   buildSettings() {
     const g = this.g, s = g.save;

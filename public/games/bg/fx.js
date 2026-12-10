@@ -307,7 +307,8 @@ export class FX {
   }
 
   crater(pos, size = 10, o = {}) {
-    const carved = this.onBlast ? this.onBlast(pos, size) : false; // digs into the terrain
+    if (this.skipCrater && this.skipCrater()) return; // online: the owner of this crater sends it to us
+    const carved = this.onBlast ? this.onBlast(pos, size, o.color) : false; // digs into the terrain
     const y = this.world.height(pos.x, pos.z);
     const n = this.world.normal(pos.x, pos.z);
     if (this.decals.length > 12) { const d = this.decals.shift(); this.scene.remove(d.mesh); d.mesh.material.dispose(); }

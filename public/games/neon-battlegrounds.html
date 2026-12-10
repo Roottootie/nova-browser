@@ -61,6 +61,15 @@ h1, h2, h3 { margin: 0; }
 .scard li span { color: var(--dim); display: block; margin-left: 24px; font-size: 11.5px; }
 .scard .aw { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--dim); } .scard .aw b { color: var(--fg); }
 
+/* online */
+.ongrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.oncard { display: flex; flex-direction: column; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.04); }
+.oncard b { font-size: 16px; } .oncard span { color: var(--dim); font-size: 12.5px; flex: 1; }
+.oncard .btn.big { text-align: center; }
+.oncard input.code { background: rgba(0,0,0,.35); border: 1px solid var(--line); color: var(--fg); border-radius: 8px; padding: 9px 11px; font: 800 20px/1 ui-monospace, monospace; letter-spacing: .3em; text-transform: uppercase; text-align: center; margin-bottom: 4px; }
+.onstatus { margin-top: 14px; min-height: 20px; font-weight: 700; color: #9fd8ff; }
+.onstatus.err { color: #ff7a8a; }
+
 /* setup */
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 14px; }
 .lbl { font-size: 12px; text-transform: uppercase; letter-spacing: .14em; color: var(--dim); font-weight: 700; }
@@ -162,6 +171,7 @@ h1, h2, h3 { margin: 0; }
     <div class="sub">Build your fighter · pick your style</div>
     <div class="btns">
       <button class="btn big primary" data-go="setup">▶ Play vs Bots</button>
+      <button class="btn big" data-go="online">🌐 Play Online</button>
       <button class="btn big" data-go="training">🥊 Training</button>
       <button class="btn big" data-go="avatar">🧍 Avatar</button>
       <button class="btn big" data-go="styles">⚡ Fighting Styles</button>
@@ -182,6 +192,21 @@ h1, h2, h3 { margin: 0; }
     <div class="lbl">Difficulty</div><div class="row seg" data-k="diff"></div>
     <div class="lbl">KOs to win</div><div class="row seg" data-k="goal"></div>
     <button class="btn big primary" data-start="ffa" style="width:100%;text-align:center">Fight!</button>
+  </div>
+</div>
+
+<div id="online" class="screen page" hidden>
+  <div class="panel">
+    <div class="head"><h2>Play Online</h2><span class="sp"></span><button class="btn" data-go="menu">Back</button></div>
+    <div class="lbl">Your style</div>
+    <div class="styles mini" style="margin:8px 0 16px"></div>
+    <div class="ongrid">
+      <div class="oncard"><b>⚡ Quick Play</b><span>Jump into a public room with whoever's online. Bots fill in until people join.</span><button class="btn big primary" data-on="quick">Quick Play</button></div>
+      <div class="oncard"><b>➕ Private room</b><span>Get a 4-letter code to share with friends.</span><div class="row seg" data-k="obots" style="margin:4px 0 8px"></div><button class="btn big" data-on="create">Create room</button></div>
+      <div class="oncard"><b>🔑 Join with a code</b><span>Type the code your friend got.</span><input class="code" maxlength="4" placeholder="ABCD" autocomplete="off" spellcheck="false"><button class="btn big" data-on="join">Join room</button></div>
+    </div>
+    <div class="onstatus"></div>
+    <p style="color:var(--dim);font-size:12px;margin:14px 0 0">Up to 8 players per room. Your fighter name and avatar are shown to the other players. There's no chat. If nobody has played for a while, the server takes about a minute to wake up.</p>
   </div>
 </div>
 

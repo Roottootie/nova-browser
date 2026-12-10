@@ -15,6 +15,8 @@ import { Fighter, emptyInput } from "./combat.js";
 import { Brain } from "./ai.js";
 import { UI } from "./ui.js";
 import { Destruct } from "./destruct.js";
+import { Net } from "./net.js";
+import { AV } from "./config.js";
 import { Avatar, POSE } from "./avatar.js";
 
 const $ = (s) => document.querySelector(s);
@@ -55,8 +57,14 @@ class Game {
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.ui = new UI(this);
     this.destruct = new Destruct(this);
-    this.fx.onBlast = (p, size) => {
+    this.net = null; this.netApplying = false; this.simRemote = false;
+    this.fx.skipCrater = () => this.simRemote;
+    this.world.onEdit = (op) => { if (this.net && this.mode.online && !this.netApplying && !this._inBlast && !this.simRemote) this.net.queue(op.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))); };
+    this.fx.onBlast = (p, size, color) => {
+      if (this.net && this.mode.online && !this.netApplying) this.net.queue(["c", Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.z * 100) / 100, Math.round(size * 100) / 100, color ?? 0xffffff]);
+      this._inBlast = true;
       const carved = this.world.deform(p.x, p.z, size * 0.95, size * 0.5);
+      this._inBlast = false;
       this.destruct.blast(p, size * 1.3, 25 + size * 2.5);
       if (size >= 7) this.destruct.rupture(p, size);
       if (carved > 0) this.destruct.chunks(p, Math.min(16, 2 + size * 0.6), 10 + size * 1.4);
@@ -84,7 +92,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true }, s);
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true }, s, { avatar: Object.assign({}, DEFAULT_AVATAR, s.avatar || {}) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
   playerName() {
@@ -207,6 +215,7 @@ class Game {
 
   // ---------------- matches ----------------
   clearMatch() {
+    if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0;
     this.world.resetTerrain();
@@ -264,6 +273,143 @@ class Game {
     if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
   }
 
+  fighterByKey(k) { if (!k) return null; for (const f of this.fighters) if (f.key === k) return f; return null; }
+
+  // ---------------- online ----------------
+  cleanAvatar(a) {
+    const d = Object.assign({}, DEFAULT_AVATAR), hex = /^#[0-9a-fA-F]{6}$/;
+    if (!a || typeof a !== "object") return d;
+    for (const k of ["skin", "hairColor", "shirtColor", "shirt2", "pants", "shoes", "accColor", "neon"]) if (hex.test(a[k])) d[k] = a[k];
+    if (AV.builds.includes(a.build)) d.build = a.build; if (AV.faces.includes(a.face)) d.face = a.face; if (AV.hairs.includes(a.hair)) d.hair = a.hair;
+    if (AV.shirts.includes(a.shirt)) d.shirt = a.shirt; if (AV.accs.includes(a.acc)) d.acc = a.acc;
+    return d;
+  }
+  cleanName(n) { return String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter"; }
+
+  async startOnline(join) {
+    this.sfx.init();
+    if (this.connecting) return;
+    this.connecting = true;
+    const net = new Net(this), s = this.save;
+    try {
+      await net.connect(Object.assign({ name: this.playerName(), style: s.style }, join), (msg) => this.ui.onlineStatus(msg));
+    } catch (e) { this.connecting = false; this.ui.onlineStatus(e.message || "Couldn't connect.", true); return; }
+    this.connecting = false;
+    this.clearMatch();
+    this.net = net; this.lastMode = "online";
+    this.mode = { name: "Online · Room " + net.room, respawn: true, online: true };
+    this.player = this.addFighter({ name: this.playerName(), style: s.style, avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0" }, 0, 1);
+    this.player.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
+    net.send({ t: "e", d: net.spawnInfo(this.player) });
+    if (net.host === net.id) this.spawnHostBots();
+    this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
+    this.ui.setupHud(this.player);
+    this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
+    this.state = "play";
+    this.ui.toast("Room " + net.room, STYLES[s.style].color, 2.2);
+    setTimeout(() => this.state === "play" && this.mode.online && this.ui.toast(net.pub ? "Public room · others can join anytime" : "Share code " + net.room + " with friends", "#9fd8ff", 2.6), 2300);
+  }
+
+  spawnHostBots() {
+    const n = this.net, cnt = Math.min(4, n.opts.bots | 0), diff = n.opts.diff || "normal";
+    const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+    for (let i = 0; i < cnt; i++) {
+      if (this.fighterByKey(n.id + "." + (i + 1))) continue;
+      const f = this.addFighter({ name: "Bot " + names[i], style: STYLE_IDS[(Math.random() * 4) | 0], avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, owner: n.id, idx: i + 1, key: n.id + "." + (i + 1) }, i + 1, cnt + 1);
+      n.send({ t: "e", d: n.spawnInfo(f) });
+    }
+  }
+
+  addRemote(owner, d) {
+    const key = owner + "." + (d.i | 0);
+    if (this.fighterByKey(key) || this.fighters.length >= 40) return;
+    const style = STYLE_IDS.includes(d.s) ? d.s : "brawler";
+    const f = new Fighter(this, { name: this.cleanName(d.n), style, avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
+    f.bot = null; f.isBotProxy = !!d.bot;
+    f.pos.copy(ARENA); this.fighters.push(f); f.animate(0.016);
+    if (!d.bot && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> joined`);
+  }
+
+  removeOwner(id) {
+    for (const f of [...this.fighters]) {
+      if (!f.remote || f.owner !== id) continue;
+      if (f.grabbing) { f.grabbing.grabbedBy = null; f.grabbing = null; }
+      for (const o of this.fighters) if (o.grabbedBy === f) o.grabbedBy = null;
+      if (this.lockTarget === f) this.lockTarget = null;
+      if (!f.isBotProxy && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> left`);
+      f.dispose(); this.fighters.splice(this.fighters.indexOf(f), 1);
+    }
+  }
+
+  netMessage(m) {
+    if (!this.net || !this.mode.online) return;
+    const n = this.net;
+    if (m.t === "join") { for (const f of this.fighters) if (!f.remote && f.key) n.to(m.p.id, n.spawnInfo(f)); return; }
+    if (m.t === "leave") { this.removeOwner(m.id); if (m.host === n.id && (n.opts.bots | 0) > 0) this.spawnHostBots(); return; }
+    if (m.t === "s" && Array.isArray(m.d)) {
+      const now = performance.now() / 1000;
+      for (const a of m.d) {
+        if (!Array.isArray(a) || a.length < 14) continue;
+        const f = this.fighterByKey(m.f + "." + (a[0] | 0)); if (!f || !f.remote) continue;
+        f.netBuf.push({ t: now, p: new THREE.Vector3(+a[1] || 0, +a[2] || 0, +a[3] || 0), v: new THREE.Vector3(+a[4] || 0, +a[5] || 0, +a[6] || 0), yaw: +a[7] || 0, hp: clamp(+a[8] || 0, 0, 100), fl: a[9] | 0, aw: clamp(a[10] | 0, 0, 100), gb: typeof a[11] === "string" ? a[11] : 0, k: a[12] | 0, de: a[13] | 0 });
+        if (f.netBuf.length > 30) f.netBuf.shift();
+      }
+      return;
+    }
+    if (m.t === "e" && m.d && typeof m.d === "object") this.netEvent(m.f, m.d);
+  }
+
+  netEvent(from, d) {
+    const n = this.net;
+    if (d.k === "sp") return this.addRemote(from, d);
+    if (d.k === "w" && Array.isArray(d.ops)) {
+      this.netApplying = true;
+      try {
+        for (const op of d.ops.slice(0, 120)) {
+          if (!Array.isArray(op)) continue;
+          const v = op.slice(1).map((x) => +x || 0);
+          if (op[0] === "c") this.fx.crater(new THREE.Vector3(v[0], v[1], v[2]), clamp(v[3], 1, 30), { color: v[4] });
+          else if (op[0] === "d") this.world.deform(v[0], v[1], clamp(v[2], 0.5, 40), clamp(v[3], 0, 20), !!v[4]);
+          else if (op[0] === "v") this.world.carveTo(v[0], v[1], clamp(v[2], 0.5, 10), v[3]);
+        }
+      } finally { this.netApplying = false; }
+      return;
+    }
+    if (d.k === "hit" || d.k === "dmg") {
+      const target = this.fighterByKey(n.id + "." + (d.i | 0)), attacker = this.fighterByKey(from + "." + (d.a | 0));
+      if (!target || target.remote || !attacker || target.ko) return;
+      this.netApplying = true;
+      try {
+        const amt = clamp(+d.d || 0, 0, 60);
+        if (d.k === "dmg") { target.lastHitBy = attacker; target.takeRaw(amt, attacker); }
+        else {
+          if (d.rl) { if (target.grabbedBy === attacker) target.grabbedBy = null; attacker.grabbing = null; }
+          const kb = Array.isArray(d.kb) ? new THREE.Vector3(clamp(+d.kb[0] || 0, -250, 250), clamp(+d.kb[1] || 0, -250, 250), clamp(+d.kb[2] || 0, -250, 250)) : null;
+          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg });
+        }
+      } finally { this.netApplying = false; }
+      return;
+    }
+    const f = this.fighterByKey(from + "." + (d.i | 0));
+    if (!f || !f.remote) return;
+    if (d.k === "ko") {
+      const killer = this.fighterByKey(d.by);
+      if (killer && !killer.remote) killer.kills++;
+      f.ko = true; f.koT = 0; f.action = null;
+      this.onKO(f, killer); this.sfx3("ko", f.pos);
+      this.fx.flip("explosion", f.chestV(_v), { size: 8, tint: f.color, bright: 1.2 });
+      return;
+    }
+    if (d.k === "rs") { f.ko = false; f.netBuf.length = 0; this.fx.beam(f.pos, f.color.getHex(), { r: 3.5, height: 200, dur: 0.9 }); return; }
+    f.netAct(d);
+  }
+
+  netClosed() {
+    if (!this.mode.online || (this.state !== "play" && this.state !== "paused")) return;
+    this.ui.toast("Lost connection to the server", "#ff5a6e", 2.5);
+    setTimeout(() => { if (this.mode.online) this.toMenu(); }, 2600);
+  }
+
   respawn(f) {
     if (this.mode.training && f.dummy) { const p = this.player ? this.player.pos : ARENA; f.pos.copy(this.world.flatSpot(p.x + (Math.random() - 0.5) * 30, p.z + (Math.random() - 0.5) * 30, 4)); }
     else f.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
@@ -271,6 +417,7 @@ class Game {
     if (this.mode.training && f.isPlayer) f.awaken = 100;
     this.fx.flip("charged", f.chestV(_v), { size: 7, tint: f.color, bright: 1.2 });
     this.fx.beam(f.pos, f.color.getHex(), { r: 3.5, height: 200, dur: 0.9 });
+    f.emit({ k: "rs" });
   }
 
   onKO(f, killer) {
@@ -294,7 +441,11 @@ class Game {
     this.sfx.play(winner.isPlayer ? "awaken" : "ko");
   }
 
-  pause() { if (this.state !== "play") return; this.state = "paused"; this.unlockMouse(); this.ui.show("pause"); this.ctl.keys.clear(); }
+  pause() {
+    if (this.state !== "play") return;
+    this.state = "paused"; this.unlockMouse(); this.ui.show("pause"); this.ctl.keys.clear();
+    if (this.mode.online && this.player) Object.assign(this.player.in, { mx: 0, mz: 0, jump: false, jumpP: false, m1P: false, block: false, dashP: false, skillP: 0, awakenP: false, down: false }); // online keeps running
+  }
   resume() { if (this.state !== "paused") return; this.state = "play"; this.ui.hideAll(); this.last = performance.now(); }
   toMenu() { $("#hud").hidden = true; $("#touch").hidden = true; this.unlockMouse(); this.startAttract(); this.ui.refreshMe(); this.ui.show("menu"); }
 
@@ -452,7 +603,7 @@ class Game {
 
     if (this.state === "avatar") { this.renderAvatar(dt); return; }
 
-    const sim = this.state === "play" || this.state === "attract" || this.state === "ended";
+    const sim = this.state === "play" || this.state === "attract" || this.state === "ended" || (this.state === "paused" && this.mode.online);
     if (sim) {
       let gdt = dt;
       if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * 0.08; }
@@ -466,6 +617,7 @@ class Game {
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.fx.update(gdt);
       this.autoTune(dt);
+      if (this.net && this.mode.online) this.net.tick(dt, this.fighters.filter((f) => !f.remote && f.key));
     }
     this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
     this.world.update(dt, this.moodV);
