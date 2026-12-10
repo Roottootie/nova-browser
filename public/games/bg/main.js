@@ -9,6 +9,7 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, styleDef } from "./config.js";
 import "./ascend.js"; // registers the ascended movesets
+import "./astral.js"; // registers the Astral style
 import { World, ARENA, GROUND } from "./world.js";
 import { FX } from "./fx.js";
 import { Sfx } from "./audio.js";

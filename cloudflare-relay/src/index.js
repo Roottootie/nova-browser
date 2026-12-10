@@ -3,7 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const MAX_ROOM = 8, MAX_MSG = 6000;
-const STYLES = ["powerhouse", "brawler", "berserker", "shadow", "speedster"];
+const STYLES = ["powerhouse", "brawler", "berserker", "shadow", "speedster", "astral"];
 const cleanName = (n) => String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter";
 
 export default {

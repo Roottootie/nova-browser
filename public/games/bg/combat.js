@@ -110,7 +110,7 @@ export class Fighter {
     const g = this.game, I = this.in;
     if (this.frozen > 0) { this.frozen -= dt; return; } // caught in a Speedster's frozen second
     // timers
-    const cdr = this.style === "speedster" && this.awakened ? 1.5 : 1; // Overdrive recharges faster
+    const cdr = this.awakened ? (this.style === "speedster" ? 1.5 : this.style === "astral" ? 1.3 : 1) : 1; // Overdrive / Starborn recharge faster
     for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt * cdr);
     this.dashCd = Math.max(0, this.dashCd - dt); this.m1Cd = Math.max(0, this.m1Cd - dt); this.m1T += dt;
     this.invuln = Math.max(0, this.invuln - dt); this.superArmor = Math.max(0, this.superArmor - dt); this.dmgBuff = Math.max(0, this.dmgBuff - dt);
@@ -143,7 +143,9 @@ export class Fighter {
       if ((this.style === "powerhouse" || g.mode.freeRoam) && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
       else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); g.fx.dust(this.pos, 6, 1.1, 0.4); } }
     }
+    const wasBlocking = this.blocking;
     this.blocking = this.canAct() && I.block && !this.dummyAtk;
+    if (this.blocking && !wasBlocking) this.blockStart = g.time;
     // zero gravity in space: everyone can float around up there
     const onMoon = g.space && g.space.nearMoon(this.pos);
     if (this.pos.y > SPACE_Y && !onMoon && !this.flying && !this.tumble && !this.ko && this.stun <= 0 && !this.grabbedBy) { this.flying = true; this._zeroG = true; }
@@ -528,6 +530,7 @@ export class Fighter {
     const facing = t.fwd(_b).dot(_a) > 0.15;
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2 && !s.raw) g.ascProgress("back", 1, "shadow");
     if (t.counterT > 0 && !s.unblockable && !s.grab) { t.doCounter(this); return false; }
+    if (t.blocking && t.style === "astral" && g.time - (t.blockStart || -9) < 0.25 && !s.grab && !s.unblockable && !s.raw && !t.remote) { t.starstep(this); return false; } // Astral: a perfectly timed block warps you behind them
     if (t.blocking && facing && !s.guardBreak && !s.grab && !s.unblockable) {
       t.blockHP -= s.dmg * 5;
       const p = t.chestV(V()).addScaledVector(_a, 1.2);
@@ -692,6 +695,19 @@ export class Fighter {
       tick: (dt, a) => { const k = 1 - a.t / dur * 0.6; this.vel.set(dir.x * sp * k, this.flying ? dir.y * sp * k : 0, dir.z * sp * k); if (Math.random() < dt * (shadow || speedy ? 40 : 12)) g.fx.ghost(this.av, shadow ? 0x8a4bff : this.color.getHex(), shadow ? 0.3 : 0.2); if (Math.random() < dt * 50) g.fx.burst({ pos: this.chestV(), n: 1, cell: "trace", color: 0xffffff, color2: this.color.getHex(), dir: dir.clone().negate(), spread: 0.15, speed: [20, 30], size: [3, 2], life: [0.12, 0.2], bright: 1.4, spin: 0, radius: 1.5 }); },
       onEnd: () => { this.vel.multiplyScalar(0.35); },
     });
+  }
+
+  // Astral passive: warp behind whoever just tried to hit you
+  starstep(att) {
+    const g = this.game, from = this.chestV(V());
+    g.fx.flip("puff", from, { size: 5, tint: 0x8f9bff, normal: true });
+    g.fx.burst({ pos: from, n: 14, cell: "star", color: 0xffffff, color2: 0x8f9bff, speed: [4, 12], size: [1.6, 0.2], life: [0.3, 0.6], bright: 2 });
+    att.fwd(_a); this.pos.copy(att.pos).addScaledVector(_a, -3.2); this.pos.y = Math.max(att.pos.y, this.game.world.height(this.pos.x, this.pos.z)); this.faceTo(att.pos);
+    g.fx.bolt(from, this.chestV(V()), { color: 0xbfc6ff, width: 0.08, dur: 0.2, segs: 5 });
+    g.fx.flip("constel", this.chestV(V()), { size: 6, tint: 0x8f9bff });
+    g.sfx3("teleport", this.pos);
+    this.blocking = false; this.blockStart = -9; this.invuln = Math.max(this.invuln, 0.35); this.vel.set(0, 0, 0);
+    if (this.isPlayer) g.ui.toast("STARSTEP", this.S.color, 0.8);
   }
 
   // Wraith dash: an instant blink

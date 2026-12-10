@@ -112,7 +112,7 @@
       read: (raw) => { const o = {}; ["gfx", "style", "diff"].forEach((k) => { if (raw[k]) o[k] = raw[k]; }); ["vol", "sens", "rscale", "bots", "goal"].forEach((k) => { if (k in raw && isFinite(+raw[k])) o[k] = +raw[k]; }); ["shake", "invY", "fps"].forEach((k) => { if (k in raw) o[k] = !!raw[k]; }); return o; },
       write: (o, raw) => { ["gfx", "style", "diff"].forEach((k) => (raw[k] = o[k])); ["vol", "sens", "rscale", "bots", "goal"].forEach((k) => (raw[k] = +o[k])); ["shake", "invY", "fps"].forEach((k) => (raw[k] = !!o[k])); if (o.gfx !== "auto") raw.autoPick = null; return raw; } },
     schema: [
-      { sec: "Fighter", k: "style", l: "Fighting style", t: "select", def: "powerhouse", o: [["powerhouse", "Powerhouse"], ["brawler", "Brawler"], ["berserker", "Berserker"], ["shadow", "Shadow"], ["speedster", "Speedster"]] },
+      { sec: "Fighter", k: "style", l: "Fighting style", t: "select", def: "powerhouse", o: [["powerhouse", "Powerhouse"], ["brawler", "Brawler"], ["berserker", "Berserker"], ["shadow", "Shadow"], ["speedster", "Speedster"], ["astral", "Astral"]] },
       { sec: "Match", k: "bots", l: "Bots", t: "range", min: 1, max: 7, step: 1, def: 3 },
       { sec: "Match", k: "diff", l: "Bot difficulty", t: "select", def: "normal", o: [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]] },
       { sec: "Match", k: "goal", l: "KOs to win (0 = endless)", t: "range", min: 0, max: 30, step: 1, def: 10 },

@@ -69,6 +69,17 @@ export const STYLES = {
     ],
     awaken: { name: "Overdrive", ult: "Frozen Second", desc: "Even faster, cooldowns recharge 50% faster and dashes barely cool down. Ult: freeze time for everyone near you, hit them a few dozen times, then let time restart." },
   },
+  astral: {
+    name: "Astral", color: "#8f9bff", glow: 0x7c88ff, tag: "The stars answer when called.",
+    passive: "Starstep: start blocking right as a hit lands and you warp behind the attacker instead of taking it.",
+    moves: [
+      { id: "gwell",    name: "Gravity Well", cd: 9,  desc: "Throw a tiny black hole. It drags everyone nearby into it, then collapses and launches them." },
+      { id: "starfall", name: "Starfall",     cd: 11, desc: "Call four meteors down from orbit onto your target." },
+      { id: "orbit",    name: "Orbit Toss",   cd: 12, desc: "Lift someone with your mind, swing them around you twice, then hurl them." },
+      { id: "warp",     name: "Warp Gate",    cd: 8,  desc: "Open a portal, step through to a spot up to 30 studs away and blast everyone where you land." },
+    ],
+    awaken: { name: "Starborn", ult: "Supernova", desc: "Cooldowns recharge 30% faster. Ult: rise up, swell into a star that pulls everyone in, then explode." },
+  },
 };
 export const STYLE_IDS = Object.keys(STYLES);
 

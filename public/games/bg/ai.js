@@ -12,8 +12,9 @@ const RANGE = {
   pounce: [5, 30], split: [5, 30], whirl: [0, 8], rend: [0, 4],
   chain: [3, 34], legion: [6, 38], abyss: [4, 18], mark: [4, 38],
   lance: [6, 60], swarm: [3, 26], storm: [0, 11], lightpunch: [8, 55],
+  gwell: [5, 26], starfall: [8, 45], orbit: [0, 16], warp: [10, 34],
 };
-const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop", "lariat", "gravity", "fists", "jet", "hurricane", "cross", "pounce", "split", "whirl", "chain", "lance", "lightpunch", "worldbreaker", "titlefight", "extinction", "storm"]);
+const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop", "lariat", "gravity", "fists", "jet", "hurricane", "cross", "pounce", "split", "whirl", "chain", "lance", "lightpunch", "worldbreaker", "titlefight", "extinction", "storm", "supernova"]);
 
 export class Brain {
   constructor(f, diff) {
