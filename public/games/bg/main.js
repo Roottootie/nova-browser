@@ -292,12 +292,12 @@ class Game {
     this.connecting = true;
     const net = new Net(this), s = this.save;
     try {
-      await net.connect(Object.assign({ name: this.playerName(), style: s.style }, join), (msg) => this.ui.onlineStatus(msg));
+      await net.connect(Object.assign({ name: this.playerName(), style: s.style }, join), (msg) => this.ui.onlineStatus(msg), s.netPref || "auto");
     } catch (e) { this.connecting = false; this.ui.onlineStatus(e.message || "Couldn't connect.", true); return; }
     this.connecting = false;
     this.clearMatch();
     this.net = net; this.lastMode = "online";
-    this.mode = { name: "Online · Room " + net.room, respawn: true, online: true };
+    this.mode = { name: "Online · Room " + net.room + (net.kind === "sb" ? " (backup)" : ""), respawn: true, online: true };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0" }, 0, 1);
     this.player.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
     net.send({ t: "e", d: net.spawnInfo(this.player) });

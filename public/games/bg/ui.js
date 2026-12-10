@@ -77,6 +77,7 @@ export class UI {
     this.renderStyles($("#online .mini"), true);
     if (s.obots == null) s.obots = 2;
     this.seg($('#online [data-k="obots"]'), [[0, "No bots"], [2, "2 bots"], [4, "4 bots"]], s.obots, (v) => { s.obots = +v; g.persist(); });
+    this.seg($('#online [data-k="npref"]'), [["auto", "Auto"], ["ws", "Nova server"], ["sb", "Supabase backup"]], s.netPref || "auto", (v) => { s.netPref = v; g.persist(); });
     this.onlineStatus("");
     const code = $("#online .code");
     code.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") $('#online [data-on="join"]').click(); };

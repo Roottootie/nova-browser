@@ -5,22 +5,38 @@ const onSite = /^https?:$/.test(location.protocol) && location.host && !/^(local
 const testNet = new URLSearchParams(location.search).get("net"); // testing only: ?net=ws://localhost:PORT/bg/ws
 export const NET_URL = testNet && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/bg\/ws$/.test(testNet) ? testNet : onSite ? (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/bg/ws" : "wss://" + HOST + "/bg/ws";
 const WAKE_URL = onSite ? "/healthz" : "https://" + HOST + "/healthz";
-const RATE = 1 / 15;
+const RATE = 1 / 15, SB_RATE = 1 / 10; // the Supabase backup sends fewer, bundled messages (it bills per message)
+const SB_URL = "https://yfbepscvhjshvnayrsnr.supabase.co", SB_KEY = "sb_publishable_2NuSSKQc3DvTMloTA2eLwA_T0m4tJd0"; // same public project + key Neon Arena uses
 const r2 = (v) => Math.round(v * 100) / 100;
 
 export class Net {
-  constructor(game) { this.g = game; this.ws = null; this.id = 0; this.room = null; this.host = 0; this.opts = {}; this.pending = []; this.sendT = 0; this.open = false; }
+  constructor(game) { this.g = game; this.ws = null; this.id = 0; this.room = null; this.host = 0; this.opts = {}; this.pending = []; this.outbox = []; this.sendT = 0; this.open = false; this.kind = "ws"; }
 
-  // connect + join a room. Retries while a sleeping server wakes up (about a minute on Render's free plan).
-  connect(join, onStatus) {
+  // connect + join a room. Tries the Nova server first; if it can't be reached (asleep too long,
+  // down or blocked) it switches to the Supabase backup. pref: "auto" | "ws" | "sb"
+  async connect(join, onStatus, pref = "auto") {
+    if (pref !== "sb") {
+      try { return await this.connectWs(join, onStatus, pref === "ws" ? 90 : 25); }
+      catch (e) {
+        if (pref === "ws" || e.code === "full" || e.code === "busy") throw e;
+        if (e.code === "noroom") { onStatus && onStatus("Checking the backup server for that room…"); }
+        else onStatus && onStatus("Nova server isn't answering, switching to the backup (Supabase)…");
+      }
+    }
+    return this.connectSb(join, onStatus);
+  }
+
+  connectWs(join, onStatus, maxWait) {
+    this.kind = "ws";
     return new Promise((resolve, reject) => {
       const start = performance.now(); let done = false, tries = 0;
       if (!testNet) try { fetch(WAKE_URL, { mode: "no-cors", cache: "no-store" }).catch(() => {}); } catch (e) { /* only wakes the server */ }
+      const fail = (msg, code) => { if (done) return; done = true; const e = new Error(msg); e.code = code; reject(e); };
       const attempt = () => {
         if (done) return;
         tries++;
         let ws;
-        try { ws = new WebSocket(NET_URL); } catch (e) { return fail("Couldn't open a connection."); }
+        try { ws = new WebSocket(NET_URL); } catch (e) { return fail("Couldn't open a connection.", "unreachable"); }
         this.ws = ws;
         const timer = setTimeout(() => { try { ws.close(); } catch (e) { /* ignore */ } }, 12000);
         ws.onopen = () => { clearTimeout(timer); this.open = true; onStatus && onStatus("Joining…"); ws.send(JSON.stringify(Object.assign({ t: "join" }, join))); };
@@ -28,7 +44,7 @@ export class Net {
           let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
           if (!done) {
             if (m.t === "welcome") { done = true; this.id = m.id; this.room = m.room; this.host = m.host; this.opts = m.opts || {}; this.pub = m.pub; resolve(m); return; }
-            if (m.t === "err") { done = true; reject(new Error(m.m)); try { ws.close(); } catch (e) { /* ignore */ } return; }
+            if (m.t === "err") { this.ws = null; try { ws.close(); } catch (e) { /* ignore */ } return fail(m.m, /code/.test(m.m) ? "noroom" : /full \(/.test(m.m) ? "full" : "busy"); }
           }
           if (m.t === "join" || m.t === "leave") { if (m.host) this.host = m.host; }
           this.g.netMessage(m);
@@ -37,20 +53,100 @@ export class Net {
           clearTimeout(timer); this.open = false;
           if (done) { if (this.ws === ws) this.g.netClosed(); return; }
           const waited = (performance.now() - start) / 1000;
-          if (waited > 90) return fail("Couldn't reach the server. Try again in a minute.");
-          onStatus && onStatus(tries < 2 ? "Connecting…" : "Waking the server up… " + Math.round(waited) + "s (can take up to a minute)");
+          if (waited > maxWait) return fail("Couldn't reach the Nova server.", "unreachable");
+          onStatus && onStatus(tries < 2 ? "Connecting…" : "Waking the server up… " + Math.round(waited) + "s");
           setTimeout(attempt, 3000);
         };
         ws.onerror = () => {};
       };
-      const fail = (msg) => { if (done) return; done = true; reject(new Error(msg)); };
       onStatus && onStatus("Connecting…");
       attempt();
     });
   }
 
-  close() { const ws = this.ws; this.ws = null; this.open = false; if (ws) { try { ws.send(JSON.stringify({ t: "leave" })); ws.close(); } catch (e) { /* ignore */ } } }
-  send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); }
+  // ---------- Supabase backup: rooms via Realtime presence, messages via broadcast ----------
+  async loadSupabase() {
+    if (window.supabase && window.supabase.createClient) return window.supabase;
+    await new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = "/vendor/supabase/supabase.js"; sc.onload = res; sc.onerror = () => rej(new Error("Couldn't load the backup.")); document.head.appendChild(sc); });
+    return window.supabase;
+  }
+
+  async connectSb(join, onStatus) {
+    this.kind = "sb";
+    onStatus && onStatus("Connecting to the backup…");
+    let lib; try { lib = await this.loadSupabase(); } catch (e) { const er = new Error("Couldn't reach either server. Check your internet and try again."); er.code = "unreachable"; throw er; }
+    if (!this.sb) this.sb = lib.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 40 } } });
+    this.id = 1 + Math.floor(Math.random() * 2e9);
+    const meta = { id: this.id, name: join.name, style: join.style, at: Date.now() + Math.random() };
+    const tryRoom = (code, pub, create) => new Promise((resolve, reject) => {
+      const ch = this.sb.channel("nbg-" + code, { config: { broadcast: { self: false, ack: false }, presence: { key: String(this.id) } } });
+      let synced = false;
+      const members = () => { const st = ch.presenceState(), out = []; for (const k in st) for (const m of st[k]) if (m && m.id) { out.push(m); break; } return out; };
+      const hostOf = (list) => list.slice().sort((a, b) => a.at - b.at || a.id - b.id)[0];
+      const timer = setTimeout(() => { if (!synced) { this.sb.removeChannel(ch); reject(Object.assign(new Error("Couldn't reach either server. Check your internet and try again."), { code: "unreachable" })); } }, 15000);
+      ch.on("broadcast", { event: "m" }, ({ payload }) => { if (synced) this.sbIn(payload); });
+      ch.on("presence", { event: "sync" }, () => {
+        const list = members();
+        if (!synced) {
+          if (!list.some((m) => m.id === this.id)) return; // wait until we see ourselves
+          synced = true; clearTimeout(timer);
+          const others = list.filter((m) => m.id !== this.id);
+          if (!create && !pub && !others.length) { this.sb.removeChannel(ch); return reject(Object.assign(new Error("No room with that code."), { code: "noroom" })); }
+          if (others.length >= 8) { this.sb.removeChannel(ch); return reject(Object.assign(new Error("full"), { code: "full" })); }
+          const host = hostOf(list);
+          this.opts = (create ? { bots: Math.max(0, Math.min(4, join.bots | 0)), diff: join.diff || "normal" } : host.opts) || { bots: pub ? 2 : 0, diff: "normal" };
+          meta.opts = this.opts; ch.track(meta);
+          this.ch = ch; this.room = code; this.pub = pub; this.host = host.id; this.open = true; this.known = new Set(others.map((m) => m.id));
+          return resolve({ t: "welcome", id: this.id, room: code, pub, host: this.host, opts: this.opts, peers: others });
+        }
+        // later changes → join / leave notices like the Nova server sends
+        const ids = new Set(list.map((m) => m.id)), host = hostOf(list);
+        if (host) this.host = host.id;
+        for (const m of list) if (m.id !== this.id && !this.known.has(m.id)) { this.known.add(m.id); this.g.netMessage({ t: "join", p: { id: m.id, name: m.name, style: m.style }, host: this.host }); }
+        for (const id of [...this.known]) if (!ids.has(id)) { this.known.delete(id); this.g.netMessage({ t: "leave", id, host: this.host }); }
+      });
+      ch.subscribe((status) => {
+        if (status === "SUBSCRIBED") ch.track(meta);
+        else if ((status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") && synced && this.ch === ch) { this.open = false; this.g.netClosed(); }
+      });
+    });
+    const CH = "BCDFGHJKLMNPQRSTVWXZ23456789";
+    if (join.create) { const code = Array.from({ length: 4 }, () => CH[(Math.random() * CH.length) | 0]).join(""); return tryRoom(code, false, true); }
+    if (join.room) {
+      try { return await tryRoom(String(join.room).toUpperCase(), false, false); }
+      catch (e) { if (e.code === "full") throw Object.assign(new Error("That room is full (8 players)."), { code: "full" }); throw e; }
+    }
+    for (let n = 1; n <= 6; n++) { // public rooms
+      try { onStatus && onStatus("Finding a room (backup)…"); return await tryRoom("PUB" + n, true, false); }
+      catch (e) { if (e.code !== "full") throw e; }
+    }
+    throw Object.assign(new Error("All public rooms are full. Try a private room."), { code: "full" });
+  }
+
+  sbIn(p) {
+    if (!p || !Array.isArray(p.m)) return;
+    const from = p.f | 0;
+    for (const m of p.m.slice(0, 40)) {
+      if (!m || typeof m.t !== "string") continue;
+      if (m.t === "to") { if ((m.to | 0) === this.id) this.g.netMessage({ t: "e", f: from, d: m.d }); }
+      else if (m.t === "s" || m.t === "e") this.g.netMessage({ t: m.t, f: from, d: m.d });
+    }
+  }
+
+  close() {
+    const ws = this.ws; this.ws = null; this.open = false;
+    if (ws) { try { ws.send(JSON.stringify({ t: "leave" })); ws.close(); } catch (e) { /* ignore */ } }
+    if (this.ch) { const ch = this.ch; this.ch = null; try { ch.untrack(); this.sb.removeChannel(ch); } catch (e) { /* ignore */ } }
+  }
+  send(o) {
+    if (this.kind === "sb") { if (this.ch && this.outbox.length < 60) this.outbox.push(o); return; } // bundled and sent each tick
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+  }
+  flushSb() {
+    if (!this.ch || !this.outbox.length) return;
+    const m = this.outbox; this.outbox = [];
+    this.ch.send({ type: "broadcast", event: "m", payload: { f: this.id, m } });
+  }
 
   ev(f, d) { d.i = f.idx; this.send({ t: "e", d }); }
   to(id, d) { this.send({ t: "to", to: id, d }); }
@@ -64,12 +160,13 @@ export class Net {
   tick(dt, owned) {
     this.sendT -= dt;
     if (this.sendT > 0 || !this.open) return;
-    this.sendT = RATE;
+    this.sendT = this.kind === "sb" ? SB_RATE : RATE;
     const d = owned.map((f) => {
       const fl = (f.grounded ? 1 : 0) | (f.flying ? 2 : 0) | (f.blocking ? 4 : 0) | (f.tumble ? 8 : 0) | (f.ko ? 16 : 0) | (f.awakened ? 32 : 0) | (f.invisible > 0 ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.getUpT > 0 ? 256 : 0) | (f._plowAt && this.g.time - f._plowAt < 0.15 ? 512 : 0) | (f.ultUsed ? 1024 : 0) | (f.action ? 2048 : 0);
       return [f.idx, r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.vel.x), r2(f.vel.y), r2(f.vel.z), r2(f.yaw), r2(f.hp), fl, Math.round(f.awaken), f.grabbedBy ? f.grabbedBy.key : 0, f.kills, f.deaths];
     });
     this.send({ t: "s", d });
     if (this.pending.length) { this.send({ t: "e", d: { k: "w", ops: this.pending } }); this.pending = []; }
+    if (this.kind === "sb") this.flushSb();
   }
 }
