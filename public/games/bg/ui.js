@@ -130,7 +130,7 @@ export class UI {
     const gfxSeg = () => this.seg($('#settings [data-k="gfx"]'), [["auto", "Auto"], ...Object.entries(GRAPHICS).map(([k, v]) => [k, v.label])], s.gfx, (v) => { s.gfx = v; gn.textContent = notes[v]; g.persist(); g.applyGraphics(); });
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
-    yn("shake"); yn("invY"); yn("fps"); yn("flash");
+    yn("shake"); yn("invY"); yn("fps"); yn("flash"); yn("cutscenes");
     const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K Earth and 1K Moon (about 2 MB). Fastest.", "4k": "4K Earth and 2K Moon (about 15 MB, ~150 MB of graphics memory).", "8k": "4K Earth with 8K clouds and 2K Moon (about 29 MB, ~290 MB of graphics memory). Strong graphics card needed." };
     const enEl = $("#settings .enote"); enEl.textContent = en[s.earth || "auto"];
     this.seg($('#settings [data-k="earth"]'), [["auto", "Auto"], ["1k", "1K"], ["4k", "4K"], ["8k", "8K"]], s.earth || "auto", (v) => { s.earth = v; enEl.textContent = en[v]; g.persist(); g.applyEarth(); });
@@ -140,7 +140,7 @@ export class UI {
 
   // ---------------- avatar creator ----------------
   buildAvatarEditor() {
-    const tabs = [["body", "Body"], ["face", "Face"], ["hair", "Hair"], ["hat", "Hat"], ["shirt", "Shirt"], ["pants", "Pants & Shoes"], ["acc", "Extras"], ["neon", "Neon"], ["outfits", "Outfits"]];
+    const tabs = [["body", "Body"], ["face", "Face"], ["hair", "Hair"], ["hat", "Hat"], ["shirt", "Shirt"], ["pants", "Pants & Shoes"], ["acc", "Extras"], ["neon", "Neon"], ["trail", "Trail"], ["outfits", "Outfits"]];
     $("#avatar .tabs").innerHTML = tabs.map(([k, l]) => `<button class="btn" data-tab="${k}">${l}</button>`).join("");
     $("#avatar .tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; this.avTab = b.dataset.tab; this.g.sfx.play("ui"); this.renderAvatarTab(); };
     $("#avatar").addEventListener("click", (e) => {
@@ -177,6 +177,7 @@ export class UI {
       case "shirt": h = grid("shirt", AV.shirts, "Top") + sw("shirtColor", AV.colors, "Main colour") + sw("shirt2", AV.colors, "Second colour"); break;
       case "pants": h = grid("legs", AV.legs, "Pants style") + sw("pants", AV.colors, "Pants") + grid("shoeStyle", AV.shoeStyles, "Shoes") + sw("shoes", AV.colors, "Shoe colour") + grid("gloves", AV.gloves, "Gloves") + sw("gloveColor", AV.colors, "Glove colour"); break;
       case "acc": h = grid("acc", AV.accs, "Extra") + sw("accColor", AV.colors, "Colour") + grid("acc2", AV.accs, "Second extra (wear two at once)") + sw("acc2Color", AV.colors, "Colour"); break;
+      case "trail": h = grid("trail", AV.trails, "Trail") + sw("trailColor", AV.colors, "Colour") + `<p style="color:var(--dim);font-size:12.5px;margin:8px 0 0">Your trail shows up when you run fast, dash, swing or fly. Rainbow ignores the colour.</p>`; break;
       case "outfits": {
         const o = this.g.save.outfits || [];
         h = `<div><div class="lbl">Outfits</div><p style="color:var(--dim);font-size:12.5px;margin:0 0 8px">Save up to three looks and switch between them any time.</p>` + [0, 1, 2].map((i) => {

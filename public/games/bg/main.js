@@ -11,6 +11,8 @@ import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, D
 import "./ascend.js"; // registers the ascended movesets
 import "./astral.js"; // registers the Astral style
 import "./newstyles.js"; // registers Tectonic, Frostbite and Deadeye
+import "./styles2.js"; // registers Ordinary and Weaver
+import { Extras } from "./extras.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
@@ -65,6 +67,7 @@ class Game {
     this.ui = new UI(this);
     this.destruct = new Destruct(this);
     this.space = new Space(this);
+    this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
     this.world.onEdit = (op) => { if (this.net && this.mode.online && !this.netApplying && !this._inBlast && !this.simRemote) this.net.queue(op.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))); };
@@ -100,7 +103,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto" }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
 
@@ -309,6 +312,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
+    this.extras.clear();
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -357,7 +361,7 @@ class Game {
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, team: kind === "raid" ? "heroes" : null }, 0, 1);
     this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
-    if (kind === "roam") this.player.awaken = 100;
+    if (kind === "roam") { this.player.awaken = 100; this.extras.setupFreeRoam(); }
     else if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
     else if (kind === "raid") this.setupRaid();
     else this.botSet(s.bots, s.diff, false);
@@ -384,6 +388,7 @@ class Game {
     boss.av.root.scale.setScalar(2.2);
     boss.pos.copy(this.world.flatSpot(ARENA.x + 45, ARENA.z, 8)); boss.faceTo(this.player.pos);
     this.mode.boss = boss; this.mode.K = K;
+    setTimeout(() => this.state === "play" && this.mode.boss === boss && this.extras.bossIntro(boss), 80);
   }
   raidTick(dt) {
     const M = this.mode, b = M.boss; if (!b || this.state !== "play") return;
@@ -392,7 +397,7 @@ class Game {
     if (M.timeLeft <= 0 && !b.ko) { this.ui.toast("Time's up!", "#ff5a6e", 2); return this.endMatch(b); }
     if (b.ko) return;
     const enraged = b.hp < b.maxHp * 0.5;
-    if (enraged && !M.enraged) { M.enraged = true; this.ui.toast(b.name.toUpperCase() + " IS ENRAGED!", "#ff3b4e", 2.4); this.fx.flash = 0.5; this.fx.flashColor = "#ff3b4e"; b.bossDmg *= 1.25; b.awaken = 100; this.sfx.play("awaken"); }
+    if (enraged && !M.enraged) { M.enraged = true; this.ui.toast(b.name.toUpperCase() + " IS ENRAGED!", "#ff3b4e", 2.4); this.fx.flash = 0.5; this.fx.flashColor = "#ff3b4e"; b.bossDmg *= 1.25; b.awaken = 100; this.sfx.play("awaken"); this.extras.bossEnrage(b); }
     if (enraged && Math.random() < dt * 3) this.fx.burst({ pos: b.chestV(_v), n: 2, cell: "flame", color: 0xffffff, color2: 0xff3b4e, radius: 3, speed: [2, 6], size: [3, 0.5], life: [0.3, 0.6], bright: 2 });
     M.specT -= dt;
     if (M.specT > 0 || !b.canAct()) return;
@@ -421,10 +426,10 @@ class Game {
   cleanAvatar(a) {
     const d = Object.assign({}, DEFAULT_AVATAR), hex = /^#[0-9a-fA-F]{6}$/;
     if (!a || typeof a !== "object") return d;
-    for (const k of ["skin", "eyeColor", "hairColor", "hatColor", "shirtColor", "shirt2", "pants", "shoes", "gloveColor", "accColor", "acc2Color", "neon"]) if (hex.test(a[k])) d[k] = a[k];
+    for (const k of ["skin", "eyeColor", "hairColor", "hatColor", "shirtColor", "shirt2", "pants", "shoes", "gloveColor", "accColor", "acc2Color", "neon", "trailColor"]) if (hex.test(a[k])) d[k] = a[k];
     const pick = (k, list) => { if (list.includes(a[k])) d[k] = a[k]; };
     pick("build", AV.builds); pick("face", AV.faces); pick("hair", AV.hairs); pick("hat", AV.hats); pick("shirt", AV.shirts); pick("legs", AV.legs);
-    pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs);
+    pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs); pick("trail", AV.trails);
     return d;
   }
   cleanName(n) { return String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter"; }
@@ -554,7 +559,7 @@ class Game {
         else {
           if (d.rl) { if (target.grabbedBy === attacker) target.grabbedBy = null; attacker.grabbing = null; }
           const kb = Array.isArray(d.kb) ? new THREE.Vector3(clamp(+d.kb[0] || 0, -250, 250), clamp(+d.kb[1] || 0, -250, 250), clamp(+d.kb[2] || 0, -250, 250)) : null;
-          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh });
+          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), snare: clamp(+d.sn || 0, 0, 4), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh });
         }
       } finally { this.netApplying = false; }
       return;
@@ -662,10 +667,11 @@ class Game {
     }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
     if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
-    if (this.mode.raid && f.boss && this.state === "play") { this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2200); }
+    if (this.mode.raid && f.boss && this.state === "play") { this.extras.bossDown(f); this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2200); }
     if (killer && killer.bot && !killer.boss && !killer.remote && this.state === "play" && Math.random() < 0.3) setTimeout(() => { if (!killer.ko && killer.canAct() && !killer.nearestEnemy(14)) killer.emote((Math.random() * 6) | 0); }, 700);
   }
-  onAwaken(f) { if (this.state === "play" && !f.isPlayer && this.isNear(f.pos, 120)) this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> awakened: ${f.S.awaken.name}`); }
+  onAwaken(f) { this.extras.onAwaken(f); this.onAwaken2(f); }
+  onAwaken2(f) { if (this.state === "play" && !f.isPlayer && this.isNear(f.pos, 120)) this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> awakened: ${f.S.awaken.name}`); }
 
   endMatch(winner) {
     if (this.state !== "play") return;
@@ -802,6 +808,7 @@ class Game {
     I.faceYaw = c.locked ? c.yaw : null;
     I.lock = this.lockTarget;
     this.camera.getWorldDirection(I.aim);
+    this.extras.input(pr); if (P.gun && pr.has("M1")) P.gun.m1P = true;
     pr.clear();
   }
 
@@ -821,6 +828,7 @@ class Game {
       cam.fov = 60; cam.updateProjectionMatrix();
       return;
     }
+    if (this.extras.cameraOverride(dt)) return; // a cutscene or a beam clash has the camera
     if (this.lockTarget && (this.lockTarget.ko || this.lockTarget.pos.distanceTo(P.pos) > 90)) this.lockTarget = null;
     if (this.lockTarget) {
       const T = this.lockTarget, want = Math.atan2(T.pos.x - P.pos.x, T.pos.z - P.pos.z);
@@ -857,13 +865,16 @@ class Game {
     if (sim) {
       let gdt = dt;
       if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * 0.08; }
+      gdt *= this.extras.timeScale(); // cutscene slow motion
+      const frozen = this.extras.frozen();
       this.time += gdt;
-      if (this.player && this.state === "play") this.readPlayerInput();
-      for (const f of this.fighters) if (f.brain && (this.state !== "ended")) f.brain.update(gdt);
+      if (this.player && this.state === "play") { if (frozen) this.ctl.pressed.clear(); else this.readPlayerInput(); }
+      for (const f of this.fighters) if (f.brain && (this.state !== "ended") && !frozen) f.brain.update(gdt);
       for (const f of this.fighters) f.update(gdt);
       this.separate();
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
+      this.extras.update(gdt);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);

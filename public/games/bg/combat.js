@@ -44,7 +44,7 @@ export class Fighter {
     this.action = null; this.stun = 0; this.tumble = false; this.tumbleT = 0; this.blocking = false; this.blockHP = 100;
     this.flying = false; this.grabbedBy = null; this.grabbing = null; this.ko = false; this.koT = 0;
     this.invuln = 0; this.invisible = 0; this.critNext = false; this.superArmor = 0; this.dmgBuff = 0; this.counterT = 0;
-    this.runT = 0; this.momentum = 0; this.frozen = 0; this.chill = 0; this.iceT = 0;
+    this.runT = 0; this.momentum = 0; this.frozen = 0; this.chill = 0; this.iceT = 0; this.snare = 0;
     this.combo = 0; this.comboT = 0; this.lastJumpP = -9; this.airTime = 0; this.lastHitBy = null; this.getUpT = 0;
     this.vel.set(0, 0, 0); this.av.root.visible = true;
   }
@@ -67,6 +67,7 @@ export class Fighter {
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
     if (this.boss) m *= this.bossDmg || 1.3;
+    if (this.style === "ordinary" && this.awakened) m *= 1.25; // Getting Serious
     return m;
   }
 
@@ -111,10 +112,11 @@ export class Fighter {
     if (this.remote) return this.remoteUpdate(dt);
     const g = this.game, I = this.in;
     if (this.chill > 0) this.chill -= dt;
+    if (this.snare > 0) this.snare -= dt;
     this.iceFx(dt);
     if (this.frozen > 0) { this.frozen -= dt; if (this.iceT > 0) this.iceT = Math.max(0, this.frozen); return; } // caught in a Speedster's frozen second, or frozen solid
     // timers
-    const cdr = this.awakened ? (this.style === "speedster" ? 1.5 : this.style === "astral" || this.style === "deadeye" ? 1.3 : 1) : 1; // Overdrive / Starborn / Dead Calm recharge faster
+    const cdr = this.awakened ? (this.style === "speedster" ? 1.5 : ["astral", "deadeye", "ordinary", "weaver"].includes(this.style) ? 1.3 : 1) : 1; // Overdrive / Starborn / Dead Calm recharge faster
     for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt * cdr);
     this.dashCd = Math.max(0, this.dashCd - dt); this.m1Cd = Math.max(0, this.m1Cd - dt); this.m1T += dt;
     this.invuln = Math.max(0, this.invuln - dt); this.superArmor = Math.max(0, this.superArmor - dt); this.dmgBuff = Math.max(0, this.dmgBuff - dt);
@@ -131,6 +133,7 @@ export class Fighter {
     }
 
     if (this.ko) { this.koT += dt; this.physics(dt); this.animate(dt); if (this.koT > 4 && (this.boss || this.noRespawn)) this.av.root.visible = false; else if (this.koT > 4 && g.mode.respawn) g.respawn(this); return; }
+    if (this.vehicle) { g.extras.ride(this, dt); this.animate(dt); return; } // driving (Free Roam)
     if (this.action && this.action.name === "emote" && !this.remote && (Math.hypot(this.in.mx || 0, this.in.mz || 0) > 0.2 || this.in.jumpP || this.in.m1P || this.in.dashP || this.in.skillP || this.in.block || this.in.awakenP)) { this.endAction(); this.emit({ k: "emo", e: -1 }); }
     if (this.grabbedBy) { this.stun = 0.2; this.animate(dt); return; }
 
@@ -141,9 +144,9 @@ export class Fighter {
       if (I.awakenP) this.tryAwaken();
       else if (I.skillP) this.trySkill(I.skillP - 1);
       else if (I.dashP && this.dashCd <= 0) this.dash();
-      else if (I.m1P && this.m1Cd <= 0) this.m1();
+      else if (I.m1P && this.m1Cd <= 0 && !this.gun) this.m1(); // holding a gun? left click shoots instead (extras.js)
     }
-    if (this.canAct() && I.jumpP) {
+    if (this.canAct() && I.jumpP && !(this.snare > 0)) {
       const now = g.time;
       if ((this.style === "powerhouse" || g.mode.freeRoam) && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
       else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); g.fx.dust(this.pos, 6, 1.1, 0.4); } }
@@ -173,6 +176,7 @@ export class Fighter {
       if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
       if (I.walk && !this.flying) { sp = Math.min(sp, 11); this.runT = 0; this.momentum = 0; } // walk mode (R)
       if (this.chill > 0) sp *= this.flying ? 0.7 : 0.55; // chilled by Frostbite
+      if (this.snare > 0) sp *= 0.08; // stuck in Weaver's silk
       if (this.blocking) sp *= this.asc && this.style === "brawler" ? 0.8 : 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
       let hk = 1, ty = 0;
@@ -324,7 +328,7 @@ export class Fighter {
       const ko = !!(f & 16); if (ko && !this.ko) { this.ko = true; this.koT = 0; this.action = null; } else if (!ko) this.ko = false;
       this.awakened = !!(f & 32);
       const inv = !!(f & 64); if (inv !== this.invisible > 0) { this.invisible = inv ? 99 : 0; this.av.root.visible = !inv; }
-      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0;
+      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0; this.snare = f & 32768 ? 0.3 : 0;
       if (!(f & 2048) && this.action && this.action.t > 0.2) this.action = null; // the real fighter got interrupted
       const gb = s.gb ? g.fighterByKey(s.gb) : null;
       if (gb !== this.grabbedBy && !(this.grabbedBy && !this.grabbedBy.remote)) this.grabbedBy = gb;
@@ -410,7 +414,7 @@ export class Fighter {
       this.plow(nx, nz, ny, hSpeed); hNew = gnd(nx, nz, ny); // smash straight through the mountain
     }
     // a Speedster at full Momentum runs straight up the slope instead of stopping
-    const climb = this.style === "speedster" && this.momentum > 0.55 && hSpeed > 28 && !this.tumble && !this.ko && !this.flying && this.stun <= 0 && !(a && a.lockMove);
+    const climb = ((this.style === "speedster" && this.momentum > 0.55 && hSpeed > 28) || (this.style === "weaver" && hSpeed > 6)) && !this.tumble && !this.ko && !this.flying && this.stun <= 0 && !(a && a.lockMove);
     if (climb && wall()) { this._climbT = 0.15; if (Math.random() < dt * 25) g.fx.burst({ pos: this.pos, n: 2, cell: "smoke", alpha: true, color: 0x8a86a0, speed: [3, 8], size: [1.5, 3], life: [0.3, 0.6], a0: 0.5 }); }
     else if (wall()) {
       if ((this.tumble || this.ko) && hSpeed > 30) this.wallSlam(hSpeed);
@@ -625,6 +629,7 @@ export class Fighter {
       if (s.kb && t.boss) t.vel.addScaledVector(s.kb, 0.15); // a boss barely budges
       else if (s.kb) {
         t.vel.copy(s.kb); if (t.style === "tectonic" && t.grounded) t.vel.multiplyScalar(0.6); // Bedrock
+        if (this.style === "ordinary") t.vel.multiplyScalar(1.5); // Limit Broken
         if (s.kb.length() > 24) { t.tumble = true; t.tumbleT = 0; t.grounded = false; t.pos.y += 0.1; }
       }
       if (s.magnet) { // keep the target in combo range in front of the attacker
@@ -638,6 +643,7 @@ export class Fighter {
     if (s._shatter) t.breakIce();
     if (ice.ch && !t.ko) t.chill = Math.max(t.chill || 0, ice.ch);
     if (ice.fz && !t.ko) t.freezeSolid(ice.fz);
+    const sn = s.snare || (this.style === "weaver" && this.awakened && !s.raw ? 0.6 : 0); if (sn && !t.ko) t.snare = Math.max(t.snare || 0, sn);
     if (s.onHit) s.onHit(t);
     return true;
   }
@@ -654,6 +660,7 @@ export class Fighter {
       if (d >= 60 && this.isPlayer) this.game.ascProgress("longshot", 1, "deadeye");
       t._shotBy = this; t._shotAt = this.game.time;
     }
+    if (this.style === "ordinary" && !s.quiet && Math.random() < 0.125) { m *= 2.5; this.game.fx.flip("explosion2", t.chestV(V()), { size: 7, tint: 0xffffff }); this.game.fx.impactFrame(); } // an accidental full-power hit
     if (this.style === "frostbite" && t.iceT > 0 && !s.freeze) { m *= this.asc === 2 ? 2 : 1.5; s._shatter = true; if (this.isPlayer) this.game.ascProgress("shatter", 1, "frostbite"); }
     return m;
   }
@@ -691,6 +698,7 @@ export class Fighter {
       if (on) { this._ice.position.set(this.pos.x, this.pos.y + 3.1, this.pos.z); this._ice.rotation.y = this.yaw; }
       else if (!this._iceKeep) { g.scene.remove(this._ice); this._ice.geometry.dispose(); this._ice.material.dispose(); this._ice = null; }
     }
+    if (this.snare > 0 && Math.random() < dt * 8) g.fx.burst({ pos: this.chestV(V()), n: 1, cell: "twirl", color: 0xffffff, color2: 0xe04dff, radius: 1.4, speed: [0, 1.5], size: [1.6, 0.4], life: [0.3, 0.5], bright: 1.3 });
     if (this.chill > 0 && Math.random() < dt * 12) g.fx.burst({ pos: this.chestV(V()), n: 1, cell: "star", color: 0xffffff, color2: 0x7fd8ff, radius: 1.6, speed: [0, 2], size: [1, 0.2], life: [0.3, 0.6], bright: 1.6 });
   }
 
@@ -706,7 +714,7 @@ export class Fighter {
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2) g.ascProgress("back", 1, "shadow");
     const r2 = (v) => Math.round(v * 100) / 100;
-    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
+    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, sn: s.snare || (this.style === "weaver" && this.awakened ? 0.6 : 0), ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
     this.combo++; this.comboT = 1.6;
@@ -858,7 +866,7 @@ export class Fighter {
 
   tryAwaken(fromNet) {
     const g = this.game;
-    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc === 2 ? this.style + "Asc2" : this.asc ? this.style + "Asc" : this.style](this); } return; }
+    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc === 2 ? this.style + "Asc2" : this.asc ? this.style + "Asc" : this.style](this); if (g.extras) g.extras.onUlt(this); } return; }
     if (this.awaken < 100) return;
     if (!fromNet) this.emit({ k: "aw" });
     this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.style === "powerhouse";

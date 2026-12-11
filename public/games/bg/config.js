@@ -113,6 +113,28 @@ export const STYLES = {
     ],
     awaken: { name: "Dead Calm", ult: "Final Showdown", desc: "Shots go through everyone and cooldowns recharge 30% faster. Ult: lock onto every enemy in sight, then shoot them all." },
   },
+  ordinary: {
+    name: "Ordinary", color: "#f2f2f2", glow: 0xffffff, tag: "Looks like a regular person. Is not.",
+    passive: "Limit Broken: everything you hit flies 50% farther, and 1 in 8 hits is an accidental full-power crit (x2.5).",
+    moves: [
+      { id: "jpunch", name: "Just a Punch", cd: 9,  desc: "One punch. The wind behind it hits everyone in a line and gouges the ground." },
+      { id: "jabs",   name: "Rapid Jabs",   cd: 7,  desc: "So many punches they leave afterimages, then one that sends them flying." },
+      { id: "bjump",  name: "Big Jump",     cd: 9,  desc: "Jump halfway across the map at your target and land like a meteor." },
+      { id: "swat",   name: "Swat",         cd: 8,  desc: "Catch whatever they throw at you, then flick them away." },
+    ],
+    awaken: { name: "Getting Serious", ult: "All-Out Punch", desc: "Every punch hits 25% harder and cooldowns recharge 30% faster. Ult: one punch that splits the clouds and carves a canyon through the mountains." },
+  },
+  weaver: {
+    name: "Weaver", color: "#e04dff", glow: 0xd040ff, tag: "Swing, stick, and never touch the ground.",
+    passive: "Wall Crawler: climb walls and mountains at any speed. Snared enemies can barely move and can't jump.",
+    moves: [
+      { id: "swing",  name: "Line Swing",  cd: 3.5, desc: "Shoot an energy line up ahead and swing through the air, kicking anyone in the way." },
+      { id: "snare",  name: "Snare Shot",  cd: 7,   desc: "Three sticky shots that pin whoever they hit in place." },
+      { id: "yank",   name: "Yank",        cd: 9,   desc: "Line onto someone, pull them in and kick them away. Nobody there? Zip forward instead." },
+      { id: "wburst", name: "Web Burst",   cd: 11,  desc: "A burst of web all around you that snares everyone close." },
+    ],
+    awaken: { name: "Silk Storm", ult: "Cocoon Barrage", desc: "Every hit snares for a moment and cooldowns recharge 30% faster. Ult: wrap everyone nearby in silk, then reel them in and slam them down." },
+  },
 };
 export const STYLE_IDS = Object.keys(STYLES);
 export const ASTRAL_REQ = ["powerhouse", "brawler", "berserker", "shadow", "speedster"]; // the secret style needs Ascension I on these five
@@ -319,6 +341,12 @@ const TIER_MOVES = {
     aw2: [M("Lead Storm", 8, "bolts", { n: 12, dmg: 3.2, r: 3, speed: 170, homing: 0.6, spread: 0.6, size: 0.6, color: 0xff5040 }), M("Sky Rail", 10, "beam", { len: 170, width: 3, dur: 0.8, dmg: 28, color: 0xffd060 }), M("Ghost Gunmen", 10, "clones", { n: 6, dmg: 7, color: 0xff5040 }), M("Final Volley", 11, "pillar", { n: 6, dmg: 12, r: 6, color: 0xff8060 })],
     aw0: [M("Bullet Storm", 7, "bolts", { n: 7, dmg: 3.5, r: 3, speed: 140, spread: 0.35, size: 0.6, color: 0xffb070 }), M("Ricochet", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xff8c3a }), M("Rail Shot", 9, "beam", { len: 120, width: 1.2, dur: 0.35, dmg: 20, color: 0xfff0c0 }), M("Airstrike", 10, "rain", { n: 6, dmg: 10, r: 7, spread: 12, color: 0xff7a20 })],
   },
+  ordinary: {
+    aw0: [M("Focused Flurry", 7, "rush", { hits: 18, dmg: 1.3, fin: 12, fwd: 80, up: 30, range: 14, color: 0xffffff }), M("Ground Pound", 9, "nova", { r: 20, dmg: 16, charge: 0.3, crater: 16, up: 45, color: 0xf2f2f2 }), M("Lightning Step", 6, "dashline", { dist: 55, dmg: 12, color: 0xffffff }), M("Wind Pressure", 9, "beam", { len: 70, width: 4, dur: 0.5, dmg: 18, color: 0xdde4ff })],
+  },
+  weaver: {
+    aw0: [M("Web Volley", 7, "bolts", { n: 8, dmg: 3.5, r: 3, speed: 110, homing: 1, spread: 0.4, size: 0.8, color: 0xf6d8ff }), M("Tangle Line", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xe04dff }), M("Silk Cyclone", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xe04dff }), M("Swing Kick", 6, "dashline", { dist: 55, dmg: 12, color: 0xf6d8ff })],
+  },
   astral: {
     aw0: [M("Comet Volley", 7, "bolts", { n: 6, dmg: 4.5, r: 4, speed: 85, homing: 0.8, spread: 0.5, size: 1.2, color: 0x8f9bff }), M("Celestial Pillar", 9, "pillar", { n: 3, dmg: 12, r: 6, color: 0xbfc6ff }), M("Nebula Beam", 9, "beam", { len: 70, width: 3, dur: 1.0, dmg: 18, color: 0x8f9bff }), M("Singularity", 11, "vortex", { r: 18, dur: 1.6, dmg: 14, color: 0x8f9bff })],
   },
@@ -366,6 +394,7 @@ export const AV = {
   gloves: ["none", "gloves", "fingerless", "gauntlets"],
   accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles", "wings", "jetpack", "sword", "mask", "chain", "bowtie", "shoulderpads", "shield"],
   builds: ["classic", "slim", "buff"],
+  trails: ["none", "neon", "fire", "rainbow", "sparkle", "smoke", "lightning", "bubbles", "stars", "ghost"],
 };
 
 export const DEFAULT_AVATAR = {
@@ -374,6 +403,7 @@ export const DEFAULT_AVATAR = {
   shirt: "hoodie", shirtColor: "#3b6bff", shirt2: "#ffffff", legs: "pants", pants: "#14161c", shoeStyle: "sneaker", shoes: "#ffffff",
   gloves: "none", gloveColor: "#14161c",
   acc: "scarf", accColor: "#ff3b4e", acc2: "none", acc2Color: "#ffd23b", neon: "#2fd8ff",
+  trail: "neon", trailColor: "#2fd8ff",
 };
 
 export function randomAvatar(seed) {
@@ -387,6 +417,7 @@ export function randomAvatar(seed) {
     shirt: p(AV.shirts), shirtColor: p(AV.colors), shirt2: p(AV.colors), legs: p(AV.legs), pants: p(AV.colors), shoeStyle: p(AV.shoeStyles), shoes: p(AV.colors),
     gloves: maybe(AV.gloves, 0.35), gloveColor: p(AV.colors),
     acc: p(AV.accs), accColor: p(AV.colors), acc2: maybe(AV.accs, 0.25), acc2Color: p(AV.colors), neon: p(AV.colors.slice(0, 8)),
+    trail: maybe(AV.trails, 0.35), trailColor: p(AV.colors.slice(0, 9)),
   };
 }
 

@@ -111,7 +111,8 @@ const T = {
     const g = f.game, tgt = f.aimAtTarget(p.len); const ch = 0.35; let tick = 0, mesh = null, core = null;
     const geo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true); geo.rotateX(Math.PI / 2); geo.translate(0, 0, 0.5);
     const make = (c, op) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false })); m.layers.set(1); m.frustumCulled = false; g.scene.add(m); return m; };
-    const cleanup = () => { if (mesh) { g.scene.remove(mesh); g.scene.remove(core); mesh.material.dispose(); core.material.dispose(); geo.dispose(); mesh = null; } };
+    let rec = null;
+    const cleanup = () => { if (rec) { rec.dead = true; rec.on = false; const B = g.beams || []; const i = B.indexOf(rec); if (i >= 0) B.splice(i, 1); if (f._beam === rec) f._beam = null; rec = null; } if (mesh) { g.scene.remove(mesh); g.scene.remove(core); mesh.material.dispose(); core.material.dispose(); geo.dispose(); mesh = null; } };
     const dir = f.fwd(V());
     f.act({ name: "tpl_beam", dur: ch + p.dur + 0.2, noGrav: f.flying, anim: (u, a) => (a.t < ch ? ATK.crouch(0) : ATK.point()), tick: (dt, a) => {
       f.vel.multiplyScalar(0.6);
@@ -119,12 +120,18 @@ const T = {
       if (tgt && !tgt.ko) dir.lerp(tgt.chestV(V()).sub(start).normalize(), Math.min(1, dt * 3)).normalize();
       else if (f.flying && f.in.aim && !f.remote) dir.copy(f.in.aim).normalize();
       f.yaw = Math.atan2(dir.x, dir.z);
+      if (!rec) { rec = { f, start: V(), dir, len: p.len, color: p.color, dmg: p.dmg, on: false, clash: null }; (g.beams = g.beams || []).push(rec); f._beam = rec; } // beams can clash (extras.js)
+      rec.start.copy(start);
+      if (rec.clash && a.t < ch) a.t = ch; // pulled into a clash mid-charge: fire now
       if (a.t < ch) { g.fx.burst({ pos: start, n: 3, cell: "magic", color: p.color, radius: 3, speed: [-8, -3], size: [1.4, 0.2], life: [0.15, 0.3], bright: 2 }); return; }
       if (a.t > ch + p.dur) { cleanup(); return; }
       if (!mesh) { mesh = make(p.color, 0.55); core = make(0xffffff, 0.9); g.sfx3("zap", f.pos); g.fx.fovKick = f.isPlayer ? 5 : g.fx.fovKick; }
-      const end = start.clone().addScaledVector(dir, p.len), w = (p.width || 2.5) * (0.85 + Math.sin(a.t * 50) * 0.15);
-      mesh.position.copy(start); mesh.lookAt(end); mesh.scale.set(w * 0.5, w * 0.5, p.len);
-      core.position.copy(start); core.lookAt(end); core.scale.set(w * 0.2, w * 0.2, p.len);
+      rec.on = true;
+      const L = rec.clash ? Math.max(1, rec.clashLen) : p.len;
+      const end = start.clone().addScaledVector(dir, L), w = (p.width || 2.5) * (rec.clash ? 1.35 : 1) * (0.85 + Math.sin(a.t * 50) * 0.15);
+      mesh.position.copy(start); mesh.lookAt(end); mesh.scale.set(w * 0.5, w * 0.5, L);
+      core.position.copy(start); core.lookAt(end); core.scale.set(w * 0.2, w * 0.2, L);
+      if (rec.clash) { a.t = Math.min(a.t, ch + p.dur - 0.05); return; } // locked in a clash: hold the beam, no damage
       g.fx.burst({ pos: end, n: 2, cell: "spark", color: 0xffffff, color2: p.color, speed: [6, 16], size: [1.6, 0.2], life: [0.15, 0.3], bright: 2 });
       g.fx.shake = Math.max(g.fx.shake, 0.25);
       tick -= dt;
@@ -132,6 +139,7 @@ const T = {
         tick = 0.1; const per = p.dmg / Math.max(1, p.dur / 0.1);
         for (const e of f.enemies()) {
           const c = e.chestV(V()), tt = clamp(V().subVectors(c, start).dot(dir), 0, p.len);
+          if (e._beam && !e._beam.dead && e._beam.dir.dot(dir) < -0.5) continue; // they're answering with a beam: that's a clash, not a hit
           if (c.distanceTo(start.clone().addScaledVector(dir, tt)) < (p.width || 2.5) + 1) f.applyHit(e, { dmg: per, stun: 0.5, kb: flat(dir).multiplyScalar(10).setY(2), quiet: true, sound: "hit", color: p.color });
         }
       }
