@@ -58,7 +58,7 @@ export class Terrain {
     if (alt < 1.5) out.copy(C_FLAT).multiplyScalar(0.9 + n * 0.2);
     else {
       out.copy(C_MID).lerp(C_ROCK, smooth(0.8, 0.45, ny));
-      const frost = smooth(60, 130, alt + n * 25) * smooth(0.5, 0.8, ny);
+      const frost = smooth(420, 720, alt + n * 90) * smooth(0.1, 0.42, ny); // snow caps on the high peaks
       out.lerp(C_FROST, frost);
       const strata = 0.88 + 0.12 * Math.sin(y * 0.42 + vnoise(x / 40, z / 40) * 6); // rock layers on cliffs
       out.multiplyScalar((0.85 + n * 0.3) * (ny < 0.8 ? strata : 1));

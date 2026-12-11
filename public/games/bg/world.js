@@ -10,6 +10,7 @@ export const S = 2.5; // the whole map is scaled up 2.5x
 export const GROUND = -9.9 * S;
 export const LIMIT = 585 * S; // the whole map is playable (map spans ±594 before scaling)
 const _mc = new THREE.Color();
+const MASS_R = 40, MASS_P = 1.1, MASS_H = 340, RIDGE_K = 2.0, CRAG = 0.3; // mountain shape (raw map units)
 export const ARENA = new THREE.Vector3(-212 * S, GROUND, 0); // flat field under the light bars
 
 export class World {
@@ -52,6 +53,35 @@ export class World {
       for (let j = NZ - 2; j >= 0; j--) for (let i = NX - 2; i > 0; i--) { const k = j * NX + i; relax(k, k + 1, 1); relax(k, k + NX, 1); relax(k, k + NX + 1, R2); relax(k, k + NX - 1, R2); }
     }
     for (let pass = 0; pass < 2; pass++) { const c = h.slice(); for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) { const k = j * NX + i; if (!raised[k] && !raised[k - 1] && !raised[k + 1]) continue; h[k] = (c[k] * 4 + c[k - 1] + c[k + 1] + c[k - NX] + c[k + NX]) / 8; } }
+    // Real-mountain scale: a broad mountain mass (a very wide blur of the original range) lifts the whole
+    // range up, the original ridges ride on top of it, and craggy ridged noise breaks up the slopes.
+    // The flat field on the west side (the light-bar arena) stays flat.
+    const vn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+      const a3 = nz2(xi, zi), b3 = nz2(xi + 1, zi), c3 = nz2(xi, zi + 1), d3 = nz2(xi + 1, zi + 1); return (a3 + (b3 - a3) * u) * (1 - v) + (c3 + (d3 - c3) * u) * v; };
+    const ridged = (x, z) => { let sum = 0, amp = 0.5, f = 1; for (let o = 0; o < 4; o++) { const r1 = 1 - Math.abs(vn(x * f, z * f) * 2 - 1); sum += r1 * r1 * amp; f *= 2.07; amp *= 0.5; } return sum; };
+    const blur = (src, R) => { // 3 box passes each way ~ gaussian
+      let a4 = src.slice(), b4 = new Float32Array(src.length);
+      for (let pass = 0; pass < 3; pass++) {
+        for (let j = 0; j < NZ; j++) { let acc = 0; const r0 = j * NX; for (let i = -R; i <= R; i++) acc += a4[r0 + Math.min(NX - 1, Math.max(0, i))];
+          for (let i = 0; i < NX; i++) { b4[r0 + i] = acc / (2 * R + 1); acc += a4[r0 + Math.min(NX - 1, i + R + 1)] - a4[r0 + Math.max(0, i - R)]; } }
+        for (let i = 0; i < NX; i++) { let acc = 0; for (let j = -R; j <= R; j++) acc += b4[Math.min(NZ - 1, Math.max(0, j)) * NX + i];
+          for (let j = 0; j < NZ; j++) { a4[j * NX + i] = acc / (2 * R + 1); acc += b4[Math.min(NZ - 1, j + R + 1) * NX + i] - b4[Math.max(0, j - R) * NX + i]; } }
+      }
+      return a4;
+    };
+    const raw0 = new Float32Array(h.length); for (let k = 0; k < h.length; k++) raw0[k] = Math.max(0, h[k] - meta.base);
+    const d0 = blur(raw0, 1); // take the hard edge off the old cliffs before they get scaled up
+    const mass = blur(d0, MASS_R); let mmax = 0; for (let k = 0; k < h.length; k++) mmax = Math.max(mmax, mass[k]);
+    for (let k = 0; k < h.length; k++) {
+      const i = k % NX, j = (k / NX) | 0, x = M.X0 + i;
+      const ax = x + 212, az = M.Z0 + j, ad = Math.hypot(ax, az * 0.8); // keep the light-bar arena flat
+      const keep = Math.min(1, Math.max(0, (ad - 70) / 90)); const west = keep * keep * (3 - 2 * keep);
+      const m = Math.pow(mass[k] / mmax, MASS_P) * west;
+      let d = d0[k] * RIDGE_K * (0.35 + 0.65 * west) + m * MASS_H;
+      const crag = (ridged(i / 110, j / 110) - 0.42) * CRAG * Math.min(1, m * 1.6);
+      d = Math.max(0, d * (1 + crag));
+      h[k] = meta.base + d;
+    }
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const d = Math.min(i, NX - 1 - i, j, NZ - 1 - j); if (d < 28) { const k = j * NX + i, t = Math.max(0, (d - 3) / 25); h[k] = meta.base + (h[k] - meta.base) * t * t * (3 - 2 * t); } }
     this.h = h; this.h0 = h.slice(); this.dmg = new Float32Array(h.length); this.meta = M; this.mod = null;
   }
@@ -205,7 +235,7 @@ export class World {
     if (gfx.shadows) {
       moon.castShadow = true;
       moon.shadow.mapSize.set(gfx.shadows, gfx.shadows);
-      const A = gfx.shadowArea || 70, s = moon.shadow.camera; s.left = -A; s.right = A; s.top = A; s.bottom = -A; s.near = 10; s.far = 900;
+      const A = gfx.shadowArea || 70, s = moon.shadow.camera; s.left = -A; s.right = A; s.top = A; s.bottom = -A; s.near = 10; s.far = 4200;
       moon.shadow.bias = -0.0008; moon.shadow.normalBias = 0.6;
     }
     this.moon = moon;
@@ -219,7 +249,7 @@ export class World {
   follow(p) {
     if (!this.moon) return;
     this.moon.target.position.copy(p);
-    this.moon.position.set(p.x - 200, p.y + 380, p.z + 240);
+    this.moon.position.set(p.x - 800, p.y + 1520, p.z + 960); // far enough up that the tallest peaks still cast shadows
   }
 
   update(dt, mood = 0) {

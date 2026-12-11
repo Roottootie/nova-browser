@@ -162,9 +162,9 @@ export class Fighter {
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
         this.runT = mv > 0.5 && !this.blocking ? Math.max(this.runT + dt * (this.asc ? 2 : 1), this.asc === 2 ? 2 : 0) : Math.max(0, this.runT - dt * 3); // Zenith: full speed instantly
         const m = clamp((this.runT - 0.25) / 1.2, 0, 1); this.momentum = m * m * (3 - 2 * m);
-        // Zenith: about 2.5x faster, then Overdrive builds for 3 more seconds of running (up to about 3.5x)
+        // Zenith: about 5x faster, then Overdrive builds for 3 more seconds of running (up to about 6.5x)
         const od = this.asc === 2 ? clamp((this.runT - 2) / 3, 0, 1) : 0; this.overdrive = od;
-        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? 3 + od * 1.4 : this.asc ? 1.25 : 1);
+        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? 5.5 + od * 2.5 : this.asc ? 1.25 : 1);
       }
       if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
       if (this.blocking) sp *= this.asc && this.style === "brawler" ? 0.8 : 0.3;

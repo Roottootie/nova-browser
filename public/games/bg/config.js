@@ -174,7 +174,7 @@ export const ASCENSIONS2 = {
   },
   speedster: {
     name: "Zenith", color: "#eef4ff", glow: 0xe0ecff, aura: 0x6ad0ff, tag: "Faster than the light it leaves behind.",
-    passive: "Everything Tempest has, plus: full Momentum instantly, runs about 3x faster with Overdrive building the longer you run, and your lightning zaps anyone within 7 studs.",
+    passive: "Everything Tempest has, plus: full Momentum instantly, runs about 6x faster with Overdrive building the longer you run, and your lightning zaps anyone within 7 studs.",
     awaken: { name: "Lightspeed", ult: "Stillness", desc: "New awakened moves. Ult: time stops for the whole map, then lightning falls on everyone." },
     task: [{ k: "bh", n: 1, l: "Fly to the black hole as Tempest (Free Roam)" }, { k: "run", n: 60000, l: "Run 60,000 studs at full Momentum as Tempest" }],
   },
