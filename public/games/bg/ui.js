@@ -1,5 +1,6 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
+import { EMOTES } from "./avatar.js";
 import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, ASTRAL_REQ, styleDef } from "./config.js";
 import { MOON, BH, EARTH_C, SPACE_Y, CITY } from "./space.js";
 
@@ -30,6 +31,7 @@ export class UI {
     if (id === "back") id = this.g.state === "paused" ? "pause" : "menu";
     if (id === "training") { this.g.startMatch("training"); return; }
     if (id === "roam") { this.g.startMatch("roam"); return; }
+    if (id === "raid") { this.g.startMatch("raid"); return; }
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
@@ -202,6 +204,16 @@ export class UI {
     $$("[data-pick]", el).forEach((p) => { p.oninput = () => { d[p.dataset.pick] = p.value; this.g.previewAvatar(d); }; p.onchange = () => this.renderAvatarTab(); });
   }
 
+  // ---------------- emotes ----------------
+  toggleEmotes(on) {
+    const el = $("#hud .emotes"); this.emotesOpen = on ?? !this.emotesOpen;
+    if (this.emotesOpen && !el.childElementCount) {
+      el.innerHTML = EMOTES.map((e, i) => `<button data-emo="${i}"><kbd>${i + 1}</kbd>${e.name}</button>`).join("");
+      el.onclick = (ev) => { const b = ev.target.closest("[data-emo]"); if (!b || !this.g.player) return; this.g.player.emote(+b.dataset.emo); this.toggleEmotes(false); };
+    }
+    el.hidden = !this.emotesOpen;
+  }
+
   // ---------------- HUD ----------------
   // the four move buttons (they change when you awaken)
   renderMoves(P) {
@@ -285,6 +297,14 @@ export class UI {
         el.lastChild.textContent = dd >= 1000 ? (dd / 1000).toFixed(dd < 10000 ? 1 : 0) + "k" : Math.round(dd);
       });
     }
+    // boss raid: the boss's health and the clock
+    const bb = $(".bossbar", hud), M = g.mode;
+    if (M.raid && M.boss) {
+      bb.hidden = false; const b = M.boss, k = Math.max(0, b.hp / b.maxHp), tl = Math.max(0, M.timeLeft);
+      bb.querySelector(".bn").textContent = b.name + (M.enraged ? " · ENRAGED" : ""); bb.querySelector("i").style.width = (k * 100).toFixed(1) + "%";
+      bb.querySelector(".bt").textContent = `${Math.ceil(b.hp)} / ${b.maxHp} · ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, "0")}`;
+      bb.classList.toggle("rage", !!M.enraged);
+    } else if (!bb.hidden) bb.hidden = true;
     // combo
     const cb = $(".combo", hud);
     if (P.combo >= 2) { cb.hidden = false; cb.innerHTML = P.combo + "<small>combo</small>"; } else cb.hidden = true;

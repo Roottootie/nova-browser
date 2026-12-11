@@ -439,4 +439,14 @@ export const ATK = {
   point: () => P({ rax: -1.55, raz: -0.05, ray: -0.2, ty: -0.3, lax: -0.2, laz: 0.3, llx: -0.3, rlx: 0.3, bh: -0.15 }),
   crouch: (t) => P({ bh: -0.9, bx: 0.35, lax: 0.6, laz: 0.5, rax: 0.6, raz: -0.5, llx: -1.3, rlx: -1.3 }),
 };
+// emotes: name, how long it plays, and the pose over time
+export const EMOTES = [
+  { id: "wave",  name: "Wave",  dur: 2.4, pose: (t) => P({ rax: -2.75, raz: -0.35 + Math.sin(t * 11) * 0.38, hy: 0.15, laz: 0.12 }) },
+  { id: "dance", name: "Dance", dur: 4.5, pose: (t) => { const s = Math.sin(t * 7), c = Math.cos(t * 7); return P({ bh: Math.abs(s) * 0.25 - 0.12, by: s * 0.35, bz: c * 0.08, rax: s > 0 ? -2.7 : -0.4, lax: s > 0 ? -0.4 : -2.7, raz: -0.4, laz: 0.4, llx: s * 0.45, rlx: -s * 0.45, hx: c * 0.12 }); } },
+  { id: "flex",  name: "Flex",  dur: 2.6, pose: (t) => P({ laz: 1.45, raz: -1.45, lax: -0.35 + Math.sin(t * 6) * 0.1, rax: -0.35 - Math.sin(t * 6) * 0.1, tx: -0.08, bh: -0.15, llz: 0.22, rlz: -0.22, by: Math.sin(t * 2) * 0.2 }) },
+  { id: "laugh", name: "Laugh", dur: 2.6, pose: (t) => P({ tx: -0.3 + Math.sin(t * 22) * 0.05, hx: -0.35, lax: -0.75, laz: -0.35, rax: -0.75, raz: 0.35, bh: Math.abs(Math.sin(t * 22)) * 0.06 }) },
+  { id: "sit",   name: "Sit",   dur: 6,   pose: (t) => P({ bh: -1.75, llx: -1.5, rlx: -1.5, lax: -0.35, rax: -0.35, laz: 0.25, raz: -0.25, tx: -0.08, hy: Math.sin(t * 0.7) * 0.25 }) },
+  { id: "spin",  name: "Spin",  dur: 2.2, pose: (t) => P({ by: t * 13, laz: 1.5, raz: -1.5, bh: 0.15, llz: 0.15, rlz: -0.15, hx: -0.15 }) },
+];
+
 export { ease, lerp };

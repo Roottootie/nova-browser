@@ -1,6 +1,6 @@
 // Neon Battlegrounds — fighters, physics, hits, and every move for all five styles.
 import * as THREE from "three";
-import { Avatar, POSE, ATK, lerp } from "./avatar.js";
+import { Avatar, POSE, ATK, lerp, EMOTES } from "./avatar.js";
 import { STYLES, ASCENSIONS, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
 const OUTER = 9000; // how far you can fly out past the map at low altitude
@@ -22,7 +22,7 @@ export class Fighter {
   constructor(game, o) {
     this.id = FID++;
     this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.asc = ASCENSIONS[this.style] ? Math.max(0, Math.min(2, o.asc === true ? 1 : o.asc | 0)) : 0; this.S = styleDef(this.style, this.asc); // 0 base, 1 Ascension I, 2 Ascension II
-    this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy;
+    this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy; this.team = o.team || null; this.boss = !!o.boss; this.noRespawn = !!o.noRespawn;
     this.remote = !!o.remote; this.owner = o.owner || 0; this.idx = o.idx || 0; this.key = o.key || null; this.netBuf = []; // online
     this.av = new Avatar(o.avatar, { shadows: game.gfx.shadows > 0 });
     game.scene.add(this.av.root);
@@ -52,12 +52,12 @@ export class Fighter {
   dispose() { this.game.scene.remove(this.av.root); this.av.dispose(); const fx = this.game.fx; fx.dropTrail(this.trL); fx.dropTrail(this.trR); fx.dropTrail(this.trB); fx.dropShield(this.shield); }
 
   get chest() { return _d.copy(this.pos).setY(this.pos.y + 2.9); }
-  chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + 2.9); }
+  chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + (this.boss ? 4 : 2.9)); }
   fwd(out = V()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   right(out = V()) { return out.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); }
   front(dist, h = 2.9, out = V()) { return this.fwd(out).multiplyScalar(dist).add(this.pos).setY(this.pos.y + h); }
   canAct() { return !this.ko && !this.action && this.stun <= 0 && !this.tumble && !this.grabbedBy && this.getUpT <= 0; }
-  enemies() { return this.game.fighters.filter((f) => f !== this && !f.ko); }
+  enemies() { return this.game.fighters.filter((f) => f !== this && !f.ko && !(this.team && f.team === this.team)); }
 
   dmgMult() {
     let m = 1;
@@ -66,6 +66,7 @@ export class Fighter {
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
+    if (this.boss) m *= this.bossDmg || 1.3;
     return m;
   }
 
@@ -129,7 +130,8 @@ export class Fighter {
       if (!this.invisible) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
     }
 
-    if (this.ko) { this.koT += dt; this.physics(dt); this.animate(dt); if (this.koT > 4 && g.mode.respawn) g.respawn(this); return; }
+    if (this.ko) { this.koT += dt; this.physics(dt); this.animate(dt); if (this.koT > 4 && (this.boss || this.noRespawn)) this.av.root.visible = false; else if (this.koT > 4 && g.mode.respawn) g.respawn(this); return; }
+    if (this.action && this.action.name === "emote" && !this.remote && (Math.hypot(this.in.mx || 0, this.in.mz || 0) > 0.2 || this.in.jumpP || this.in.m1P || this.in.dashP || this.in.skillP || this.in.block || this.in.awakenP)) { this.endAction(); this.emit({ k: "emo", e: -1 }); }
     if (this.grabbedBy) { this.stun = 0.2; this.animate(dt); return; }
 
     if (this.stun > 0) { this.stun -= dt; if (this.action && !this.superArmor) this.endAction(); }
@@ -365,6 +367,7 @@ export class Fighter {
         case "aw": this.awaken = 100; this.awakened = false; this.tryAwaken(true); break;
         case "ult": this.awakened = true; this.ultUsed = false; this.tryAwaken(true); break;
         case "fl": this.flying = !d.on; this.toggleFly(true); break;
+        case "emo": if ((d.e | 0) < 0) { if (this.action && this.action.name === "emote") this.action = null; } else this.emote(d.e | 0, true); break;
         case "gk": { const t = g.fighterByKey(d.t); const fn = GRAB_FOLLOW[d.m]; if (t && fn) { this.grabbing = t; t.grabbedBy = this; fn(this, t); } break; }
       }
     } finally { g.simRemote = false; }
@@ -571,6 +574,8 @@ export class Fighter {
   applyHit(t, s) {
     const g = this.game;
     if (this.remote && !g.netApplying) return false;
+    if (t.boss && s.grab) return false; // bosses can't be grabbed
+    if (this.team && t.team === this.team) return false; // no friendly fire
     if (t.remote) return this.netHit(t, s);
     if (this.invisible > 0 && !this.remote && !(this.nightT > 0) && !s.keepHidden) this.unveil();
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
@@ -611,13 +616,14 @@ export class Fighter {
       t.grabbedBy = this; this.grabbing = t; t.action = null; t.flying = false; t.tumble = false; t.blocking = false; g.sfx3("grab", p);
       return true;
     }
-    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.style === "tectonic" && (t.awakened || (t.asc >= 1 && t.grounded))) || (t.asc === 2 && t.style === "powerhouse")) && !s.heavy; // Overlord shrugs off light hits
+    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.style === "tectonic" && (t.awakened || (t.asc >= 1 && t.grounded))) || (t.asc === 2 && t.style === "powerhouse") || t.boss) && !s.heavy; // Overlord shrugs off light hits
     if (!armored) {
       if (t.action) t.endAction();
       t.flying = s.heavy ? false : t.flying;
       t.blocking = false;
-      t.stun = Math.max(t.stun, s.stun ?? 0.5); t.flyHold = 0;
-      if (s.kb) {
+      t.stun = Math.max(t.stun, t.boss ? Math.min(0.25, s.stun ?? 0.5) : s.stun ?? 0.5); t.flyHold = 0;
+      if (s.kb && t.boss) t.vel.addScaledVector(s.kb, 0.15); // a boss barely budges
+      else if (s.kb) {
         t.vel.copy(s.kb); if (t.style === "tectonic" && t.grounded) t.vel.multiplyScalar(0.6); // Bedrock
         if (s.kb.length() > 24) { t.tumble = true; t.tumbleT = 0; t.grounded = false; t.pos.y += 0.1; }
       }
@@ -743,6 +749,12 @@ export class Fighter {
     }]] });
   }
 
+  // play an emote (cancelled by moving or attacking)
+  emote(i, fromNet) {
+    const E = EMOTES[i]; if (!E || (!fromNet && !this.canAct()) || this.flying) return;
+    this.act({ name: "emote", dur: E.dur, lockMove: false, anim: (u, a) => E.pose(a.t), tick: () => { this.vel.x *= 0.7; this.vel.z *= 0.7; } });
+    if (!fromNet) this.emit({ k: "emo", e: i });
+  }
   unveil() { this.invisible = 0; this.av.root.visible = true; this.game.fx.burst({ pos: this.chestV(V()), n: 14, cell: "smoke", alpha: true, color: 0x3a2a5a, speed: [3, 8], size: [2, 4], life: [0.4, 0.8], a0: 0.7 }); }
 
   // ---------------- basic moves ----------------

@@ -11,6 +11,7 @@ import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, D
 import "./ascend.js"; // registers the ascended movesets
 import "./astral.js"; // registers the Astral style
 import "./newstyles.js"; // registers Tectonic, Frostbite and Deadeye
+import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
 import { FX } from "./fx.js";
@@ -352,20 +353,65 @@ class Game {
     if (!this.styleUnlocked(s.style)) s.style = "brawler"; // the secret style is still locked
     if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
     else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
+    else if (kind === "raid") this.mode = { name: "Boss Raid", respawn: true, raid: true, timeLeft: 300, specT: 7 };
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
-    this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true }, 0, 1);
+    this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, team: kind === "raid" ? "heroes" : null }, 0, 1);
     this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
     if (kind === "roam") this.player.awaken = 100;
     else if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
+    else if (kind === "raid") this.setupRaid();
     else this.botSet(s.bots, s.diff, false);
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
     this.ui.setupHud(this.player);
     this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
     this.state = "play";
     this.autoT = 0;
-    this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : "Fight!", this.player.S.color, 1.2);
+    this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : kind === "raid" ? "BOSS RAID: take down " + this.mode.boss.name + "!" : "Fight!", kind === "raid" ? "#ff5a6e" : this.player.S.color, kind === "raid" ? 2.6 : 1.2);
     if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to space, then visit the Moon and the black hole · B spawns a dummy", "#9fd8ff", 4), 1300);
     if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
+  }
+
+  // ---------------- Boss Raid: you + allies vs one giant boss ----------------
+  setupRaid() {
+    const s = this.save, diff = s.diff, K = { easy: 0.7, normal: 1, hard: 1.4 }[diff] || 1;
+    const names = [...BOT_NAMES].sort(() => Math.random() - 0.5), pool = this.pickStyles(), allies = Math.max(1, Math.min(4, s.bots));
+    for (let i = 0; i < allies; i++) this.addFighter({ name: names[i], style: pool[(Math.random() * pool.length) | 0], asc: this.botAsc(diff), avatar: randomAvatar((Math.random() * 1e9) | 0), bot: DIFFICULTY[diff], diff, team: "heroes" }, i + 1, allies + 2);
+    const BOSSES = ["Gravemaw", "The Ironclad", "Star Eater", "Neon Behemoth", "Voidlord Kael", "Magmaw", "The Tyrant"];
+    const av = randomAvatar((Math.random() * 1e9) | 0); Object.assign(av, { build: "buff", face: ["angry", "tough", "visor", "robot"][(Math.random() * 4) | 0], neon: "#ff3b4e", acc: ["horns", "cape", "shoulderpads"][(Math.random() * 3) | 0], acc2: "none", hat: Math.random() < 0.5 ? "crown" : "helmet", hatColor: "#ffd23b" });
+    const boss = this.addFighter({ name: BOSSES[(Math.random() * BOSSES.length) | 0], style: pool[(Math.random() * pool.length) | 0], asc: diff === "hard" ? 2 : 1, avatar: av, bot: DIFFICULTY[diff === "easy" ? "normal" : "hard"], diff: diff === "easy" ? "normal" : "hard", team: "boss", boss: true }, allies + 1, allies + 2);
+    const heroes = allies + 1;
+    boss.maxHp = boss.hp = Math.round((360 + 140 * heroes) * K); boss.bossDmg = 0.75 * K;
+    boss.av.root.scale.setScalar(2.2);
+    boss.pos.copy(this.world.flatSpot(ARENA.x + 45, ARENA.z, 8)); boss.faceTo(this.player.pos);
+    this.mode.boss = boss; this.mode.K = K;
+  }
+  raidTick(dt) {
+    const M = this.mode, b = M.boss; if (!b || this.state !== "play") return;
+    M.timeLeft -= dt;
+    for (const f of this.fighters) if (f.noRespawn && f.ko && f.koT > 4.5) { this.dropFighter(f); break; } // clear away beaten minions
+    if (M.timeLeft <= 0 && !b.ko) { this.ui.toast("Time's up!", "#ff5a6e", 2); return this.endMatch(b); }
+    if (b.ko) return;
+    const enraged = b.hp < b.maxHp * 0.5;
+    if (enraged && !M.enraged) { M.enraged = true; this.ui.toast(b.name.toUpperCase() + " IS ENRAGED!", "#ff3b4e", 2.4); this.fx.flash = 0.5; this.fx.flashColor = "#ff3b4e"; b.bossDmg *= 1.25; b.awaken = 100; this.sfx.play("awaken"); }
+    if (enraged && Math.random() < dt * 3) this.fx.burst({ pos: b.chestV(_v), n: 2, cell: "flame", color: 0xffffff, color2: 0xff3b4e, radius: 3, speed: [2, 6], size: [3, 0.5], life: [0.3, 0.6], bright: 2 });
+    M.specT -= dt;
+    if (M.specT > 0 || !b.canAct()) return;
+    M.specT = (enraged ? 5 : 7.5) / Math.sqrt(M.K) + Math.random() * 2;
+    const heroes = this.fighters.filter((f) => f.team === "heroes" && !f.ko);
+    if (!heroes.length) return;
+    const near = heroes.filter((h) => h.pos.distanceTo(b.pos) < 24).length, pick = Math.random();
+    const big = enraged ? 1.3 : 1;
+    if (near >= 2 && pick < 0.45) { this.ui.toast(b.name + " charges a shockwave!", "#ff5a6e", 1.2); T.nova(b, { r: 26 * big, dmg: 13, charge: 0.9, pull: enraged, crater: 20, up: 45, color: 0xff3b4e }); }
+    else if (pick < 0.65) { T.rain(b, { n: Math.round(8 * big), dmg: 9, r: 7, spread: 13, color: 0xff6a3b }); }
+    else if (pick < 0.82) { T.beam(b, { len: 80, width: 3.4, dur: 1.2, dmg: 18, color: 0xff3b4e }); }
+    else if (this.fighters.filter((f) => f.team === "boss" && f !== b && !f.ko).length < 3) { // summon minions
+      this.ui.toast(b.name + " summons minions!", "#ff5a6e", 1.4);
+      for (let i = 0; i < (enraged ? 3 : 2); i++) {
+        const m = this.addFighter({ name: "Minion", style: STYLE_IDS[(Math.random() * 5) | 0], asc: 0, avatar: Object.assign(randomAvatar((Math.random() * 1e9) | 0), { neon: "#ff3b4e", face: "angry" }), bot: DIFFICULTY.easy, diff: "easy", team: "boss", noRespawn: true }, 0, 1);
+        m.maxHp = m.hp = 45; m.pos.copy(this.world.flatSpot(b.pos.x + (Math.random() - 0.5) * 16, b.pos.z + (Math.random() - 0.5) * 16, 3));
+        this.fx.beam(m.pos, 0xff3b4e, { r: 3, height: 60, dur: 0.6 });
+      }
+    } else T.pillar(b, { n: 4, dmg: 11, r: 6, range: 120, color: 0xff3b4e }, { noAct: true });
   }
 
   fighterByKey(k) { if (!k) return null; for (const f of this.fighters) if (f.key === k) return f; return null; }
@@ -616,6 +662,8 @@ class Game {
     }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
     if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
+    if (this.mode.raid && f.boss && this.state === "play") { this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2200); }
+    if (killer && killer.bot && !killer.boss && !killer.remote && this.state === "play" && Math.random() < 0.3) setTimeout(() => { if (!killer.ko && killer.canAct() && !killer.nearestEnemy(14)) killer.emote((Math.random() * 6) | 0); }, 700);
   }
   onAwaken(f) { if (this.state === "play" && !f.isPlayer && this.isNear(f.pos, 120)) this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> awakened: ${f.S.awaken.name}`); }
 
@@ -625,10 +673,10 @@ class Game {
     this.unlockMouse();
     $("#hud").hidden = true; $("#touch").hidden = true;
     const e = $("#end");
-    e.querySelector(".t").textContent = winner.isPlayer ? "You win!" : winner.name + " wins";
+    e.querySelector(".t").textContent = this.mode.raid ? (winner.boss ? winner.name + " wins…" : "Boss defeated!") : winner.isPlayer ? "You win!" : winner.name + " wins";
     e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
     this.ui.show("end");
-    this.sfx.play(winner.isPlayer ? "awaken" : "ko");
+    this.sfx.play(winner.isPlayer || (this.mode.raid && !winner.boss) ? "awaken" : "ko");
   }
 
   pause() {
@@ -709,7 +757,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -736,6 +784,11 @@ class Game {
     I.block = K.has("KeyF");
     I.dashP = pr.has("KeyQ");
     I.m1P = pr.has("M1") || (c.m1Held && P.m1T > 0.12);
+    if (pr.has("KeyT")) this.ui.toggleEmotes(); // emote menu: T, then 1-6
+    if (this.ui.emotesOpen) {
+      for (let k = 1; k <= 6; k++) if (pr.has("Digit" + k)) { pr.delete("Digit" + k); P.emote(k - 1); this.ui.toggleEmotes(false); }
+      if (pr.has("Escape")) this.ui.toggleEmotes(false);
+    }
     I.skillP = pr.has("Digit1") ? 1 : pr.has("Digit2") ? 2 : pr.has("Digit3") ? 3 : pr.has("Digit4") ? 4 : 0;
     I.awakenP = pr.has("KeyG");
     if (pr.has("KeyR")) { // walk / run toggle
@@ -813,6 +866,7 @@ class Game {
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
+      if (this.mode.raid) this.raidTick(gdt);
       if (this.timeStop > 0) this.timeStop = Math.max(0, this.timeStop - gdt);
       this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
       this.fx.update(gdt);

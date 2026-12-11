@@ -160,6 +160,17 @@ h1, h2, h3 { margin: 0; }
 #hud .toast { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font: 900 italic 34px/1 system-ui; text-transform: uppercase; text-align: center; text-shadow: 0 0 20px var(--tc, #fff), 0 3px 0 #000; white-space: nowrap; }
 #hud .toast.small { font-size: 18px; font-style: normal; font-weight: 700; }
 #hud .cross { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px #000; opacity: .8; }
+#hud .bossbar { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); width: min(560px, 70vw); text-align: center; pointer-events: none; }
+#hud .bossbar .bn { font: 900 15px/1.2 system-ui; letter-spacing: .14em; text-transform: uppercase; color: #ffd0d6; text-shadow: 0 0 12px rgba(255,59,78,.9), 0 2px 0 #000; }
+#hud .bossbar .bb { height: 14px; margin: 5px 0 3px; border-radius: 8px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,90,110,.6); overflow: hidden; }
+#hud .bossbar .bb i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #ff3b4e, #ff8a5a); box-shadow: 0 0 12px #ff3b4e; transition: width .15s; }
+#hud .bossbar.rage .bb i { background: linear-gradient(90deg, #ff1030, #ffd23b); animation: rage .5s infinite alternate; }
+@keyframes rage { to { filter: brightness(1.5); } }
+#hud .bossbar .bt { font: 700 11px/1.2 ui-monospace, monospace; color: var(--dim); }
+#hud .emotes { position: absolute; left: 50%; bottom: 190px; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 92vw; pointer-events: auto; }
+#hud .emotes button { background: rgba(14,16,30,.85); border: 1px solid rgba(255,255,255,.18); color: #fff; border-radius: 10px; padding: 7px 11px; font: 700 13px system-ui; cursor: pointer; }
+#hud .emotes button:hover { border-color: var(--acc); }
+#hud .emotes kbd { margin-right: 6px; opacity: .7; }
 #hud .alt { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); text-align: center; font: 800 15px/1.1 ui-monospace, monospace; letter-spacing: .12em; color: #fff; text-shadow: 0 0 10px rgba(120,140,255,.8), 0 2px 0 #000; }
 #hud .alt small { display: block; font: 700 10px/1.4 system-ui; letter-spacing: .3em; color: var(--dim); }
 #hud .alt.space small { color: #cfd8ff; }
@@ -205,6 +216,7 @@ h1, h2, h3 { margin: 0; }
     <div class="btns">
       <button class="btn big primary" data-go="setup">▶ Play vs Bots</button>
       <button class="btn big" data-go="online">🌐 Play Online</button>
+      <button class="btn big" data-go="raid">👹 Boss Raid</button>
       <button class="btn big" data-go="roam">🌌 Free Roam</button>
       <button class="btn big" data-go="training">🥊 Training</button>
       <button class="btn big" data-go="avatar">🧍 Avatar</button>
@@ -298,6 +310,7 @@ h1, h2, h3 { margin: 0; }
       <div><kbd>Space ×2</kbd>Fly (Powerhouse, or anyone in Free Roam)</div><div><kbd>Ctrl</kbd>/<kbd>C</kbd>Fly down</div>
       <div><kbd>W</kbd> + look up/down</div><div>Flying goes where you look. Hold W to build up to a hypersonic boost and fly into space.</div>
       <div><kbd>R</kbd>Walk / run toggle</div>
+      <div><kbd>T</kbd>Emotes (then 1-6)</div>
       <div><kbd>B</kbd>Spawn a dummy (Free Roam)</div>
       <div><kbd>Scroll</kbd>Zoom</div><div><kbd>Right drag</kbd>Turn camera when the mouse is unlocked</div>
       <div><kbd>Esc</kbd>Pause</div>
@@ -319,6 +332,8 @@ h1, h2, h3 { margin: 0; }
   <div class="dmgs"></div>
   <div class="lockon" hidden></div>
   <div class="alt" hidden></div><div class="nav" hidden></div>
+  <div class="bossbar" hidden><div class="bn"></div><div class="bb"><i></i></div><div class="bt"></div></div>
+  <div class="emotes" hidden></div>
   <div class="cross" hidden></div>
   <div class="combo" hidden></div>
   <div class="toast" hidden></div>
@@ -346,6 +361,7 @@ h1, h2, h3 { margin: 0; }
   <button class="tb" data-t="g" style="right:calc(4vw + 186px);bottom:4vh">G</button>
   <button class="tb" data-t="down" style="left:calc(4vw + 160px);bottom:6vh" hidden>▼</button>
   <button class="tb" data-t="walk" style="left:calc(4vw + 160px);bottom:calc(6vh + 70px);font-size:13px">Walk</button>
+  <button class="tb" data-t="emote" style="left:calc(4vw + 160px);bottom:calc(6vh + 140px);font-size:18px">😀</button>
   <button class="tb" data-t="pause" style="right:12px;top:12px;width:44px;height:44px">II</button>
 </div>
 
