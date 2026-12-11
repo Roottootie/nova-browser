@@ -272,36 +272,40 @@ export class Space {
     this._bhLoading = false;
   }
 
-  // Earth's rings (and a little planet, Proxima b, orbiting it), from "Proxima Centauri Star System" by ADITYA 3D (CC BY 4.0).
-  // The model's red star is gone; Earth sits in its place and the rings spin around Earth's equator.
+  // Earth's rings (and a little planet, Proxima b), from "Proxima Centauri Star System" by ADITYA 3D (CC BY 4.0).
+  // Same layout as the model with Earth in place of its red star: the rings sit 20 and 45 Earth-radii out with the
+  // model's tilt. That's far past what the camera can see, so each ring dot is pulled in along its line of sight in
+  // the vertex shader (the same trick place() uses for the Moon and the black hole): it looks identical, just closer.
   async loadRings() {
     if (this.rings || this._ringsLoading) return; this._ringsLoading = true;
     const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
     try {
       const gl = await new Promise((res, rej) => L.load(asset("assets/bg/space/earth_rings.glb"), res, undefined, rej));
       const find = (n) => gl.scene.getObjectByName(n);
-      const r1 = find("Proxima_Ring_1_Points_1"), r2 = find("Proxima_Ring_2_Points_2"), piv = find("Proxima_b_Orbit_Pivot_12"), pb = find("Proxima_b_5"), cl = find("Proxima_b_Cloud_Sphere_14");
-      const sys = new THREE.Group(); sys.scale.setScalar(R); // model units: the old star's radius = Earth's radius
-      const low = (this.gfx && this.gfx.particles < 0.6);
-      const ringMat = (c) => new THREE.PointsMaterial({ color: c, size: low ? 1.6 : 1.3, sizeAttenuation: false, transparent: true, opacity: 0.75, depthWrite: false, fog: false });
-      const prep = (ring, radius, col) => {
+      const tilt = find("Proxima_System_Tilt_10"), r1 = find("Proxima_Ring_1_Points_1"), r2 = find("Proxima_Ring_2_Points_2"), pb = find("Proxima_b_5"), cl = find("Proxima_b_Cloud_Sphere_14");
+      const low = this.gfx && this.gfx.particles < 0.6;
+      this.ringU = { uD0: { value: 40000 }, uD1: { value: 55000 }, uSize: { value: (low ? 1.7 : 1.5) * Math.min(2, devicePixelRatio || 1) } };
+      const ringMat = (col) => new THREE.ShaderMaterial({
+        uniforms: Object.assign({ uCol: { value: col } }, this.ringU), transparent: true, toneMapped: false, depthWrite: false, fog: false,
+        vertexShader: "uniform float uD0, uD1, uSize; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vec3 r = w.xyz - cameraPosition; float d = length(r), k = 1.; if (d > uD0) k = (uD0 + (uD1 - uD0) * (1. - uD0 / d)) / d; w.xyz = cameraPosition + r * k; gl_Position = projectionMatrix * viewMatrix * w; gl_PointSize = uSize; }",
+        fragmentShader: "uniform vec3 uCol; void main(){ gl_FragColor = vec4(uCol, 1.); \n#include <colorspace_fragment>\n }", // no tone mapping: it turns bright red orange
+      });
+      const sys = new THREE.Group(); sys.position.copy(EARTH_C); sys.scale.setScalar(R); // model units: the old star's radius = Earth's radius
+      if (tilt) sys.quaternion.copy(tilt.quaternion);
+      const prep = (ring, col) => {
         if (!ring) return null;
         const m = ringMat(col);
-        ring.traverse((o) => { if (o.isPoints) { o.material = m; o.frustumCulled = false; o.geometry.setDrawRange(0, Math.floor(o.geometry.attributes.position.count * (low ? 0.3 : 0.6))); } });
-        const box = new THREE.Box3().setFromObject(ring); ring.position.set(0, 0, 0); ring.quaternion.identity();
-        const g = new THREE.Group(); g.add(ring); ring.updateMatrixWorld(true);
-        const b2 = new THREE.Box3().setFromObject(ring), w = (b2.max.x - b2.min.x) / 2 || 1;
-        ring.scale.multiplyScalar(radius / w); sys.add(g); return g;
+        ring.traverse((o) => { if (o.isPoints) { o.material = m; o.frustumCulled = false; if (low) o.geometry.setDrawRange(0, Math.floor(o.geometry.attributes.position.count * 0.5)); } });
+        ring.position.set(0, 0, 0); ring.quaternion.identity(); sys.add(ring); return ring;
       };
-      this.ring1 = prep(r1, 1.75, new THREE.Color(0.85, 0.16, 0.07));
-      this.ring2 = prep(r2, 2.9, new THREE.Color(0.7, 0.12, 0.05));
-      if (piv && pb) { // Proxima b: a small extra planet orbiting outside the rings
-        const orbit = new THREE.Group(); sys.add(orbit); pb.parent.remove(pb); orbit.add(pb);
-        pb.position.set(6.2, 0.4, 0); pb.scale.setScalar(0.22);
+      this.ring1 = prep(r1, new THREE.Color(1, 0, 0)); // pure red, like the model
+      this.ring2 = prep(r2, new THREE.Color(0.85, 0, 0));
+      if (pb) { // Proxima b, orbiting at its distance from the model (9.5 Earth-radii)
+        pb.parent.remove(pb); pb.position.set(0, 0, 0); pb.quaternion.identity(); pb.scale.setScalar(1);
         pb.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.material.fog = false; if (o.material.transparent) o.material.depthWrite = false; } });
-        this.pbOrbit = orbit; this.pbClouds = cl;
+        this.pb = new THREE.Group(); this.pb.add(pb); this.pbAng = 2.5; this.pbClouds = cl; this.group.add(this.pb);
       }
-      this.rings = new THREE.Group(); this.rings.add(sys); this.rings.visible = false; this.group.add(this.rings);
+      this.rings = sys; this.rings.visible = false; this.group.add(sys);
     } catch (e) { /* no rings */ }
     this._ringsLoading = false;
   }
@@ -438,14 +442,18 @@ export class Space {
       this.atmo.position.copy(this.planet.position); this.atmo.scale.setScalar(k);
       const au = this.atmo.material.uniforms; au.uC.value.copy(this.planet.position); au.uR.value = R * k; au.uRa.value = R * 1.03 * k;
     }
-    if (this.rings) { // they move with Earth and lie around its equator
-      this.rings.visible = showPlanet;
+    if (this.rings) { // laid out like the model, around Earth
+      this.rings.visible = showPlanet; if (this.pb) this.pb.visible = showPlanet;
       if (showPlanet) {
-        this.place(this.rings, EARTH_C, 1, cp); this.rings.quaternion.copy(this.planet.quaternion);
+        this.ringU.uD0.value = this.D0; this.ringU.uD1.value = this.D1;
         if (this.ring1) this.ring1.rotation.y += dt * 0.21; // two turns a minute
         if (this.ring2) this.ring2.rotation.y += dt * 0.105; // one turn a minute
-        if (this.pbOrbit) this.pbOrbit.rotation.y += dt * 0.035; // Proxima b: about one lap every 3 minutes
-        if (this.pbClouds) this.pbClouds.rotation.y += dt * 0.05;
+        if (this.pb) { // about one lap every 3 minutes
+          this.pbAng += dt * 0.035;
+          _w.set(Math.cos(this.pbAng) * 9.5 * R, 0, -Math.sin(this.pbAng) * 9.5 * R).applyQuaternion(this.rings.quaternion).add(EARTH_C);
+          this.place(this.pb, _w.clone(), 0.2 * R, cp);
+          if (this.pbClouds) this.pbClouds.rotation.y += dt * 0.05;
+        }
       }
     }
     if (this.moon) { this.place(this.moon, MOON.c, MOON.r, cp); this.moon.rotation.y += dt * 0.003; }
