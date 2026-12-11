@@ -280,15 +280,27 @@ export class Fighter {
   // ---------------- online: mirror another player's fighter ----------------
   netState() {
     const B = this.netBuf; if (!B.length) return null;
-    const rt = performance.now() / 1000 - 0.11;
+    const rt = performance.now() / 1000 - (this.netDelay || 0.11);
     while (B.length > 2 && B[1].t <= rt) B.shift();
     const a = B[0], b = B[1];
-    if (!b || rt <= a.t) return a;
+    if (rt <= a.t) return a;
+    if (!b || rt >= b.t) return this.netExtrap(b || a, rt - (b || a).t); // waiting on a late snapshot: keep them moving
     const k = Math.min(1, (rt - a.t) / Math.max(1e-3, b.t - a.t));
-    if (a.p.distanceTo(b.p) > 40) return b; // teleport/respawn: snap
+    const reach = Math.max(40, ((a.v.length() + b.v.length()) * 0.5 * (b.t - a.t)) * 2 + 12); // how far they could have gone
+    if (a.p.distanceTo(b.p) > reach) return b; // teleport/respawn: snap
     const o = this._ns || (this._ns = { p: V(), v: V() });
     Object.assign(o, b); o.p = (this._ns.pp || (this._ns.pp = V())).lerpVectors(a.p, b.p, k); o.v = b.v;
     let dy = b.yaw - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); o.yaw = a.yaw + dy * k;
+    return o;
+  }
+
+  // carry a remote fighter along its last velocity for a short while when snapshots are late
+  netExtrap(s, late) {
+    const e = Math.min(late, 0.35);
+    if (e <= 0.005 || (s.fl & 16) || (s.fl & 4096) || s.v.lengthSq() < 1) return s;
+    const o = this._nx || (this._nx = { p: V(), v: V() }), pp = o.pp || (o.pp = V());
+    Object.assign(o, s); o.p = pp.copy(s.p).addScaledVector(s.v, e * (1 - e)); // eases off so a long gap doesn't fly them away
+    if (!(s.fl & 2)) { const gy = this.game.world.height(o.p.x, o.p.z); if (s.fl & 1) o.p.y = gy; else o.p.y = Math.max(gy, s.p.y + s.v.y * e - 40 * e * e); }
     return o;
   }
 

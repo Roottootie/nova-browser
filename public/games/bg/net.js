@@ -213,10 +213,10 @@ export class Net {
     this.sendT -= dt;
     if ((this.sendT > 0 && !force) || !this.open) { if (this.kind !== "sb") this.flushQ(); return; }
     this.sendT = this.kind === "sb" ? SB_RATE : RATE;
-    const away = document.hidden ? 4096 : 0;
+    const away = document.hidden ? 4096 : 0, st = Math.round(performance.now()) / 1000; // when we sent it (for smooth playback on the other end)
     const d = owned.map((f) => {
       const fl = (f.grounded ? 1 : 0) | (f.flying ? 2 : 0) | (f.blocking ? 4 : 0) | (f.tumble ? 8 : 0) | (f.ko ? 16 : 0) | (f.awakened ? 32 : 0) | (f.invisible > 0 ? 64 : 0) | (f.stun > 0 ? 128 : 0) | (f.getUpT > 0 ? 256 : 0) | (f._plowAt && this.g.time - f._plowAt < 0.15 ? 512 : 0) | (f.ultUsed ? 1024 : 0) | (f.action ? 2048 : 0) | away;
-      return [f.idx, r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.vel.x), r2(f.vel.y), r2(f.vel.z), r2(f.yaw), r2(f.hp), fl, Math.round(f.awaken), f.grabbedBy ? f.grabbedBy.key : 0, f.kills, f.deaths];
+      return [f.idx, r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.vel.x), r2(f.vel.y), r2(f.vel.z), r2(f.yaw), r2(f.hp), fl, Math.round(f.awaken), f.grabbedBy ? f.grabbedBy.key : 0, f.kills, f.deaths, st];
     });
     if (this.kind === "sb") this.send({ t: "s", d }); else this.raw({ t: "s", d });
     if (this.pending.length) { this.send({ t: "e", d: { k: "w", ops: this.pending } }); this.pending = []; }

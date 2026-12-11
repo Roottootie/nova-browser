@@ -443,13 +443,25 @@ class Game {
     if (m.t === "leave") { this.removeOwner(m.id); if (m.host === n.id && (n.opts.bots | 0) > 0) this.spawnHostBots(); return; }
     if (m.t === "s" && Array.isArray(m.d)) {
       const now = performance.now() / 1000;
+      // Line their send times up with our clock: the quickest-arriving snapshot sets the offset, so a burst of
+      // late snapshots plays back at the pace they were sent (not all at once). Choppier connections get more delay.
+      const c = (this.netClock = this.netClock || {})[m.f] || (this.netClock[m.f] = { off: null, jit: 0.02, last: 0 });
+      const st0 = m.d[0] && +m.d[0][14];
+      let ts = now;
+      if (st0 > 0) {
+        const off = now - st0;
+        if (c.off === null || off < c.off || Math.abs(off - c.off) > 5) c.off = off; else c.off += (off - c.off) * 0.004; // drift slowly upward
+        c.jit += (Math.min(1, off - c.off) - c.jit) * 0.08; ts = st0 + c.off;
+      } else { const gap = c.last ? now - c.last : 1 / 15; c.jit += (Math.min(1, Math.abs(gap - 1 / 15)) - c.jit) * 0.08; }
+      c.last = now; c.delay = Math.min(0.4, Math.max(0.1, 0.075 + c.jit * 1.6));
       for (const a of m.d) {
         if (!Array.isArray(a) || a.length < 14) continue;
         const f = this.fighterByKey(m.f + "." + (a[0] | 0));
         if (!f) { this.askSpawn(m.f); continue; } // we never got who this is (or dropped them): ask again
         if (!f.remote) continue;
         f.lastNet = now;
-        f.netBuf.push({ t: now, p: new THREE.Vector3(+a[1] || 0, +a[2] || 0, +a[3] || 0), v: new THREE.Vector3(+a[4] || 0, +a[5] || 0, +a[6] || 0), yaw: +a[7] || 0, hp: clamp(+a[8] || 0, 0, 100), fl: a[9] | 0, aw: clamp(a[10] | 0, 0, 100), gb: typeof a[11] === "string" ? a[11] : 0, k: a[12] | 0, de: a[13] | 0 });
+        f.netDelay = c.delay;
+        f.netBuf.push({ t: ts, p: new THREE.Vector3(+a[1] || 0, +a[2] || 0, +a[3] || 0), v: new THREE.Vector3(+a[4] || 0, +a[5] || 0, +a[6] || 0), yaw: +a[7] || 0, hp: clamp(+a[8] || 0, 0, 100), fl: a[9] | 0, aw: clamp(a[10] | 0, 0, 100), gb: typeof a[11] === "string" ? a[11] : 0, k: a[12] | 0, de: a[13] | 0 });
         if (f.netBuf.length > 30) f.netBuf.shift();
       }
       return;
