@@ -115,6 +115,7 @@ export const STYLES = {
   },
 };
 export const STYLE_IDS = Object.keys(STYLES);
+export const ASTRAL_REQ = ["powerhouse", "brawler", "berserker", "shadow", "speedster"]; // the secret style needs Ascension I on these five
 
 // Ascensions: a stronger form of each style, unlocked by finishing its task (KO tasks count in Play vs Bots and Online).
 export const ASCENSIONS = {
@@ -178,6 +179,42 @@ export const ASCENSIONS = {
     awaken: { name: "Overdrive", ult: "Zero Second", desc: "Same Overdrive. Ult: stop time for everyone on the map and hit them 40 times." },
     task: [{ k: "run", n: 15000, l: "Run 15,000 studs at full Momentum" }, { k: "ko", n: 10, l: "KO 10 fighters as Speedster" }],
   },
+  tectonic: {
+    name: "Colossus", color: "#ffb35a", glow: 0xffa040, aura: 0xffd890, tag: "A walking mountain range.",
+    passive: "Bedrock gets stronger (25% less damage on the ground) and light hits can't knock you off your feet while you're grounded.",
+    moves: [
+      { id: "boulder3",   name: "Meteor Boulders", cd: 9,  desc: "Rip three boulders out of the ground and hurl them one after another at whoever's closest." },
+      { id: "spikefield", name: "Spike Field",     cd: 10, desc: "Rock spikes burst out of the ground in six lines all around you." },
+      { id: "quake2",     name: "Aftershock",      cd: 12, desc: "Earthquake, then an even bigger second slam. Only hits people on the ground." },
+      { id: "fortress",   name: "Fortress",        cd: 14, desc: "Raise a full ring of rock walls around you, launching anyone caught where they rise." },
+    ],
+    awaken: { name: "Mountain Heart", ult: "Tectonic Shift", desc: "Same stone armor. Ult: the ground splits open in every direction, then a slab of the world crashes down." },
+    task: [{ k: "crater", n: 100, l: "Make 100 craters as Tectonic" }, { k: "ko", n: 10, l: "KO 10 fighters as Tectonic" }],
+  },
+  frostbite: {
+    name: "Permafrost", color: "#a6f0ff", glow: 0x8fe8ff, aura: 0xffffff, tag: "The cold never lets go.",
+    passive: "Chills last twice as long and everything you freeze stays frozen 30% longer.",
+    moves: [
+      { id: "spears", name: "Glacial Spears", cd: 8,  desc: "Three big homing ice spears. Each one freezes whoever it hits." },
+      { id: "bfield", name: "Blizzard Field", cd: 12, desc: "Drop a snowstorm on your target: it chills and chips away at everyone inside, then freezes whoever's still there." },
+      { id: "aslide", name: "Avalanche",      cd: 9,  desc: "A longer, faster Ice Slide that freezes everyone you pass." },
+      { id: "coffin", name: "Ice Coffin",     cd: 12, desc: "Seal someone close in a coffin of ice, then shatter it with a burst of ice spikes." },
+    ],
+    awaken: { name: "Winter's Heart", ult: "Glacial Age", desc: "Same Winter's Heart. Ult: a bigger Absolute Zero, then a forest of ice spikes erupts from the ground." },
+    task: [{ k: "freeze", n: 40, l: "Freeze 40 enemies solid as Frostbite" }, { k: "ko", n: 10, l: "KO 10 fighters as Frostbite" }],
+  },
+  deadeye: {
+    name: "Marksman", color: "#ffb347", glow: 0xffa030, aura: 0xffe0a0, tag: "Every shot is the right one.",
+    passive: "Steady Aim goes up to +60%, and every third shot is a critical hit.",
+    moves: [
+      { id: "fan",     name: "Fan the Hammer", cd: 8,  desc: "Six rapid shots spread across everyone in front of you." },
+      { id: "rail",    name: "Piercing Rail",  cd: 9,  desc: "A quick-charge shot that goes through everyone in a line, from very far away." },
+      { id: "grapple", name: "Grapple Shot",   cd: 10, desc: "Fire a hook. Hit someone and you yank them in for a kick; miss and you zip forward." },
+      { id: "flash",   name: "Flashbang",      cd: 12, desc: "Throw a flashbang that stuns everyone near it, and slip away invisible for 2 seconds." },
+    ],
+    awaken: { name: "Dead Calm", ult: "Bullet Time", desc: "Same Dead Calm. Ult: lock onto everyone in sight and hit each of them twice." },
+    task: [{ k: "longshot", n: 60, l: "Land 60 shots from 60+ studs away as Deadeye" }, { k: "ko", n: 10, l: "KO 10 fighters as Deadeye" }],
+  },
 };
 // Ascension II: the second, much stronger form (needs Ascension I; its tasks are done in the Ascension I form)
 export const ASCENSIONS2 = {
@@ -210,6 +247,24 @@ export const ASCENSIONS2 = {
     passive: "Everything Tempest has, plus: full Momentum instantly, runs about 13x faster with Overdrive building the longer you run, and your lightning zaps anyone within 7 studs.",
     awaken: { name: "Lightspeed", ult: "Stillness", desc: "New awakened moves. Ult: time stops for the whole map, then lightning falls on everyone." },
     task: [{ k: "bh", n: 1, l: "Fly to the black hole as Tempest (Free Roam)" }, { k: "run", n: 60000, l: "Run 60,000 studs at full Momentum as Tempest" }],
+  },
+  tectonic: {
+    name: "Worldshaper", color: "#ffe0a0", glow: 0xffd080, aura: 0xff8a30, tag: "Continents move when it says so.",
+    passive: "Everything Colossus has, plus: 40% less damage on the ground and your boulders blow up in much bigger blasts.",
+    awaken: { name: "Living Mountain", ult: "World Splitter", desc: "New awakened moves. Ult: pillars of stone pin everyone down, then Tectonic Shift." },
+    task: [{ k: "wall", n: 30, l: "Raise 30 rock walls as Colossus" }, { k: "ko", n: 25, l: "KO 25 fighters as Colossus" }],
+  },
+  frostbite: {
+    name: "Everwinter", color: "#f4fbff", glow: 0xeaf8ff, aura: 0x6fdcff, tag: "Winter, forever.",
+    passive: "Everything Permafrost has, plus: anyone who hits you up close has a 25% chance to freeze, and shatters deal double damage.",
+    awaken: { name: "Eternal Winter", ult: "Frozen World", desc: "New awakened moves. Ult: Glacial Age, then hail crashes down on everyone frozen." },
+    task: [{ k: "shatter", n: 50, l: "Shatter 50 frozen enemies as Permafrost" }, { k: "ko", n: 25, l: "KO 25 fighters as Permafrost" }],
+  },
+  deadeye: {
+    name: "Bullseye", color: "#ff5040", glow: 0xff4030, aura: 0xffd060, tag: "From anywhere. At anyone.",
+    passive: "Everything Marksman has, plus: shots from 80+ studs always crit, and you take 30% less damage from attackers 30+ studs away.",
+    awaken: { name: "One Shot", ult: "Judgement", desc: "New awakened moves. Ult: Bullet Time, then pillars of light hammer everyone you hit." },
+    task: [{ k: "snipeko", n: 10, l: "KO 10 fighters with a shot as Marksman" }, { k: "ko", n: 25, l: "KO 25 fighters as Marksman" }],
   },
 };
 
@@ -247,12 +302,21 @@ const TIER_MOVES = {
     aw2: [M("Lightspeed Barrage", 9, "rush", { hits: 26, dmg: 1.1, fin: 15, fwd: 130, up: 20, orbit: true, range: 20, color: 0xf0f6ff }), M("Solar Flare", 10, "beam", { len: 100, width: 3.6, dur: 1.2, dmg: 26, color: 0xfff6c0 }), M("Judgement Bolts", 11, "pillar", { n: 6, dmg: 12, r: 6, color: 0xf0f6ff }), M("Event Horizon Lap", 11, "vortex", { r: 18, dur: 1.6, dmg: 16, color: 0xe0ecff })],
   },
   tectonic: {
+    x2: [M("Landslide", 8, "rain", { n: 8, dmg: 10, r: 8, spread: 12, color: 0xffd080 }), M("Rift Line", 9, "fissure", { n: 12, dmg: 14, size: 10, color: 0xffa040 }), M("Titan Stomp", 10, "nova", { r: 26, dmg: 18, charge: 0.4, pull: true, crater: 22, up: 50, color: 0xffd080 }), M("Stone Colossi", 11, "pillar", { n: 5, dmg: 14, r: 7, color: 0xffe0a0 })],
+    aw1: [M("Boulder Rain", 8, "rain", { n: 7, dmg: 10, r: 7, spread: 11, color: 0xffb35a }), M("Seismic Rush", 8, "rush", { hits: 14, dmg: 1.4, fin: 10, fwd: 70, up: 40, range: 14, color: 0xffb35a }), M("Canyon Maker", 10, "fissure", { n: 11, dmg: 13, size: 10, color: 0xffa040 }), M("Monument", 10, "pillar", { n: 4, dmg: 13, r: 6, color: 0xffd890 })],
+    aw2: [M("Continental Rain", 9, "rain", { n: 9, dmg: 11, r: 9, spread: 13, color: 0xffd080 }), M("Magma Core", 10, "beam", { len: 80, width: 3.6, dur: 1.2, dmg: 24, color: 0xff8a30 }), M("Pangaea", 12, "nova", { r: 36, dmg: 24, charge: 0.7, pull: true, crater: 26, up: 60, color: 0xffe0a0 }), M("Mountain Army", 10, "clones", { n: 5, dmg: 8, color: 0xffd080 })],
     aw0: [M("Rockslide", 8, "rain", { n: 6, dmg: 9, r: 7, spread: 10, color: 0xc08850 }), M("Fault Rupture", 9, "fissure", { n: 9, dmg: 12, size: 8, color: 0xd08a3a }), M("Tremor Slam", 10, "nova", { r: 20, dmg: 15, charge: 0.45, crater: 16, up: 40, color: 0xd09a5a }), M("Monolith", 10, "pillar", { n: 3, dmg: 13, r: 6, color: 0xe0c08a })],
   },
   frostbite: {
+    x2: [M("Ice Age", 8, "rain", { n: 9, dmg: 9, r: 7, spread: 12, color: 0xeaf8ff }), M("Absolute Beam", 9, "beam", { len: 90, width: 3, dur: 1.1, dmg: 22, color: 0xbfe8ff }), M("Frozen Legion", 11, "clones", { n: 5, dmg: 7, color: 0xeaf8ff }), M("Glacier Crush", 10, "nova", { r: 24, dmg: 16, charge: 0.45, pull: true, up: 40, color: 0x8fe8ff })],
+    aw1: [M("Snowblind", 8, "bolts", { n: 7, dmg: 4, r: 3.5, speed: 90, homing: 0.8, spread: 0.6, size: 1.0, color: 0xa6f0ff }), M("Frost Pillars", 9, "pillar", { n: 3, dmg: 13, r: 6, color: 0xeaf8ff }), M("Whiteout", 10, "vortex", { r: 17, dur: 1.5, dmg: 14, color: 0xa6f0ff }), M("Cold Snap", 8, "chain", { n: 4, dmg: 7, range: 34, color: 0xa6f0ff })],
+    aw2: [M("Endless Hail", 9, "rain", { n: 10, dmg: 9, r: 7, spread: 13, color: 0xf4fbff }), M("Polar Beam", 10, "beam", { len: 100, width: 3.6, dur: 1.3, dmg: 26, color: 0xeaf8ff }), M("Frozen Kingdom", 12, "nova", { r: 34, dmg: 22, charge: 0.6, pull: true, up: 50, color: 0x6fdcff }), M("Blizzard Dance", 10, "rush", { hits: 20, dmg: 1.3, fin: 14, fwd: 90, up: 30, orbit: true, range: 18, color: 0xf4fbff })],
     aw0: [M("Hailstorm", 8, "rain", { n: 7, dmg: 8, r: 6, spread: 11, color: 0x9fe8ff }), M("Frost Beam", 9, "beam", { len: 70, width: 2.6, dur: 1.0, dmg: 16, color: 0x7fd8ff }), M("Ice Prison", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xbfe8ff }), M("Glacier Rush", 8, "dashline", { dist: 60, dmg: 13, color: 0xdff6ff })],
   },
   deadeye: {
+    x2: [M("Hail of Lead", 7, "bolts", { n: 9, dmg: 3.6, r: 3, speed: 160, homing: 1.2, spread: 0.22, size: 0.6, color: 0xff5040 }), M("Ricochet Storm", 8, "chain", { n: 7, dmg: 6, range: 50, color: 0xff5040 }), M("Orbital Laser", 10, "beam", { len: 150, width: 2.4, dur: 0.6, dmg: 24, color: 0xffd060 }), M("Carpet Bomb", 10, "rain", { n: 9, dmg: 10, r: 7, spread: 14, color: 0xff7a40 })],
+    aw1: [M("Gatling", 7, "bolts", { n: 9, dmg: 3.2, r: 3, speed: 150, spread: 0.4, size: 0.6, color: 0xffb347 }), M("Trick Shot", 8, "chain", { n: 6, dmg: 6, range: 50, color: 0xffb347 }), M("Long Rifle", 9, "beam", { len: 140, width: 1.4, dur: 0.4, dmg: 22, color: 0xfff0c0 }), M("Mortar", 10, "rain", { n: 7, dmg: 10, r: 7, spread: 12, color: 0xffa030 })],
+    aw2: [M("Lead Storm", 8, "bolts", { n: 12, dmg: 3.2, r: 3, speed: 170, homing: 0.6, spread: 0.6, size: 0.6, color: 0xff5040 }), M("Sky Rail", 10, "beam", { len: 170, width: 3, dur: 0.8, dmg: 28, color: 0xffd060 }), M("Ghost Gunmen", 10, "clones", { n: 6, dmg: 7, color: 0xff5040 }), M("Final Volley", 11, "pillar", { n: 6, dmg: 12, r: 6, color: 0xff8060 })],
     aw0: [M("Bullet Storm", 7, "bolts", { n: 7, dmg: 3.5, r: 3, speed: 140, spread: 0.35, size: 0.6, color: 0xffb070 }), M("Ricochet", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xff8c3a }), M("Rail Shot", 9, "beam", { len: 120, width: 1.2, dur: 0.35, dmg: 20, color: 0xfff0c0 }), M("Airstrike", 10, "rain", { n: 6, dmg: 10, r: 7, spread: 12, color: 0xff7a20 })],
   },
   astral: {

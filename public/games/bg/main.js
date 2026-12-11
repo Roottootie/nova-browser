@@ -7,7 +7,7 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
-import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, ASCENSIONS2, styleDef } from "./config.js";
+import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, ASCENSIONS2, ASTRAL_REQ, styleDef } from "./config.js";
 import "./ascend.js"; // registers the ascended movesets
 import "./astral.js"; // registers the Astral style
 import "./newstyles.js"; // registers Tectonic, Frostbite and Deadeye
@@ -121,7 +121,7 @@ class Game {
   }
   setForm(style, lvl) { const st = this.ascState(style); st.sel = lvl; st.on = lvl > 0; this.persist(); }
   // the secret style unlocks once every style has its first Ascension
-  styleUnlocked(id) { return id !== "astral" || Object.keys(ASCENSIONS).every((k) => this.ascState(k).done); }
+  styleUnlocked(id) { return id !== "astral" || ASTRAL_REQ.every((k) => this.ascState(k).done); }
   pickStyles() { return STYLE_IDS.filter((id) => this.styleUnlocked(id)); }
   // count progress toward the player's current style's ascension task
   ascProgress(k, n, onlyStyle) {
@@ -610,6 +610,7 @@ class Game {
       this.ascProgress("ko", 1);
       if (killer.hp / killer.maxHp < 0.3) this.ascProgress("lowko", 1, "berserker");
       if (killer.hp / killer.maxHp < 0.15) this.ascProgress("lowko15", 1, "berserker");
+      if (f._shotBy === killer && this.time - (f._shotAt || -9) < 1.5) this.ascProgress("snipeko", 1, "deadeye");
     }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
     if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);

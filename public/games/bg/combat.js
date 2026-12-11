@@ -523,7 +523,8 @@ export class Fighter {
       return;
     }
     if (src && src.remote && !g.netApplying) return; // visual copies of other players' moves never deal damage
-    if (this.style === "tectonic") dmg *= this.awakened ? 0.65 : this.grounded ? 0.85 : 1; // Bedrock / Mountain Heart
+    if (this.style === "tectonic") dmg *= Math.min(this.awakened ? 0.65 : 1, this.grounded ? (this.asc === 2 ? 0.6 : this.asc ? 0.75 : 0.85) : 1); // Bedrock / Mountain Heart
+    if (this.style === "deadeye" && this.asc === 2 && src && src.pos.distanceTo(this.pos) > 30) dmg *= 0.7; // Bullseye: hard to hit from far away
     if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
@@ -610,7 +611,7 @@ export class Fighter {
       t.grabbedBy = this; this.grabbing = t; t.action = null; t.flying = false; t.tumble = false; t.blocking = false; g.sfx3("grab", p);
       return true;
     }
-    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.style === "tectonic" && t.awakened) || (t.asc === 2 && t.style === "powerhouse")) && !s.heavy; // Overlord shrugs off light hits
+    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.style === "tectonic" && (t.awakened || (t.asc >= 1 && t.grounded))) || (t.asc === 2 && t.style === "powerhouse")) && !s.heavy; // Overlord shrugs off light hits
     if (!armored) {
       if (t.action) t.endAction();
       t.flying = s.heavy ? false : t.flying;
@@ -626,6 +627,8 @@ export class Fighter {
       }
       t.faceTo(this.pos);
     }
+    // Everwinter: anyone who hits it up close may freeze
+    if (t.style === "frostbite" && t.asc === 2 && !t.remote && !s.retaliate && !t.ko && this.pos.distanceTo(t.pos) < 6 && Math.random() < 0.25) t.applyHit(this, { dmg: 2, stun: 0.3, freeze: 1, kb: V(), retaliate: true, sound: "glass", color: 0xbfe8ff, unblockable: true });
     if (s._shatter) t.breakIce();
     if (ice.ch && !t.ko) t.chill = Math.max(t.chill || 0, ice.ch);
     if (ice.fz && !t.ko) t.freezeSolid(ice.fz);
@@ -636,8 +639,16 @@ export class Fighter {
   // style bonuses on a hit: Deadeye's long-range shots, Frostbite shattering frozen enemies
   styleBonus(t, s) {
     let m = 1;
-    if (this.style === "deadeye" && s.shot) m *= 1 + clamp(this.pos.distanceTo(t.pos) / 150, 0, 0.4);
-    if (this.style === "frostbite" && t.iceT > 0 && !s.freeze) { m *= 1.5; s._shatter = true; }
+    if (this.style === "deadeye" && s.shot) {
+      const d = this.pos.distanceTo(t.pos);
+      m *= 1 + clamp(d / (this.asc ? 120 : 150), 0, this.asc ? 0.6 : 0.4); // Steady Aim
+      let crit = this.asc === 2 && d >= 80; // Bullseye: long shots always crit
+      if (this.asc >= 1 && (this._shotN = (this._shotN || 0) + 1) % 3 === 0) crit = true; // Marksman: every third shot
+      if (crit) { m *= 1.8; this.game.fx.flip("constel", t.chestV(V()), { size: 5, tint: 0xffb347 }); }
+      if (d >= 60 && this.isPlayer) this.game.ascProgress("longshot", 1, "deadeye");
+      t._shotBy = this; t._shotAt = this.game.time;
+    }
+    if (this.style === "frostbite" && t.iceT > 0 && !s.freeze) { m *= this.asc === 2 ? 2 : 1.5; s._shatter = true; if (this.isPlayer) this.game.ascProgress("shatter", 1, "frostbite"); }
     return m;
   }
   // Frostbite: every hit chills; awakened, every third hit on a chilled enemy freezes them
@@ -646,6 +657,8 @@ export class Fighter {
     if (this.style === "frostbite") {
       ch = Math.max(ch, this.awakened ? 2.2 : 1.5);
       if (this.awakened && !fz && t.chill > 0 && !(t.iceT > 0)) { t._fbN = (t._fbN || 0) + 1; if (t._fbN >= 3) { t._fbN = 0; fz = 1; } }
+      if (this.asc >= 1) { ch *= 2; fz *= 1.3; } // Permafrost
+      if (fz && this.isPlayer) this.game.ascProgress("freeze", 1, "frostbite");
     }
     return { ch, fz };
   }

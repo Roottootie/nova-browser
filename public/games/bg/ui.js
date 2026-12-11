@@ -1,6 +1,6 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
-import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, styleDef } from "./config.js";
+import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, ASTRAL_REQ, styleDef } from "./config.js";
 import { MOON, BH, EARTH_C, SPACE_Y, CITY } from "./space.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -74,7 +74,7 @@ export class UI {
         ${s.awakeMoves ? `<div class="aw awm"><b>Awakened moves:</b> ${s.awakeMoves.map((m) => esc(m.name)).join(" · ")}</div>` : ""}${asc}`}
       </button>`;
     });
-    if (!g.styleUnlocked("astral")) { const n = Object.keys(ASCENSIONS).filter((k) => g.ascState(k).done).length; cards.push(`<div class="scard secret"><h3>???</h3><p>A secret style. Unlock Ascension I on every style to reveal it.</p>${mini ? "" : `<div class="aw"><b>${n} / 5</b> styles ascended</div>`}</div>`); }
+    if (!g.styleUnlocked("astral")) { const n = ASTRAL_REQ.filter((k) => g.ascState(k).done).length; cards.push(`<div class="scard secret"><h3>???</h3><p>A secret style. Unlock Ascension I on Powerhouse, Brawler, Berserker, Shadow and Speedster to reveal it.</p>${mini ? "" : `<div class="aw"><b>${n} / 5</b> styles ascended</div>`}</div>`); }
     el.innerHTML = cards.join("");
     el.onclick = (e) => {
       const fm = e.target.closest("[data-form]");

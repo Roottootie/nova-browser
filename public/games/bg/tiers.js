@@ -348,6 +348,7 @@ const T = {
 // register every move from the data
 for (const id in TIER_DEFS) { const d = TIER_DEFS[id]; MOVES[id] = (f) => T[d.t](f, d.p, { id }); }
 // AI ranges for these moves
+export { T }; // reused by newstyles.js
 export const TIER_RANGE = {};
 for (const id in TIER_DEFS) {
   const { t, p } = TIER_DEFS[id];
