@@ -148,7 +148,7 @@ export class Fighter {
     this.blocking = this.canAct() && I.block && !this.dummyAtk;
     if (this.blocking && !wasBlocking) this.blockStart = g.time;
     // zero gravity in space: everyone can float around up there
-    const onMoon = g.space && g.space.nearMoon(this.pos);
+    const onMoon = g.space && g.space.nearBody(this.pos); // the Moon or the City Planet
     if (this.pos.y > SPACE_Y && !onMoon && !this.flying && !this.tumble && !this.ko && this.stun <= 0 && !this.grabbedBy) { this.flying = true; this._zeroG = true; }
     if (this._zeroG && (this.pos.y < SPACE_Y - 60 || onMoon)) { this._zeroG = false; if (!(this.style === "powerhouse" || g.mode.freeRoam)) this.flying = false; }
     if (this.dummy && this.game.mode.dummyBlock) this.blocking = this.stun <= 0 && !this.tumble;
@@ -180,6 +180,7 @@ export class Fighter {
         const deep = this.pos.y > SPACE_Y + 300 && !onMoon;
         this.warp = deep && this.flyBoost > 0.9 && mv > 0.5 && !this.blocking ? Math.min(1, (this.warp || 0) + dt / 6) : Math.max(0, (this.warp || 0) - dt * 1.5);
         sp *= 1 + this.warp * this.warp * 13;
+        if (g.space && this.warp > 0.5) sp *= 1 + Math.min(1.5, Math.max(0, (g.space.voidDist(this.pos) - 60000) / 100000)); // the empty void between worlds: cruise faster
         // fly where you look (level when the camera is at its normal angle)
         ty = ((I.jump ? 1 : 0) - (I.down ? 1 : 0)) * 40 * (1 + this.flyBoost);
         if (mv > 0.1 && I.aim) {
@@ -385,12 +386,12 @@ export class Fighter {
     const g = this.game, w = g.world, a = this.action;
     if ((this.tumble || this.ko) && this.flying && !this.remote) this.flying = false; // knocked out of the air: fall, land and get back up
     const noGrav = (a && a.noGrav) || (this.flying && !this.tumble && !this.ko && this.stun <= 0) || this.grabbedBy;
-    const onMoon = g.space && g.space.nearMoon(this.pos), inSpace = this.pos.y > SPACE_Y && !onMoon;
+    const onMoon = g.space && g.space.nearBody(this.pos), inSpace = this.pos.y > SPACE_Y && !onMoon;
     if (!noGrav) this.vel.y -= (inSpace ? 0 : onMoon ? 26 : this.tumble || this.ko ? 70 : 80) * dt; // low gravity on the Moon
     if (inSpace && (this.tumble || this.ko || this.stun > 0)) { this.vel.multiplyScalar(1 - Math.min(1, dt * 0.6)); if (this.tumble && this.tumbleT > 1.5 && !this.ko) this.tumble = false; }
     if (this.vel.y < -140 && !(a && a.noGrav)) this.vel.y = -140; // falling speed cap (powered dives go faster)
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
-    const D = g.destruct, S = g.space, gnd = (x, z, y) => { let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y)); return h; };
+    const D = g.destruct, S = g.space, gnd = (x, z, y) => { let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y), S.cityGround(x, z, y)); return h; };
     const hCur = gnd(this.pos.x, this.pos.z, this.pos.y);
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
     const ny = this.pos.y + this.vel.y * dt;

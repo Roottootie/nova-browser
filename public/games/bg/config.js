@@ -290,6 +290,8 @@ export const CREDITS = [
   ["Earth: “Realistic Earth 8K”", "by Shady Tex — CC BY 4.0 (sketchfab.com/ShadyTex4u)"],
   ["Moon: “Moon”", "by Nestaeric — CC BY 4.0 (sketchfab.com/Nestaeric)"],
   ["Black hole: “Theia Prime F - The Black Hole”", "by ADITYA 3D — CC BY 4.0 (sketchfab.com/aditya299792)"],
+  ["City Planet: “This Side of Moon - Day 26 #3DInktober2019-Dark”", "by MMKH — CC BY 4.0 (sketchfab.com/mmkh)"],
+  ["City on the City Planet: “Modular City”", "by re1monsen — CC BY 4.0 (sketchfab.com/re1monsen)"],
   ["Earth's rings + Proxima b: from “Proxima Centauri Star System”", "by ADITYA 3D — CC BY 4.0 (sketchfab.com/aditya299792)"],
   ["3D engine: three.js", "MIT License"],
   ["Avatars, fighting styles, moves, aura and sounds", "made for Nova OS"],

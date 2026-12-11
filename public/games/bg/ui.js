@@ -1,7 +1,7 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
 import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, styleDef } from "./config.js";
-import { MOON, BH, EARTH_C, SPACE_Y } from "./space.js";
+import { MOON, BH, EARTH_C, SPACE_Y, CITY } from "./space.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -241,9 +241,9 @@ export class UI {
     $(".blk i", hud).style.width = P.blockHP + "%";
     $(".blk", hud).style.opacity = P.blockHP < 99 || P.blocking ? 1 : 0;
     const alt = Math.max(0, P.pos.y - g.world.height(P.pos.x, P.pos.z)), altEl = $(".alt", hud);
-    if (alt > 120 || P.flying) { altEl.hidden = false; const y = P.pos.y; const dM = P.pos.distanceTo(MOON.c), dB = P.pos.distanceTo(BH.c), dE = P.pos.distanceTo(EARTH_C) - 9000;
-      const zone = dB < 30000 ? "BLACK HOLE" : dM < MOON.r * 2 ? "MOON" : P.warp > 0.3 ? "WARP " + Math.round(P.warp * 100) + "%" : y > 2800 ? (dE > 20000 ? "DEEP SPACE" : "SPACE") : y > 1600 ? "UPPER ATMOSPHERE" : y > 900 ? "CLOUDS" : P.flyBoost > 0.6 ? "HYPERSONIC" : "SKY";
-      const shown = dM < MOON.r * 2 ? Math.max(0, dM - MOON.r) : Math.min(alt, dE + 25);
+    if (alt > 120 || P.flying) { altEl.hidden = false; const y = P.pos.y; const dM = P.pos.distanceTo(MOON.c), dB = P.pos.distanceTo(BH.c), dE = P.pos.distanceTo(EARTH_C) - 9000, dC = P.pos.distanceTo(CITY.c);
+      const zone = dC < CITY.r * 2 ? "CITY PLANET" : dB < 30000 ? "BLACK HOLE" : dM < MOON.r * 2 ? "MOON" : P.warp > 0.3 ? "WARP " + Math.round(P.warp * 100) + "%" : y > 2800 ? (dE > 20000 ? "DEEP SPACE" : "SPACE") : y > 1600 ? "UPPER ATMOSPHERE" : y > 900 ? "CLOUDS" : P.flyBoost > 0.6 ? "HYPERSONIC" : "SKY";
+      const shown = dC < CITY.r * 2 ? Math.max(0, P.pos.y - Math.max(CITY.c.y, g.space.cityGround(P.pos.x, P.pos.z, P.pos.y))) : dM < MOON.r * 2 ? Math.max(0, dM - MOON.r) : Math.min(alt, dE + 25);
       altEl.innerHTML = `ALT ${shown >= 10000 ? (shown / 1000).toFixed(1) + "k" : Math.round(shown)}<small>${zone}</small>`; altEl.classList.toggle("space", y > 2800); }
     else altEl.hidden = true;
     if (P.awakened !== this._hudAw) this.renderMoves(P);
@@ -252,18 +252,18 @@ export class UI {
     const nav = $(".nav", hud), navOn = P.pos.y > SPACE_Y - 300;
     if (navOn !== this._navOn) { nav.hidden = !navOn; this._navOn = navOn; }
     if (navOn) {
-      if (!this.navEls) { nav.innerHTML = ["Moon", "Black hole", "Earth"].map((n, i) => `<div class="wp wp${i}"><i></i><span>${n}</span><em></em></div>`).join(""); this.navEls = $$(".wp", nav); }
-      const items = [[MOON.c, MOON.r * 1.4], [BH.c, 0], [EARTH_C, 9000 + 9000]];
+      if (!this.navEls) { nav.innerHTML = ["Moon", "Black hole", "Earth", "City Planet"].map((n, i) => `<div class="wp wp${i}"><i></i><span>${n}</span><em></em></div>`).join(""); this.navEls = $$(".wp", nav); }
+      const items = [[MOON.c, MOON.r * 1.4], [BH.c, 0], [EARTH_C, 9000 + 9000], [CITY.c, CITY.r * 1.5]];
       items.forEach(([c, hideR], i) => {
         const el = this.navEls[i], d = P.pos.distanceTo(c);
-        if ((i === 0 && d < hideR) || (i === 2 && d < hideR)) { el.style.display = "none"; return; }
+        if ((i === 0 || i === 2 || i === 3) && d < hideR) { el.style.display = "none"; return; }
         el.style.display = "";
         _p.copy(c).project(cam); let x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H; const behind = _p.z > 1;
         if (behind) { x = W - x; y = H - y; }
         const m = 48, off = behind || x < m || x > W - m || y < m || y > H - m;
         if (off) { const cx = W / 2, cy = H / 2, dx = x - cx || 0.01, dy = y - cy || 0.01, s = Math.min((W / 2 - m) / Math.abs(dx), (H / 2 - m) / Math.abs(dy)); x = cx + dx * s; y = cy + dy * s; }
         el.style.left = x + "px"; el.style.top = y + "px"; el.classList.toggle("off", off);
-        const dd = i === 2 ? d - 9000 : i === 0 ? d - MOON.r : d;
+        const dd = i === 2 ? d - 9000 : i === 0 ? d - MOON.r : i === 3 ? d - CITY.r : d;
         el.lastChild.textContent = dd >= 1000 ? (dd / 1000).toFixed(dd < 10000 ? 1 : 0) + "k" : Math.round(dd);
       });
     }

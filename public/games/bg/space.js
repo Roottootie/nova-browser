@@ -8,7 +8,10 @@ import { asset } from "./config.js";
 import { GROUND, LIMIT } from "./world.js";
 
 export const CLOUD_Y = 1050, THIN_Y = 700, SPACE_Y = 2800, CEILING = 7000;
-export const MAX_ALT = 500000, BOUND_Y = 1200; // the map's edge walls only apply below BOUND_Y
+// The City Planet: a dark little world with a whole city on top, ~3x as far from Earth as the black hole.
+// Planet: "This Side of Moon - Day 26 #3DInktober2019-Dark" by MMKH (CC BY 4.0); city: "Modular City" by re1monsen (CC BY 4.0).
+export const CITY = { c: new THREE.Vector3(424000, 196000, 476000), r: 6000, scale: 90, plat: 2180 };
+export const MAX_ALT = 1200000, BOUND_Y = 1200; // the map's edge walls only apply below BOUND_Y
 const R = 9000; // planet radius
 export const EARTH_C = new THREE.Vector3(0, GROUND - R - 1.5, 0);
 // "Moon" by Nestaeric (CC BY 4.0); the black hole is "Theia Prime F - The Black Hole" by ADITYA 3D (CC BY 4.0)
@@ -310,6 +313,59 @@ export class Space {
     this._ringsLoading = false;
   }
 
+  async loadCityPlanet() {
+    if (this.city || this._cityLoading) return; this._cityLoading = true;
+    const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+    const get = (f) => new Promise((res, rej) => L.load(asset("assets/bg/space/" + f), res, undefined, rej));
+    try {
+      const [hj, hb] = await Promise.all([fetch(asset("assets/bg/space/city_height.json")).then((r) => r.json()), fetch(asset("assets/bg/space/city_height.bin")).then((r) => r.arrayBuffer())]);
+      this.cityH = Object.assign(hj, { h: new Uint16Array(hb), cx: (hj.x0 + hj.x1) / 2, cz: (hj.z0 + hj.z1) / 2 });
+      const root = new THREE.Group(); root.visible = false;
+      // the planet itself: a dark faceted world inside a thin white haze, with an asteroid belt and a little moonlet
+      const pw = await get("city_world.glb"), world = pw.scene; let core = null;
+      world.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; o.material.fog = false; if (o.material.name === "dark") core = core || (o.geometry.attributes.position.count < 400 ? o : core);
+        if (o.material.name === "white") o.visible = false; // its haze shell would blanket the city
+        if (o.material.name === "dark") o.material.color.set(0x23253a);
+        if (o.material.name === "lambert1") { o.material.color.set(0x4a4d63); o.material.emissive.setRGB(0.03, 0.03, 0.05); } });
+      world.updateMatrixWorld(true);
+      const cb = new THREE.Box3().setFromObject(core || world), cr = (cb.max.x - cb.min.x) / 2 || 1, cc = cb.getCenter(new THREE.Vector3());
+      const wg = new THREE.Group(); world.position.sub(cc); wg.add(world); wg.scale.setScalar(CITY.r / cr); root.add(wg); this.cityWorld = world;
+      // a flat stone platform on top for the city to sit on
+      const plat = new THREE.Mesh(new THREE.CylinderGeometry(CITY.plat, CITY.plat * 0.8, 700, 72, 1), new THREE.MeshStandardMaterial({ color: 0x1a1b28, roughness: 0.95, fog: false }));
+      plat.position.y = CITY.r - 350; root.add(plat);
+      // the city (loaded last: it's the big one)
+      const cg = await get("city.glb"), city = cg.scene;
+      city.traverse((o) => { if (!o.isMesh) return; o.frustumCulled = false; const m = o.material; m.fog = false; if (m.emissiveIntensity > 3) m.emissiveIntensity = 3; });
+      city.scale.setScalar(CITY.scale); city.position.set(-this.cityH.cx * CITY.scale, CITY.r, -this.cityH.cz * CITY.scale);
+      root.add(city); this.cityMesh = city;
+      this.city = root; this.group.add(root);
+    } catch (e) { /* no city planet */ }
+    this._cityLoading = false;
+  }
+
+  // how far you are from the nearest world (Earth, the Moon, the black hole or the City Planet)
+  voidDist(p) { return Math.min(p.distanceTo(EARTH_C) - R, p.distanceTo(MOON.c) - MOON.r, p.distanceTo(BH.c) - BH.horizon, p.distanceTo(CITY.c) - CITY.r); }
+  nearCity(p) { return p.distanceTo(CITY.c) < CITY.r * 1.4 && p.y > CITY.c.y; }
+  nearBody(p) { return this.nearMoon(p) || this.nearCity(p); }
+  // standing on the City Planet: the sphere, the flat platform on top, and the city's streets and rooftops
+  cityGround(x, z, y) {
+    const C = CITY.c, dx = x - C.x, dz = z - C.z, d2 = dx * dx + dz * dz;
+    if (y < C.y || d2 > CITY.r * CITY.r * 1.2) return -Infinity;
+    let top = d2 < CITY.r * CITY.r ? C.y + Math.sqrt(CITY.r * CITY.r - d2) : -Infinity;
+    if (d2 < CITY.plat * CITY.plat) {
+      top = C.y + CITY.r; const H = this.cityH;
+      if (H) {
+        const lx = dx / CITY.scale + H.cx, lz = dz / CITY.scale + H.cz;
+        if (lx >= H.x0 && lx <= H.x1 && lz >= H.z0 && lz <= H.z1) {
+          const i = Math.round(((lx - H.x0) / (H.x1 - H.x0)) * (H.N - 1)), j = Math.round(((lz - H.z0) / (H.z1 - H.z0)) * (H.N - 1));
+          const hy = H.y0 + (H.h[j * H.N + i] / 65535) * (H.y1 - H.y0);
+          if (hy > 0.02) top += hy * CITY.scale;
+        }
+      }
+    }
+    return y < top + 80 ? top : -Infinity;
+  }
+
   // draw something far away closer and smaller so it looks identical but stays inside the camera's range
   place(obj, c, base, cam) {
     _w.subVectors(c, cam); const d = _w.length(); let k = 1;
@@ -457,6 +513,16 @@ export class Space {
       }
     }
     if (this.moon) { this.place(this.moon, MOON.c, MOON.r, cp); this.moon.rotation.y += dt * 0.003; }
+    if (this.city) {
+      this.city.visible = showPlanet;
+      if (showPlanet) {
+        this.place(this.city, CITY.c, 1, cp);
+        if (this.cityMesh) this.cityMesh.visible = cp.distanceTo(CITY.c) < 150000; // the city is heavy: only draw it when you're close
+        if (this.cityWorld) this.cityWorld.rotation.y += 0; // the belt + moonlet spin below
+        if (this._belt === undefined) { this._belt = []; this.cityWorld && this.cityWorld.traverse((o) => { if (o.isMesh && o.geometry.attributes.position.count > 5000 && /Group5994|Asteroid/.test(o.name)) this._belt.push(o); }); }
+        for (const b of this._belt) b.rotation.y += dt * 0.01;
+      }
+    }
     if (this.bh) {
       this.bh.visible = thin > 0.3;
       if (this.bh.visible) { this.place(this.bh, BH.c, BH.s, cp); if (this.bhMix) this.bhMix.update(dt); else this.bhSpin.rotation.y += dt * 0.05; }
@@ -493,6 +559,7 @@ export class Space {
     const P = g.player;
     if (P && g.state === "play") {
       const inS = P.pos.y > SPACE_Y;
+      if (inS && !this.city) this.loadCityPlanet(); // the City Planet is heavy: only load it once someone actually goes to space
       if (inS && !this.inSpace) { g.ui.toast("You made it to space!", "#cfd8ff", 2.2); g.fx.flash = 0.35; g.fx.flashColor = "#b8c8ff"; }
       if (!inS && this.inSpace && P.pos.y > SPACE_Y - 400) g.ui.toast("Re-entering the atmosphere", "#ffb080", 1.6);
       this.inSpace = inS;
@@ -500,6 +567,8 @@ export class Space {
       if (dm < MOON.r * 2.2 && !this._moonHi) { this._moonHi = true; g.ui.toast("The Moon · land on top for low gravity", "#e0e0f0", 3); }
       if (dm > MOON.r * 4) this._moonHi = false;
       if (db < 40000 && !this._bhHi) { this._bhHi = true; g.ui.toast("Black hole ahead · don't fall in!", "#ffb060", 3); }
+      const dcity = P.pos.distanceTo(CITY.c);
+      if (dcity < 40000 && !this._cityHi) { this._cityHi = true; g.ui.toast("The City Planet · land in the city!", "#ffd27a", 3.4); }
       if (db > 60000) this._bhHi = false;
       if (db < 14000) { const k = 1 - db / 14000; g.fx.distort = Math.max(g.fx.distort, k * 0.7); g.fx.shake = Math.max(g.fx.shake, k * 0.35); }
     }
