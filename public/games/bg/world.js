@@ -10,7 +10,7 @@ export const S = 2.5; // the whole map is scaled up 2.5x
 export const GROUND = -9.9 * S;
 export const LIMIT = 585 * S; // the whole map is playable (map spans ±594 before scaling)
 const _mc = new THREE.Color();
-const MASS_R = 40, MASS_P = 1.1, MASS_H = 340, RIDGE_K = 2.0, CRAG = 0.3; // mountain shape (raw map units)
+const STRETCH = 1.45, MASS_R = 58, MASS_P = 1.1, MASS_H = 600, RIDGE_K = 2.6, CRAG = 0.3; // mountain shape (raw map units)
 export const ARENA = new THREE.Vector3(-212 * S, GROUND, 0); // flat field under the light bars
 
 export class World {
@@ -35,11 +35,16 @@ export class World {
     const u = new Uint16Array(buf), f = new Float32Array(u.length);
     for (let i = 0; i < u.length; i++) f[i] = u[i] / 100 - 10;
     // grow the grid so the arena and a margin around the mountains are carvable terrain too
-    const M = { X0: -340, Z0: -285, NX: 681, NZ: 571, CS: 1, base: meta.base };
+    // the mountain range is stretched STRETCH times wider (east, north and south; the arena side stays put)
+    const M = { X0: -340, Z0: -380, NX: 891, NZ: 761, CS: 1, base: meta.base };
     const h = new Float32Array(M.NX * M.NZ).fill(meta.base);
     for (let j = 0; j < M.NZ; j++) for (let i = 0; i < M.NX; i++) {
-      const ox = M.X0 + i - meta.X0, oz = M.Z0 + j - meta.Z0;
-      if (ox >= 0 && oz >= 0 && ox < meta.NX && oz < meta.NZ) h[j * M.NX + i] = Math.max(meta.base, f[oz * meta.NX + ox]);
+      const sx = -170 + (M.X0 + i + 170) / STRETCH, sz = (M.Z0 + j) / STRETCH;
+      const ox = sx - meta.X0, oz = sz - meta.Z0, i2 = Math.floor(ox), j2 = Math.floor(oz);
+      if (i2 < 0 || j2 < 0 || i2 >= meta.NX - 1 || j2 >= meta.NZ - 1) continue;
+      const tx = ox - i2, tz = oz - j2, r0 = j2 * meta.NX + i2, r1 = r0 + meta.NX;
+      const v = (f[r0] * (1 - tx) + f[r0 + 1] * tx) * (1 - tz) + (f[r1] * (1 - tx) + f[r1 + 1] * tx) * tz;
+      h[j * M.NX + i] = Math.max(meta.base, v);
     }
     // The original mountains end in sheer "curtain" walls. Turn every cliff steeper than ~50° into
     // natural foothills (cone dilation with a noisy slope), then soften the new slopes.
@@ -165,12 +170,7 @@ export class World {
     this.map.traverse((o) => {
       if (!o.isMesh) return;
       const n = o.material.name;
-      if (n === "lambert3") { // the floating light bars
-        o.material = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        o.material.color.setRGB(2.2, 2.4, 3.0); // over-bright so bloom catches it
-        o.userData.base = o.material.color.clone();
-        this.bars.push(o);
-      } else { o.visible = false; } // mountains + ground are rebuilt as destructible terrain (terrain.js)
+      o.visible = false; // the floating light bars are gone; mountains + ground are rebuilt as destructible terrain (terrain.js)
       o.matrixAutoUpdate = false; o.updateMatrix();
     });
     this.map.scale.setScalar(S);

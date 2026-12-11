@@ -78,7 +78,7 @@ export class Terrain {
   build(gfx) {
     this.dispose();
     const m = this.w.meta, S = this.w.S;
-    this.sp = gfx.terrain; this.cubic = this.sp < 1; this.detail = gfx.detail || 0; this.gfx = gfx;
+    this.sp = Math.max(gfx.terrain, Math.sqrt((m.NX * m.NZ) / 3.5e6)); this.cubic = this.sp < 1; this.detail = gfx.detail || 0; this.gfx = gfx;
     this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0.02, flatShading: !!gfx.flat });
     for (let j0 = 0; j0 < m.NZ - 1; j0 += CH) for (let i0 = 0; i0 < m.NX - 1; i0 += CH) {
       const i1 = Math.min(i0 + CH, m.NX - 1), j1 = Math.min(j0 + CH, m.NZ - 1);

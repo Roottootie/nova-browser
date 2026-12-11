@@ -162,9 +162,9 @@ export class Fighter {
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
         this.runT = mv > 0.5 && !this.blocking ? Math.max(this.runT + dt * (this.asc ? 2 : 1), this.asc === 2 ? 2 : 0) : Math.max(0, this.runT - dt * 3); // Zenith: full speed instantly
         const m = clamp((this.runT - 0.25) / 1.2, 0, 1); this.momentum = m * m * (3 - 2 * m);
-        // Zenith: about 5x faster, then Overdrive builds for 3 more seconds of running (up to about 6.5x)
+        // Zenith: about 10x faster, then Overdrive builds for 3 more seconds of running (up to about 13x)
         const od = this.asc === 2 ? clamp((this.runT - 2) / 3, 0, 1) : 0; this.overdrive = od;
-        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? 5.5 + od * 2.5 : this.asc ? 1.25 : 1);
+        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? 11 + od * 5 : this.asc ? 1.25 : 1);
       }
       if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
       if (this.blocking) sp *= this.asc && this.style === "brawler" ? 0.8 : 0.3;
@@ -213,7 +213,9 @@ export class Fighter {
     if (this.grabbing && !this.action) { const t = this.grabbing; t.grabbedBy = null; this.grabbing = null; t.stun = 0.3; t.vel.set(0, 5, 0); }
     if (this.grabbing) { const t = this.grabbing; if (this.action && this.action.holdLow) this.holdLow(t); else { t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; } t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
 
-    this.physics(dt);
+    const hsN = Math.hypot(this.vel.x, this.vel.z) * dt; // very fast runners move in small steps so they follow the ground
+    const nSub = this.style === "speedster" && !this.flying && hsN > 6 ? Math.min(8, Math.ceil(hsN / 6)) : 1;
+    for (let s = 0; s < nSub; s++) this.physics(dt / nSub);
     if (this.grabbing && this.action && this.action.holdLow) this.holdLow(this.grabbing); // after moving, so a fast drag doesn't run past them
     const hs = Math.hypot(this.vel.x, this.vel.z);
     if (this.flying && !this.ko && !this.tumble) g.fx.flyFX(this, dt, this.vel.length());
@@ -400,7 +402,8 @@ export class Fighter {
       const wasIn = Math.abs(this.pos.x) <= LIMIT && Math.abs(this.pos.z) <= LIMIT;
       if (wasIn && !this.flying) { // the map's edge walls, for anyone on foot or knocked flying
         if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
-        nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
+        if (Math.abs(nx) > LIMIT) this.vel.x *= -0.3; if (Math.abs(nz) > LIMIT) this.vel.z *= -0.3; // only the part going into the wall stops
+        nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT);
       } else { // flying (or already out there): no wall, just a far boundary you slide along instead of stopping dead
         if (Math.abs(nx) > OUTER) { nx = Math.sign(nx) * OUTER; if (Math.sign(this.vel.x) === Math.sign(nx)) this.vel.x = 0; }
         if (Math.abs(nz) > OUTER) { nz = Math.sign(nz) * OUTER; if (Math.sign(this.vel.z) === Math.sign(nz)) this.vel.z = 0; }
