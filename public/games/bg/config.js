@@ -289,7 +289,8 @@ export const CREDITS = [
   ["Galaxy: “Need some space?”", "by Loïc Norgeot — CC BY 4.0 (sketchfab.com/norgeotloic)"],
   ["Earth: “Realistic Earth 8K”", "by Shady Tex — CC BY 4.0 (sketchfab.com/ShadyTex4u)"],
   ["Moon: “Moon”", "by Nestaeric — CC BY 4.0 (sketchfab.com/Nestaeric)"],
-  ["Black hole: “Black Hole”", "by Nestaeric — CC BY 4.0 (sketchfab.com/Nestaeric)"],
+  ["Black hole: “Theia Prime F - The Black Hole”", "by ADITYA 3D — CC BY 4.0 (sketchfab.com/aditya299792)"],
+  ["Earth's rings + Proxima b: from “Proxima Centauri Star System”", "by ADITYA 3D — CC BY 4.0 (sketchfab.com/aditya299792)"],
   ["3D engine: three.js", "MIT License"],
   ["Avatars, fighting styles, moves, aura and sounds", "made for Nova OS"],
 ];

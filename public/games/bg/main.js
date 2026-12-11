@@ -298,6 +298,7 @@ class Game {
     this.ui.refreshMe();
     setTimeout(() => this.applyEarth(), 1500); // the Earth and Moon load quietly in the background
     setTimeout(() => this.space.loadBlackHole(), 4000);
+    setTimeout(() => this.space.loadRings(), 2500);
     if (params.get("auto") === "ffa" || params.get("auto") === "training") this.startMatch(params.get("auto"));
     else this.ui.show("menu");
   }
