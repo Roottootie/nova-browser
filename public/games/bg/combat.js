@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp } from "./avatar.js";
 import { STYLES, ASCENSIONS, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
+const OUTER = 9000; // how far you can fly out past the map at low altitude
 import { SPACE_Y, MAX_ALT, BOUND_Y } from "./space.js";
 
 const V = () => new THREE.Vector3();
@@ -393,9 +394,19 @@ export class Fighter {
       hNew = gnd(nx, nz, ny);
     }
     // map bounds = invisible wall
-    if ((Math.abs(nx) > LIMIT || Math.abs(nz) > LIMIT) && ny < BOUND_Y) { // the map's edge walls (space is open)
-      if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
-      nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
+    if ((Math.abs(nx) > LIMIT || Math.abs(nz) > LIMIT) && ny < BOUND_Y) {
+      const wasIn = Math.abs(this.pos.x) <= LIMIT && Math.abs(this.pos.z) <= LIMIT;
+      if (wasIn && !this.flying) { // the map's edge walls, for anyone on foot or knocked flying
+        if ((this.tumble || this.ko) && hSpeed > 30) { g.fx.ring(this.chestV(), { color: 0x9fd8ff, r1: 8, normal: Math.abs(nx) > LIMIT ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1) }); }
+        nx = clamp(nx, -LIMIT, LIMIT); nz = clamp(nz, -LIMIT, LIMIT); this.vel.x *= -0.3; this.vel.z *= -0.3;
+      } else { // flying (or already out there): no wall, just a far boundary you slide along instead of stopping dead
+        if (Math.abs(nx) > OUTER) { nx = Math.sign(nx) * OUTER; if (Math.sign(this.vel.x) === Math.sign(nx)) this.vel.x = 0; }
+        if (Math.abs(nz) > OUTER) { nz = Math.sign(nz) * OUTER; if (Math.sign(this.vel.z) === Math.sign(nz)) this.vel.z = 0; }
+        if (!this.flying && this.grounded && !this.action) { // walked/landed outside: drift back toward the battlefield
+          if (Math.abs(nx) > LIMIT) this.vel.x -= Math.sign(nx) * 40 * dt;
+          if (Math.abs(nz) > LIMIT) this.vel.z -= Math.sign(nz) * 40 * dt;
+        }
+      }
     }
     this.pos.x = clamp(nx, -MAX_ALT, MAX_ALT); this.pos.z = clamp(nz, -MAX_ALT, MAX_ALT); this.pos.y = Math.min(MAX_ALT, ny);
     const wasGrounded = this.grounded;
@@ -734,7 +745,7 @@ export class Fighter {
     const from = this.chestV(V());
     g.fx.flip("puff", from, { size: 5, tint: 0x5dffa8, normal: true }); g.fx.ghost(this.av, 0x3dff90, 0.4);
     for (let k = 17; k > 1; k -= 2) {
-      const lim = this.pos.y < BOUND_Y ? LIMIT : MAX_ALT, x = clamp(this.pos.x + dir.x * k, -lim, lim), z = clamp(this.pos.z + dir.z * k, -lim, lim), h = g.world.height(x, z);
+      const lim = this.pos.y < BOUND_Y && Math.abs(this.pos.x) <= LIMIT && Math.abs(this.pos.z) <= LIMIT ? LIMIT : MAX_ALT, x = clamp(this.pos.x + dir.x * k, -lim, lim), z = clamp(this.pos.z + dir.z * k, -lim, lim), h = g.world.height(x, z);
       if (this.flying) { this.pos.set(x, Math.max(h + 1, this.pos.y + dir.y * k), z); break; }
       if (h < this.pos.y + 7) { this.pos.set(x, Math.max(h, this.grounded ? h : this.pos.y), z); break; }
     }

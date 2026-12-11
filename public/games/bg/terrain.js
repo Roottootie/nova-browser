@@ -114,7 +114,7 @@ export class Terrain {
       c.mesh = mesh; this.group.add(mesh); this.chunks.push(c);
     }
     // the flat ground outside the terrain: a huge plane with a hole where the terrain is
-    const X0 = m.X0 * S, X1 = (m.X0 + m.NX - 1) * S, Z0 = m.Z0 * S, Z1 = (m.Z0 + m.NZ - 1) * S, E = 16000, y = m.base * S;
+    const X0 = m.X0 * S, X1 = (m.X0 + m.NX - 1) * S, Z0 = m.Z0 * S, Z1 = (m.Z0 + m.NZ - 1) * S, E = 24000, y = m.base * S;
     const quads = [[-E, -E, E, Z0], [-E, Z1, E, E], [-E, Z0, X0, Z1], [X1, Z0, E, Z1]];
     const p = [], ix = [];
     quads.forEach(([a, b, c2, d], qi) => { const o = qi * 4; p.push(a, y, b, c2, y, b, a, y, d, c2, y, d); ix.push(o, o + 2, o + 1, o + 1, o + 2, o + 3); });
