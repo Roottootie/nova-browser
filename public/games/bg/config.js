@@ -150,7 +150,7 @@ export const ASCENSIONS = {
 export const ASCENSIONS2 = {
   powerhouse: {
     name: "Overlord", color: "#ffd890", glow: 0xffc870, aura: 0xff2040, tag: "Nothing on this planet can stop it. Nothing off it, either.",
-    passive: "Everything Sovereign has, plus: flight twice as fast, takes 55% less damage, and light hits don't even flinch it.",
+    passive: "Everything Sovereign has, plus: the fastest flight in the game (faster than Zenith runs), takes 55% less damage, and light hits don't even flinch it.",
     awaken: { name: "Dominion", ult: "Planet Breaker", desc: "New awakened moves. Ult: pillars of light pin everyone down, then you dive from orbit." },
     task: [{ k: "moon", n: 1, l: "Land on the Moon as Sovereign" }, { k: "ko", n: 25, l: "KO 25 fighters as Sovereign" }],
   },

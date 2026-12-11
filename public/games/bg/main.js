@@ -692,7 +692,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -721,6 +721,12 @@ class Game {
     I.m1P = pr.has("M1") || (c.m1Held && P.m1T > 0.12);
     I.skillP = pr.has("Digit1") ? 1 : pr.has("Digit2") ? 2 : pr.has("Digit3") ? 3 : pr.has("Digit4") ? 4 : 0;
     I.awakenP = pr.has("KeyG");
+    if (pr.has("KeyR")) { // walk / run toggle
+      this.walkMode = !this.walkMode; I.walk = this.walkMode;
+      this.ui.toast(this.walkMode ? "Walking" : "Running", "#9fd8ff", 1.2);
+      const wb = document.querySelector('#touch [data-t="walk"]'); if (wb) wb.textContent = this.walkMode ? "Run" : "Walk";
+    }
+    I.walk = !!this.walkMode;
     if (pr.has("KeyB") && this.mode.freeRoam) this.spawnDummy();
     I.shiftLock = c.locked;
     I.faceYaw = c.locked ? c.yaw : null;

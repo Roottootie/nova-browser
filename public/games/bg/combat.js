@@ -157,7 +157,7 @@ export class Fighter {
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
       const sov = this.asc && this.style === "powerhouse";
-      let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 260 : 200) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
+      let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 400 : 320) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
         this.runT = mv > 0.5 && !this.blocking ? Math.max(this.runT + dt * (this.asc ? 2 : 1), this.asc === 2 ? 2 : 0) : Math.max(0, this.runT - dt * 3); // Zenith: full speed instantly
@@ -167,6 +167,7 @@ export class Fighter {
         sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? 11 + od * 5 : this.asc ? 1.25 : 1);
       }
       if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
+      if (I.walk && !this.flying) { sp = Math.min(sp, 11); this.runT = 0; this.momentum = 0; } // walk mode (R)
       if (this.blocking) sp *= this.asc && this.style === "brawler" ? 0.8 : 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
       let hk = 1, ty = 0;
@@ -214,7 +215,8 @@ export class Fighter {
     if (this.grabbing) { const t = this.grabbing; if (this.action && this.action.holdLow) this.holdLow(t); else { t.pos.copy(this.av.hand(1, _a)).addScaledVector(this.fwd(_b), 0.9); t.pos.y -= 2.2; } t.vel.set(0, 0, 0); t.yaw = this.yaw + Math.PI; }
 
     const hsN = Math.hypot(this.vel.x, this.vel.z) * dt; // very fast runners move in small steps so they follow the ground
-    const nSub = this.style === "speedster" && !this.flying && hsN > 6 ? Math.min(8, Math.ceil(hsN / 6)) : 1;
+    const fsN = this.flying ? this.vel.length() * dt : 0; // and very fast fliers too
+    const nSub = this.style === "speedster" && !this.flying && hsN > 6 ? Math.min(8, Math.ceil(hsN / 6)) : fsN > 14 && this.pos.y < 3000 ? Math.min(6, Math.ceil(fsN / 14)) : 1;
     for (let s = 0; s < nSub; s++) this.physics(dt / nSub);
     if (this.grabbing && this.action && this.action.holdLow) this.holdLow(this.grabbing); // after moving, so a fast drag doesn't run past them
     const hs = Math.hypot(this.vel.x, this.vel.z);
