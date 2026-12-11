@@ -369,6 +369,7 @@ export class Fighter {
   // ---------------- physics ----------------
   physics(dt) {
     const g = this.game, w = g.world, a = this.action;
+    if ((this.tumble || this.ko) && this.flying && !this.remote) this.flying = false; // knocked out of the air: fall, land and get back up
     const noGrav = (a && a.noGrav) || (this.flying && !this.tumble && !this.ko && this.stun <= 0) || this.grabbedBy;
     const onMoon = g.space && g.space.nearMoon(this.pos), inSpace = this.pos.y > SPACE_Y && !onMoon;
     if (!noGrav) this.vel.y -= (inSpace ? 0 : onMoon ? 26 : this.tumble || this.ko ? 70 : 80) * dt; // low gravity on the Moon
