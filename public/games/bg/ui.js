@@ -138,7 +138,7 @@ export class UI {
 
   // ---------------- avatar creator ----------------
   buildAvatarEditor() {
-    const tabs = [["body", "Body"], ["face", "Face"], ["hair", "Hair"], ["shirt", "Shirt"], ["pants", "Pants & Shoes"], ["acc", "Extras"], ["neon", "Neon"]];
+    const tabs = [["body", "Body"], ["face", "Face"], ["hair", "Hair"], ["hat", "Hat"], ["shirt", "Shirt"], ["pants", "Pants & Shoes"], ["acc", "Extras"], ["neon", "Neon"], ["outfits", "Outfits"]];
     $("#avatar .tabs").innerHTML = tabs.map(([k, l]) => `<button class="btn" data-tab="${k}">${l}</button>`).join("");
     $("#avatar .tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (!b) return; this.avTab = b.dataset.tab; this.g.sfx.play("ui"); this.renderAvatarTab(); };
     $("#avatar").addEventListener("click", (e) => {
@@ -164,19 +164,37 @@ export class UI {
     const d = this.draft, el = $("#avatar .opts");
     $$("#avatar .tabs .btn").forEach((b) => b.classList.toggle("sel", b.dataset.tab === this.avTab));
     const sw = (key, list, label) => `<div><div class="lbl">${label}</div><div class="sws" data-key="${key}">${list.map((c) => `<button class="swb ${d[key] === c ? "sel" : ""}" data-c="${c}" style="background:${c}" title="${c}"></button>`).join("")}<input type="color" value="${d[key]}" data-pick="${key}" title="Any colour"></div></div>`;
-    const grid = (key, list, label) => `<div><div class="lbl">${label}</div><div class="grid" data-key="${key}">${list.map((v) => `<button class="btn ${d[key] === v ? "sel" : ""}" data-v="${v}">${v}</button>`).join("")}</div></div>`;
+    const NICE = { backcap: "cap (backwards)", tophat: "top hat", shoulderpads: "shoulder pads", hightop: "high-tops", fingerless: "fingerless", sidepart: "side part", twintails: "twin tails" };
+    const grid = (key, list, label) => `<div><div class="lbl">${label}</div><div class="grid" data-key="${key}">${list.map((v) => `<button class="btn ${(d[key] || list[0]) === v ? "sel" : ""}" data-v="${v}">${NICE[v] || v}</button>`).join("")}</div></div>`;
     let h = "";
     switch (this.avTab) {
       case "body": h = grid("build", AV.builds, "Build") + sw("skin", AV.skins, "Skin"); break;
-      case "face": h = grid("face", AV.faces, "Face"); break;
-      case "hair": h = grid("hair", AV.hairs, "Hair / hat") + sw("hairColor", AV.colors, "Colour"); break;
+      case "face": h = grid("face", AV.faces, "Face") + sw("eyeColor", AV.eyes, "Eye colour"); break;
+      case "hair": h = grid("hair", AV.hairs, "Hair") + sw("hairColor", AV.colors, "Colour"); break;
+      case "hat": h = grid("hat", AV.hats, "Hat (goes over your hair)") + sw("hatColor", AV.colors, "Colour"); break;
       case "shirt": h = grid("shirt", AV.shirts, "Top") + sw("shirtColor", AV.colors, "Main colour") + sw("shirt2", AV.colors, "Second colour"); break;
-      case "pants": h = sw("pants", AV.colors, "Pants") + sw("shoes", AV.colors, "Shoes"); break;
-      case "acc": h = grid("acc", AV.accs, "Extra") + sw("accColor", AV.colors, "Colour"); break;
+      case "pants": h = grid("legs", AV.legs, "Pants style") + sw("pants", AV.colors, "Pants") + grid("shoeStyle", AV.shoeStyles, "Shoes") + sw("shoes", AV.colors, "Shoe colour") + grid("gloves", AV.gloves, "Gloves") + sw("gloveColor", AV.colors, "Glove colour"); break;
+      case "acc": h = grid("acc", AV.accs, "Extra") + sw("accColor", AV.colors, "Colour") + grid("acc2", AV.accs, "Second extra (wear two at once)") + sw("acc2Color", AV.colors, "Colour"); break;
+      case "outfits": {
+        const o = this.g.save.outfits || [];
+        h = `<div><div class="lbl">Outfits</div><p style="color:var(--dim);font-size:12.5px;margin:0 0 8px">Save up to three looks and switch between them any time.</p>` + [0, 1, 2].map((i) => {
+          const x = o[i];
+          const sum = x ? `${NICE[x.hair] || x.hair} · ${NICE[x.shirt] || x.shirt}${x.hat && x.hat !== "none" ? " · " + (NICE[x.hat] || x.hat) : ""}${x.acc && x.acc !== "none" ? " · " + (NICE[x.acc] || x.acc) : ""}` : "empty";
+          return `<div class="row" style="display:flex;gap:6px;align-items:center;margin:6px 0"><b style="width:64px">Slot ${i + 1}</b><span style="flex:1;color:var(--dim);font-size:12.5px">${sum}</span><button class="btn" data-out="save" data-i="${i}">Save here</button><button class="btn" data-out="wear" data-i="${i}" ${x ? "" : "disabled"}>Wear</button></div>`;
+        }).join("") + `</div>`;
+        break;
+      }
       case "neon": h = sw("neon", AV.colors, "Neon trim (belt, wrists, soles)") + `<p style="color:var(--dim);font-size:12.5px;margin:0">Your neon trim glows in the dark map. Your fighting style adds its own aura when you awaken.</p>`; break;
     }
     el.innerHTML = h;
     el.onclick = (e) => {
+      const ob = e.target.closest("[data-out]");
+      if (ob) { // outfit slots
+        const i = +ob.dataset.i, o = (this.g.save.outfits = this.g.save.outfits || [null, null, null]);
+        if (ob.dataset.out === "save") { o[i] = JSON.parse(JSON.stringify(d)); this.g.persist(); }
+        else if (o[i]) { const n = d.name; this.draft = Object.assign({}, JSON.parse(JSON.stringify(o[i])), { name: n }); this.g.previewAvatar(this.draft); }
+        this.g.sfx.play("ui"); this.renderAvatarTab(); return;
+      }
       const c = e.target.closest("[data-c]"), v = e.target.closest("[data-v]"); const box = e.target.closest("[data-key]"); if (!box) return;
       if (c) d[box.dataset.key] = c.dataset.c; else if (v) d[box.dataset.key] = v.dataset.v; else return;
       this.g.sfx.play("ui"); this.renderAvatarTab(); this.g.previewAvatar(d);

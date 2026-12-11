@@ -374,9 +374,10 @@ class Game {
   cleanAvatar(a) {
     const d = Object.assign({}, DEFAULT_AVATAR), hex = /^#[0-9a-fA-F]{6}$/;
     if (!a || typeof a !== "object") return d;
-    for (const k of ["skin", "hairColor", "shirtColor", "shirt2", "pants", "shoes", "accColor", "neon"]) if (hex.test(a[k])) d[k] = a[k];
-    if (AV.builds.includes(a.build)) d.build = a.build; if (AV.faces.includes(a.face)) d.face = a.face; if (AV.hairs.includes(a.hair)) d.hair = a.hair;
-    if (AV.shirts.includes(a.shirt)) d.shirt = a.shirt; if (AV.accs.includes(a.acc)) d.acc = a.acc;
+    for (const k of ["skin", "eyeColor", "hairColor", "hatColor", "shirtColor", "shirt2", "pants", "shoes", "gloveColor", "accColor", "acc2Color", "neon"]) if (hex.test(a[k])) d[k] = a[k];
+    const pick = (k, list) => { if (list.includes(a[k])) d[k] = a[k]; };
+    pick("build", AV.builds); pick("face", AV.faces); pick("hair", AV.hairs); pick("hat", AV.hats); pick("shirt", AV.shirts); pick("legs", AV.legs);
+    pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs);
     return d;
   }
   cleanName(n) { return String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter"; }

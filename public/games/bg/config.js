@@ -356,27 +356,37 @@ export function styleDef(id, asc) {
 export const AV = {
   skins: ["#ffd7b5", "#f1c27d", "#e0ac69", "#c68642", "#a5694f", "#8d5524", "#5c3a21", "#3b2219", "#f4e04d", "#9ad3ff", "#b3f2c2", "#d9b8ff"],
   colors: ["#ff3b4e", "#ff8a2b", "#ffd23b", "#47e06e", "#2fd8ff", "#3b6bff", "#a26bff", "#ff5ab8", "#ffffff", "#9aa3b5", "#3a3f4d", "#14161c", "#7a4a2b", "#1e7a4a", "#1d2f6e", "#6e1d2f"],
-  faces: ["smile", "grin", "focus", "shades", "angry", "happy", "smirk", "visor"],
-  hairs: ["none", "spiky", "buzz", "long", "ponytail", "mohawk", "puff", "cap", "beanie"],
-  shirts: ["tee", "stripe", "split", "hoodie", "jacket", "tank", "gi"],
-  accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles"],
+  eyes: ["#1a1420", "#3b6bff", "#2fd8ff", "#47e06e", "#7a4a2b", "#a26bff", "#ff3b4e", "#ffd23b"],
+  faces: ["smile", "grin", "focus", "shades", "angry", "happy", "smirk", "visor", "wink", "surprised", "sleepy", "cool", "stars", "robot", "cat", "tough"],
+  hairs: ["none", "spiky", "buzz", "long", "ponytail", "mohawk", "puff", "cap", "beanie", "afro", "bun", "braids", "curly", "sidepart", "flowing", "twintails"],
+  hats: ["none", "cap", "backcap", "beanie", "crown", "tophat", "cowboy", "helmet", "bandana", "wizard", "headphones"],
+  shirts: ["tee", "stripe", "split", "hoodie", "jacket", "tank", "gi", "jersey", "suit", "armor", "flame", "star", "zip"],
+  legs: ["pants", "shorts", "cargo", "stripe", "armor"],
+  shoeStyles: ["sneaker", "boot", "hightop"],
+  gloves: ["none", "gloves", "fingerless", "gauntlets"],
+  accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles", "wings", "jetpack", "sword", "tail", "mask", "chain", "bowtie", "shoulderpads", "shield"],
   builds: ["classic", "slim", "buff"],
 };
 
 export const DEFAULT_AVATAR = {
-  name: "", build: "classic", skin: "#f1c27d", face: "focus", hair: "spiky", hairColor: "#14161c",
-  shirt: "hoodie", shirtColor: "#3b6bff", shirt2: "#ffffff", pants: "#14161c", shoes: "#ffffff",
-  acc: "scarf", accColor: "#ff3b4e", neon: "#2fd8ff",
+  name: "", build: "classic", skin: "#f1c27d", face: "focus", eyeColor: "#1a1420", hair: "spiky", hairColor: "#14161c",
+  hat: "none", hatColor: "#14161c",
+  shirt: "hoodie", shirtColor: "#3b6bff", shirt2: "#ffffff", legs: "pants", pants: "#14161c", shoeStyle: "sneaker", shoes: "#ffffff",
+  gloves: "none", gloveColor: "#14161c",
+  acc: "scarf", accColor: "#ff3b4e", acc2: "none", acc2Color: "#ffd23b", neon: "#2fd8ff",
 };
 
 export function randomAvatar(seed) {
   let s = seed >>> 0 || (Math.random() * 1e9) >>> 0;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   const p = (a) => a[Math.floor(r() * a.length)];
+  const maybe = (a, k) => (r() < k ? p(a.slice(1)) : a[0]); // "none" most of the time
   return {
-    name: "", build: p(AV.builds), skin: p(AV.skins.slice(0, 8)), face: p(AV.faces), hair: p(AV.hairs), hairColor: p(AV.colors),
-    shirt: p(AV.shirts), shirtColor: p(AV.colors), shirt2: p(AV.colors), pants: p(AV.colors), shoes: p(AV.colors),
-    acc: p(AV.accs), accColor: p(AV.colors), neon: p(AV.colors.slice(0, 8)),
+    name: "", build: p(AV.builds), skin: p(AV.skins.slice(0, 8)), face: p(AV.faces), eyeColor: r() < 0.6 ? AV.eyes[0] : p(AV.eyes), hair: p(AV.hairs), hairColor: p(AV.colors),
+    hat: maybe(AV.hats, 0.3), hatColor: p(AV.colors),
+    shirt: p(AV.shirts), shirtColor: p(AV.colors), shirt2: p(AV.colors), legs: p(AV.legs), pants: p(AV.colors), shoeStyle: p(AV.shoeStyles), shoes: p(AV.colors),
+    gloves: maybe(AV.gloves, 0.35), gloveColor: p(AV.colors),
+    acc: p(AV.accs), accColor: p(AV.colors), acc2: maybe(AV.accs, 0.25), acc2Color: p(AV.colors), neon: p(AV.colors.slice(0, 8)),
   };
 }
 
