@@ -1,6 +1,7 @@
 // Neon Battlegrounds — bot brains.
 import * as THREE from "three";
 import { TIER_RANGE } from "./tiers.js";
+import { NEW_STYLE_RANGE } from "./newstyles.js";
 
 const RANGE = {
   meteor: [6, 38], sky: [0, 4], clap: [3, 20], toss: [0, 4],
@@ -67,7 +68,7 @@ export class Brain {
     // special moves
     if (!I.awakenP && f.canAct() && Math.random() < dt * 1.6 * D.moves) {
       const opts = [];
-      f.moveSet().forEach((m, i) => { const r = RANGE[m.id] || TIER_RANGE[m.id] || [0, 10]; if (f.cds[i] <= 0 && d3 >= r[0] && d3 <= r[1]) opts.push(i); });
+      f.moveSet().forEach((m, i) => { const r = RANGE[m.id] || NEW_STYLE_RANGE[m.id] || TIER_RANGE[m.id] || [0, 10]; if (f.cds[i] <= 0 && d3 >= r[0] && d3 <= r[1]) opts.push(i); });
       if (opts.length) I.skillP = opts[(Math.random() * opts.length) | 0] + 1;
     }
 

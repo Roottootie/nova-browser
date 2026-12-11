@@ -10,6 +10,7 @@ import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, ASCENSIONS2, styleDef } from "./config.js";
 import "./ascend.js"; // registers the ascended movesets
 import "./astral.js"; // registers the Astral style
+import "./newstyles.js"; // registers Tectonic, Frostbite and Deadeye
 import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
 import { FX } from "./fx.js";
@@ -505,7 +506,7 @@ class Game {
         else {
           if (d.rl) { if (target.grabbedBy === attacker) target.grabbedBy = null; attacker.grabbing = null; }
           const kb = Array.isArray(d.kb) ? new THREE.Vector3(clamp(+d.kb[0] || 0, -250, 250), clamp(+d.kb[1] || 0, -250, 250), clamp(+d.kb[2] || 0, -250, 250)) : null;
-          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg });
+          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh });
         }
       } finally { this.netApplying = false; }
       return;

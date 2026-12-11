@@ -44,7 +44,7 @@ export class Fighter {
     this.action = null; this.stun = 0; this.tumble = false; this.tumbleT = 0; this.blocking = false; this.blockHP = 100;
     this.flying = false; this.grabbedBy = null; this.grabbing = null; this.ko = false; this.koT = 0;
     this.invuln = 0; this.invisible = 0; this.critNext = false; this.superArmor = 0; this.dmgBuff = 0; this.counterT = 0;
-    this.runT = 0; this.momentum = 0; this.frozen = 0;
+    this.runT = 0; this.momentum = 0; this.frozen = 0; this.chill = 0; this.iceT = 0;
     this.combo = 0; this.comboT = 0; this.lastJumpP = -9; this.airTime = 0; this.lastHitBy = null; this.getUpT = 0;
     this.vel.set(0, 0, 0); this.av.root.visible = true;
   }
@@ -109,9 +109,11 @@ export class Fighter {
   update(dt) {
     if (this.remote) return this.remoteUpdate(dt);
     const g = this.game, I = this.in;
-    if (this.frozen > 0) { this.frozen -= dt; return; } // caught in a Speedster's frozen second
+    if (this.chill > 0) this.chill -= dt;
+    this.iceFx(dt);
+    if (this.frozen > 0) { this.frozen -= dt; if (this.iceT > 0) this.iceT = Math.max(0, this.frozen); return; } // caught in a Speedster's frozen second, or frozen solid
     // timers
-    const cdr = this.awakened ? (this.style === "speedster" ? 1.5 : this.style === "astral" ? 1.3 : 1) : 1; // Overdrive / Starborn recharge faster
+    const cdr = this.awakened ? (this.style === "speedster" ? 1.5 : this.style === "astral" || this.style === "deadeye" ? 1.3 : 1) : 1; // Overdrive / Starborn / Dead Calm recharge faster
     for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt * cdr);
     this.dashCd = Math.max(0, this.dashCd - dt); this.m1Cd = Math.max(0, this.m1Cd - dt); this.m1T += dt;
     this.invuln = Math.max(0, this.invuln - dt); this.superArmor = Math.max(0, this.superArmor - dt); this.dmgBuff = Math.max(0, this.dmgBuff - dt);
@@ -168,6 +170,7 @@ export class Fighter {
       }
       if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
       if (I.walk && !this.flying) { sp = Math.min(sp, 11); this.runT = 0; this.momentum = 0; } // walk mode (R)
+      if (this.chill > 0) sp *= this.flying ? 0.7 : 0.55; // chilled by Frostbite
       if (this.blocking) sp *= this.asc && this.style === "brawler" ? 0.8 : 0.3;
       if (this.action && this.action.moveMul != null) sp *= this.action.moveMul;
       let hk = 1, ty = 0;
@@ -306,6 +309,7 @@ export class Fighter {
   }
 
   remoteUpdate(dt) {
+    this.iceFx(dt);
     const g = this.game;
     this.m1T += dt; this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
     for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt);
@@ -318,7 +322,7 @@ export class Fighter {
       const ko = !!(f & 16); if (ko && !this.ko) { this.ko = true; this.koT = 0; this.action = null; } else if (!ko) this.ko = false;
       this.awakened = !!(f & 32);
       const inv = !!(f & 64); if (inv !== this.invisible > 0) { this.invisible = inv ? 99 : 0; this.av.root.visible = !inv; }
-      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096);
+      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0;
       if (!(f & 2048) && this.action && this.action.t > 0.2) this.action = null; // the real fighter got interrupted
       const gb = s.gb ? g.fighterByKey(s.gb) : null;
       if (gb !== this.grabbedBy && !(this.grabbedBy && !this.grabbedBy.remote)) this.grabbedBy = gb;
@@ -519,6 +523,7 @@ export class Fighter {
       return;
     }
     if (src && src.remote && !g.netApplying) return; // visual copies of other players' moves never deal damage
+    if (this.style === "tectonic") dmg *= this.awakened ? 0.65 : this.grounded ? 0.85 : 1; // Bedrock / Mountain Heart
     if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
@@ -585,7 +590,9 @@ export class Fighter {
         return false;
       }
     } else if (t.blocking && s.guardBreak && facing) { t.guardBreak(); }
-    let dmg = s.raw ? s.dmg : s.dmg * this.dmgMult();
+    let dmg = s.raw ? s.dmg : s.dmg * this.dmgMult() * this.styleBonus(t, s);
+    const ice = s.raw ? { ch: s.chill || 0, fz: s.freeze || 0 } : this.iceSpec(t, s);
+    if (s.raw && s.shatter) t.breakIce();
     const third = this.asc === 2 && this.style === "shadow" && !s.raw && (this._hitN = (this._hitN || 0) + 1) % 3 === 0; // Nightlord: every third hit crits
     if ((this.critNext || this.nightT > 0 || third) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
     this.lifesteal(dmg);
@@ -603,14 +610,14 @@ export class Fighter {
       t.grabbedBy = this; this.grabbing = t; t.action = null; t.flying = false; t.tumble = false; t.blocking = false; g.sfx3("grab", p);
       return true;
     }
-    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.asc === 2 && t.style === "powerhouse")) && !s.heavy; // Overlord shrugs off light hits
+    const armored = (t.superArmor > 0 || (t.style === "berserker" && t.awakened) || (t.style === "tectonic" && t.awakened) || (t.asc === 2 && t.style === "powerhouse")) && !s.heavy; // Overlord shrugs off light hits
     if (!armored) {
       if (t.action) t.endAction();
       t.flying = s.heavy ? false : t.flying;
       t.blocking = false;
       t.stun = Math.max(t.stun, s.stun ?? 0.5); t.flyHold = 0;
       if (s.kb) {
-        t.vel.copy(s.kb);
+        t.vel.copy(s.kb); if (t.style === "tectonic" && t.grounded) t.vel.multiplyScalar(0.6); // Bedrock
         if (s.kb.length() > 24) { t.tumble = true; t.tumbleT = 0; t.grounded = false; t.pos.y += 0.1; }
       }
       if (s.magnet) { // keep the target in combo range in front of the attacker
@@ -619,21 +626,68 @@ export class Fighter {
       }
       t.faceTo(this.pos);
     }
+    if (s._shatter) t.breakIce();
+    if (ice.ch && !t.ko) t.chill = Math.max(t.chill || 0, ice.ch);
+    if (ice.fz && !t.ko) t.freezeSolid(ice.fz);
     if (s.onHit) s.onHit(t);
     return true;
+  }
+
+  // style bonuses on a hit: Deadeye's long-range shots, Frostbite shattering frozen enemies
+  styleBonus(t, s) {
+    let m = 1;
+    if (this.style === "deadeye" && s.shot) m *= 1 + clamp(this.pos.distanceTo(t.pos) / 150, 0, 0.4);
+    if (this.style === "frostbite" && t.iceT > 0 && !s.freeze) { m *= 1.5; s._shatter = true; }
+    return m;
+  }
+  // Frostbite: every hit chills; awakened, every third hit on a chilled enemy freezes them
+  iceSpec(t, s) {
+    let ch = s.chill || 0, fz = s.freeze || 0;
+    if (this.style === "frostbite") {
+      ch = Math.max(ch, this.awakened ? 2.2 : 1.5);
+      if (this.awakened && !fz && t.chill > 0 && !(t.iceT > 0)) { t._fbN = (t._fbN || 0) + 1; if (t._fbN >= 3) { t._fbN = 0; fz = 1; } }
+    }
+    return { ch, fz };
+  }
+  freezeSolid(T) {
+    this.frozen = Math.max(this.frozen || 0, T); this.iceT = this.frozen;
+    if (this.action) this.action = null; this.blocking = false; this.flyHold = 0; this.vel.set(0, Math.min(0, this.vel.y), 0);
+  }
+  breakIce() {
+    if (!(this.iceT > 0)) return;
+    if (!this.remote) this.frozen = 0;
+    this.iceT = 0; const g = this.game, p = this.chestV(V());
+    g.fx.burst({ pos: p, n: 18, cell: "star", color: 0xffffff, color2: 0x7fd8ff, speed: [8, 20], size: [1.8, 0.3], life: [0.3, 0.7], bright: 2 });
+    g.fx.rocksBurst(p, 6, 16); g.sfx3("glass", p);
+  }
+  // the block of ice around a frozen fighter, and frost on a chilled one
+  iceFx(dt) {
+    const g = this.game, on = this.iceT > 0;
+    if (on && !this._ice) {
+      this._ice = new THREE.Mesh(new THREE.BoxGeometry(3.6, 6.6, 3.6), new THREE.MeshStandardMaterial({ color: 0xbfe8ff, roughness: 0.1, metalness: 0.1, transparent: true, opacity: 0.55, emissive: 0x3fa8ff, emissiveIntensity: 0.3, depthWrite: false }));
+      g.scene.add(this._ice);
+    }
+    if (this._ice) {
+      this._ice.visible = on;
+      if (on) { this._ice.position.set(this.pos.x, this.pos.y + 3.1, this.pos.z); this._ice.rotation.y = this.yaw; }
+      else if (!this._iceKeep) { g.scene.remove(this._ice); this._ice.geometry.dispose(); this._ice.material.dispose(); this._ice = null; }
+    }
+    if (this.chill > 0 && Math.random() < dt * 12) g.fx.burst({ pos: this.chestV(V()), n: 1, cell: "star", color: 0xffffff, color2: 0x7fd8ff, radius: 1.6, speed: [0, 2], size: [1, 0.2], life: [0.3, 0.6], bright: 1.6 });
   }
 
   // we hit another player's fighter: show it right away, and tell their game to apply it
   netHit(t, s) {
     const g = this.game;
     if (t.ko || !g.net) return false;
-    let dmg = s.dmg * this.dmgMult();
+    let dmg = s.dmg * this.dmgMult() * this.styleBonus(t, s);
+    const ice = this.iceSpec(t, s);
     if (this.critNext || this.nightT > 0) { dmg *= 1.8; this.critNext = false; }
     if (this.invisible > 0 && !(this.nightT > 0) && !s.keepHidden) this.unveil();
+    if (s._shatter) t.breakIce();
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2) g.ascProgress("back", 1, "shadow");
     const r2 = (v) => Math.round(v * 100) / 100;
-    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
+    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
     this.combo++; this.comboT = 1.6;

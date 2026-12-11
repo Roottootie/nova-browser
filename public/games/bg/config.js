@@ -80,6 +80,39 @@ export const STYLES = {
     ],
     awaken: { name: "Starborn", ult: "Supernova", desc: "Cooldowns recharge 30% faster. Ult: rise up, swell into a star that pulls everyone in, then explode." },
   },
+  tectonic: {
+    name: "Tectonic", color: "#d09a5a", glow: 0xc08850, tag: "The ground is a weapon. So are the mountains.",
+    passive: "Bedrock: while standing on the ground you take 15% less damage and get knocked back 40% less.",
+    moves: [
+      { id: "boulder", name: "Boulder Toss",  cd: 7,  desc: "Rip a boulder out of the ground and hurl it. It explodes into rubble where it lands." },
+      { id: "spikes",  name: "Stone Spikes",  cd: 9,  desc: "A line of rock spikes bursts out of the ground ahead and launches anyone on top." },
+      { id: "quake",   name: "Earthquake",    cd: 11, desc: "Jump and slam the ground. Everyone standing on the ground nearby gets thrown and stunned (fliers are safe)." },
+      { id: "rwall",   name: "Rock Wall",     cd: 10, desc: "Raise a real wall of rock out of the terrain in front of you. It blocks people and shots, and launches anyone it rises under." },
+    ],
+    awaken: { name: "Mountain Heart", ult: "Continental Drift", desc: "Stone armor: take 35% less damage and shrug off light hits. Ult: rise up holding a slab of the world, then hurl it down." },
+  },
+  frostbite: {
+    name: "Frostbite", color: "#dff6ff", glow: 0xbfe8ff, tag: "Slow them down. Freeze them solid. Break them.",
+    passive: "Frostbite: every hit chills (45% slower for 1.5s). Hitting a frozen enemy shatters the ice for +50% damage.",
+    moves: [
+      { id: "shards",  name: "Ice Shards",  cd: 6,  desc: "Fire a fan of five ice shards that chill whoever they hit." },
+      { id: "fnova",   name: "Frost Nova",  cd: 11, desc: "A burst of cold that freezes everyone close to you solid." },
+      { id: "islide",  name: "Ice Slide",   cd: 8,  desc: "Slide forward on a trail of ice. Anyone you pass is launched; anyone who walks on the trail is chilled." },
+      { id: "shatter", name: "Shatter",     cd: 9,  desc: "A heavy palm strike. Frozen enemies shatter for big damage; anyone else gets frozen." },
+    ],
+    awaken: { name: "Winter's Heart", ult: "Absolute Zero", desc: "Chills last longer and every third hit on a chilled enemy freezes them. Ult: a blizzard freezes everyone around you, then shatters them all." },
+  },
+  deadeye: {
+    name: "Deadeye", color: "#ff8c3a", glow: 0xff7a20, tag: "Never misses. Never gets close.",
+    passive: "Steady Aim: shots hit up to 40% harder the farther away the target is.",
+    moves: [
+      { id: "qdraw", name: "Quick Draw",    cd: 5,  desc: "Fire three quick shots at your target." },
+      { id: "snipe", name: "Charged Shot",  cd: 10, desc: "Aim, charge, then one huge shot that goes through everyone in a line and breaks guards." },
+      { id: "roll",  name: "Dodge Roll",    cd: 6,  desc: "Roll out of danger (you can't be hit mid-roll), then fire a shot." },
+      { id: "smoke", name: "Smoke Bomb",    cd: 12, desc: "Vanish in a cloud of smoke for 3.5 seconds. Your next hit crits." },
+    ],
+    awaken: { name: "Dead Calm", ult: "Final Showdown", desc: "Shots go through everyone and cooldowns recharge 30% faster. Ult: lock onto every enemy in sight, then shoot them all." },
+  },
 };
 export const STYLE_IDS = Object.keys(STYLES);
 
@@ -212,6 +245,15 @@ const TIER_MOVES = {
     aw0: [M("Lightning Loop", 7, "rush", { hits: 14, dmg: 1.2, fin: 8, fwd: 60, up: 20, orbit: true, range: 14, color: 0xffd23b }), M("Bolt Line", 7, "dashline", { dist: 60, dmg: 12, color: 0xffd23b }), M("Spark Volley", 7, "bolts", { n: 5, dmg: 4, r: 3.5, speed: 120, homing: 0.7, spread: 0.4, size: 0.9, color: 0xffe070 }), M("Afterimage Ambush", 9, "clones", { n: 4, dmg: 6, color: 0xffd23b })],
     aw1: [M("Storm Clap", 8, "nova", { r: 18, dmg: 13, charge: 0.25, up: 40, color: 0x6ad0ff }), M("Storm Pillars", 9, "pillar", { n: 4, dmg: 11, r: 5, color: 0x9ad8ff }), M("Chain Lightning", 8, "chain", { n: 5, dmg: 6, range: 40, color: 0x6ad0ff }), M("Rail Beam", 9, "beam", { len: 90, width: 2, dur: 0.5, dmg: 18, color: 0xbfeaff })],
     aw2: [M("Lightspeed Barrage", 9, "rush", { hits: 26, dmg: 1.1, fin: 15, fwd: 130, up: 20, orbit: true, range: 20, color: 0xf0f6ff }), M("Solar Flare", 10, "beam", { len: 100, width: 3.6, dur: 1.2, dmg: 26, color: 0xfff6c0 }), M("Judgement Bolts", 11, "pillar", { n: 6, dmg: 12, r: 6, color: 0xf0f6ff }), M("Event Horizon Lap", 11, "vortex", { r: 18, dur: 1.6, dmg: 16, color: 0xe0ecff })],
+  },
+  tectonic: {
+    aw0: [M("Rockslide", 8, "rain", { n: 6, dmg: 9, r: 7, spread: 10, color: 0xc08850 }), M("Fault Rupture", 9, "fissure", { n: 9, dmg: 12, size: 8, color: 0xd08a3a }), M("Tremor Slam", 10, "nova", { r: 20, dmg: 15, charge: 0.45, crater: 16, up: 40, color: 0xd09a5a }), M("Monolith", 10, "pillar", { n: 3, dmg: 13, r: 6, color: 0xe0c08a })],
+  },
+  frostbite: {
+    aw0: [M("Hailstorm", 8, "rain", { n: 7, dmg: 8, r: 6, spread: 11, color: 0x9fe8ff }), M("Frost Beam", 9, "beam", { len: 70, width: 2.6, dur: 1.0, dmg: 16, color: 0x7fd8ff }), M("Ice Prison", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xbfe8ff }), M("Glacier Rush", 8, "dashline", { dist: 60, dmg: 13, color: 0xdff6ff })],
+  },
+  deadeye: {
+    aw0: [M("Bullet Storm", 7, "bolts", { n: 7, dmg: 3.5, r: 3, speed: 140, spread: 0.35, size: 0.6, color: 0xffb070 }), M("Ricochet", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xff8c3a }), M("Rail Shot", 9, "beam", { len: 120, width: 1.2, dur: 0.35, dmg: 20, color: 0xfff0c0 }), M("Airstrike", 10, "rain", { n: 6, dmg: 10, r: 7, spread: 12, color: 0xff7a20 })],
   },
   astral: {
     aw0: [M("Comet Volley", 7, "bolts", { n: 6, dmg: 4.5, r: 4, speed: 85, homing: 0.8, spread: 0.5, size: 1.2, color: 0x8f9bff }), M("Celestial Pillar", 9, "pillar", { n: 3, dmg: 12, r: 6, color: 0xbfc6ff }), M("Nebula Beam", 9, "beam", { len: 70, width: 3, dur: 1.0, dmg: 18, color: 0x8f9bff }), M("Singularity", 11, "vortex", { r: 18, dur: 1.6, dmg: 14, color: 0x8f9bff })],
