@@ -364,7 +364,7 @@ export const AV = {
   legs: ["pants", "shorts", "cargo", "stripe", "armor"],
   shoeStyles: ["sneaker", "boot", "hightop"],
   gloves: ["none", "gloves", "fingerless", "gauntlets"],
-  accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles", "wings", "jetpack", "sword", "tail", "mask", "chain", "bowtie", "shoulderpads", "shield"],
+  accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles", "wings", "jetpack", "sword", "mask", "chain", "bowtie", "shoulderpads", "shield"],
   builds: ["classic", "slim", "buff"],
 };
 

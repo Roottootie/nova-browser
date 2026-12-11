@@ -192,7 +192,7 @@ export class UI {
       if (ob) { // outfit slots
         const i = +ob.dataset.i, o = (this.g.save.outfits = this.g.save.outfits || [null, null, null]);
         if (ob.dataset.out === "save") { o[i] = JSON.parse(JSON.stringify(d)); this.g.persist(); }
-        else if (o[i]) { const n = d.name; this.draft = Object.assign({}, JSON.parse(JSON.stringify(o[i])), { name: n }); this.g.previewAvatar(this.draft); }
+        else if (o[i]) { const n = d.name; this.draft = this.g.fixAvatar(Object.assign({}, JSON.parse(JSON.stringify(o[i])), { name: n })); this.g.previewAvatar(this.draft); }
         this.g.sfx.play("ui"); this.renderAvatarTab(); return;
       }
       const c = e.target.closest("[data-c]"), v = e.target.closest("[data-v]"); const box = e.target.closest("[data-key]"); if (!box) return;

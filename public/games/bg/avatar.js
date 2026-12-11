@@ -315,12 +315,6 @@ export class Avatar {
         const gd = new THREE.Mesh(box(0.7, 0.14, 0.14), m); gd.position.y = -0.95; sg.add(gd);
         const h = new THREE.Mesh(box(0.14, 0.6, 0.14), mat("#2a1d14")); h.position.y = -1.3; sg.add(h); break;
       }
-      case "tail": { // a segmented tail that sways
-        const t = new THREE.Group(); t.position.set(0, 0.2, -TD / 2 - 0.05); torso.add(t);
-        let parent = t;
-        for (let i = 0; i < 4; i++) { const seg = new THREE.Group(); seg.position.set(0, i ? -0.42 : 0, i ? -0.12 : 0); parent.add(seg); const sm = new THREE.Mesh(box(0.3 - i * 0.04, 0.48, 0.3 - i * 0.04), i === 3 ? g : m); sm.position.y = -0.22; seg.add(sm); parent = seg; }
-        t.userData.tail = true; this.tails.push(t); break;
-      }
       case "mask": { const mk = new THREE.Mesh(box(HS + 0.04, HS * 0.42, 0.08), m); mk.position.set(0, HS * 0.28, HS / 2 + 0.04); head.add(mk); break; }
       case "chain": { const c = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.06, 6, 20), mat(color, { metalness: 0.85, roughness: 0.25 })); c.position.set(0, TH - 0.15, TD / 2 + 0.02); c.rotation.x = 0.2; c.scale.y = 1.3; torso.add(c);
         const pd = new THREE.Mesh(box(0.22, 0.26, 0.06), g); pd.position.set(0, TH - 0.75, TD / 2 + 0.06); torso.add(pd); break; }
@@ -367,8 +361,7 @@ export class Avatar {
     const flap = Math.sin(this.time * 9) * 0.06 * (0.3 + this.capeSwing);
     // positive x-rotation swings a hanging piece out behind the back (the avatar faces +z)
     for (const c of this.capes) c.rotation.x = (0.08 + this.capeSwing * 0.9 + flap) + Math.max(0, this.pose.tx) * 0.5;
-    for (const t of this.tails) t.rotation.x = t.userData.tail ? 0.9 + this.capeSwing * 0.6 : 0.15 + this.capeSwing * 1.1 + flap * 2;
-    for (const t of this.tails) if (t.userData.tail) { let c = t.children[0], k = 0; while (c) { c.rotation.z = Math.sin(this.time * 3 + k) * 0.18; c = c.children.find((x) => x.isGroup); k++; } }
+    for (const t of this.tails) t.rotation.x = 0.15 + this.capeSwing * 1.1 + flap * 2;
     for (const h of this.halos) h.rotation.z += dt * 1.5;
     const wf = Math.sin(this.time * (4 + this.capeSwing * 8)) * (0.12 + this.capeSwing * 0.35);
     for (const w of this.wingL) w.rotation.y = -0.95 - wf; for (const w of this.wingR) w.rotation.y = 0.95 + wf;
