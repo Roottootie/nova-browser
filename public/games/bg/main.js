@@ -7,12 +7,14 @@ import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
-import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, ASCENSIONS2, ASTRAL_REQ, styleDef } from "./config.js";
+import { GRAPHICS, STYLES, STYLE_IDS, DEFAULT_AVATAR, randomAvatar, BOT_NAMES, DIFFICULTY, ASCENSIONS, ASCENSIONS2, ASCENSIONS3, ASTRAL_REQ, styleDef } from "./config.js";
 import "./ascend.js"; // registers the ascended movesets
 import "./astral.js"; // registers the Astral style
 import "./newstyles.js"; // registers Tectonic, Frostbite and Deadeye
 import "./styles2.js"; // registers Ordinary and Weaver
 import { Extras } from "./extras.js";
+import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
+import { A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
@@ -119,6 +121,7 @@ class Game {
   ascOn(style) {
     if (!ASCENSIONS[style]) return 0;
     const st = this.ascState(style); let sel = st.sel ?? (st.on ? 1 : 0);
+    if (sel === 3) return st.done3 && ASCENSIONS3[style] ? 3 : (st.done2 ? 2 : st.done ? 1 : 0); // Ascension III comes from a code only
     if (sel >= 2 && !st.done2) sel = 1;
     if (sel >= 1 && !st.done) sel = 0;
     return sel;
@@ -168,6 +171,11 @@ class Game {
       for (const id of Object.keys(ASCENSIONS)) { const st = this.ascState(id); st.done = true; st.done2 = true; st.sel = 2; st.on = true; for (const t of ASCENSIONS[id].task) st.p[t.k] = t.n; for (const t of ASCENSIONS2[id].task) st.p2[t.k] = t.n; }
       this.persist();
       return { ok: true, msg: "Every Ascension (I and II) unlocked, plus the secret style! Pick a form on each card." };
+    }
+    for (const id of Object.keys(ASCENSIONS3)) if (c === ASCENSIONS3[id].code) { // each secret form has its own code
+      const st = this.ascState(id), A = ASCENSIONS3[id]; const had = st.done3;
+      st.done3 = true; st.sel = 3; st.on = true; this.save.style = id; this.persist();
+      return { ok: true, msg: had ? `${A.name} is already yours. Switched you to it.` : `ASCENSION III UNLOCKED: ${A.name}! It's now your ${STYLES[id].name} form.` };
     }
     if (c === "RELOCK") {
       this.save.asc = {}; this.persist();
@@ -312,7 +320,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear();
+    this.extras.clear(); if (A3.clear) A3.clear(this);
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -473,7 +481,7 @@ class Game {
     const key = owner + "." + (d.i | 0);
     if (this.fighterByKey(key) || this.fighters.length >= 40) return;
     const style = STYLE_IDS.includes(d.s) ? d.s : "brawler";
-    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: Math.max(0, Math.min(2, d.a | 0)), avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
+    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: Math.max(0, Math.min(3, d.a | 0)), avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
     f.bot = null; f.isBotProxy = !!d.bot;
     f.pos.copy(ARENA); f.addedAt = performance.now() / 1000; this.fighters.push(f); f.animate(0.016);
     if (!d.bot && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> joined`);
@@ -559,7 +567,7 @@ class Game {
         else {
           if (d.rl) { if (target.grabbedBy === attacker) target.grabbedBy = null; attacker.grabbing = null; }
           const kb = Array.isArray(d.kb) ? new THREE.Vector3(clamp(+d.kb[0] || 0, -250, 250), clamp(+d.kb[1] || 0, -250, 250), clamp(+d.kb[2] || 0, -250, 250)) : null;
-          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), snare: clamp(+d.sn || 0, 0, 4), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh });
+          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), snare: clamp(+d.sn || 0, 0, 4), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh, slow: clamp(+d.sl || 0, 0, 5), blind: clamp(+d.bl || 0, 0, 3) });
         }
       } finally { this.netApplying = false; }
       return;
@@ -874,13 +882,13 @@ class Game {
       this.separate();
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
-      this.extras.update(gdt);
+      this.extras.update(gdt); A3.tick(this, gdt);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);
       if (this.timeStop > 0) this.timeStop = Math.max(0, this.timeStop - gdt);
       this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
-      this.fx.update(gdt);
+      this.fx.update(gdt); this.fx.impactT = Math.max(0, this.fx.impactT - Math.max(0, dt - gdt)); // impact frames last the same in slow motion
       this.autoTune(dt);
       if (this.net && this.mode.online) { this.net.tick(dt, this.fighters.filter((f) => !f.remote && f.key)); this.netCleanup(); }
     }

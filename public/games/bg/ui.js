@@ -1,7 +1,7 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
 import { EMOTES } from "./avatar.js";
-import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, ASTRAL_REQ, styleDef } from "./config.js";
+import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, ASCENSIONS3, ASTRAL_REQ, styleDef } from "./config.js";
 import { MOON, BH, EARTH_C, SPACE_Y, CITY } from "./space.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -54,20 +54,23 @@ export class UI {
   }
 
   renderStyles(el, mini) {
+    const st3 = (id) => ASCENSIONS3[id] || null;
     const g = this.g;
     const tasks = (list, prog, color, note) => list.map((t) => { const v = Math.min(t.n, prog[t.k] || 0); return `<div class="tk"><span>${esc(t.l)}</span><em>${v.toLocaleString()} / ${t.n.toLocaleString()}</em><i><u style="width:${(v / t.n) * 100}%"></u></i></div>`; }).join("") + (note ? `<p class="tn">${note}</p>` : "");
     const cards = g.pickStyles().map((id) => {
-      const A = ASCENSIONS[id], A2 = ASCENSIONS2[id], st = g.ascState(id), lvl = g.ascOn(id), s = styleDef(id, lvl);
+      const A = ASCENSIONS[id], A2 = ASCENSIONS2[id], A3f = st3(id), st = g.ascState(id), lvl = g.ascOn(id), s = styleDef(id, lvl);
       let asc = "";
       if (A && !mini) {
-        if (!st.done) asc = `<div class="asc locked" style="--ac:${A.color}"><div class="ah"><span>🔒 Ascension I: <b>${esc(A.name)}</b></span></div><p>${esc(A.tag)}</p>${tasks(A.task, st.p, A.color, "KO tasks count in Play vs Bots and Online.")}</div>`;
+        if (!st.done && !st.done3) asc = `<div class="asc locked" style="--ac:${A.color}"><div class="ah"><span>🔒 Ascension I: <b>${esc(A.name)}</b></span></div><p>${esc(A.tag)}</p>${tasks(A.task, st.p, A.color, "KO tasks count in Play vs Bots and Online.")}</div>`;
         else {
-          const forms = [[0, "Base"], [1, A.name], [2, (st.done2 ? "" : "🔒 ") + A2.name]].map(([v, n]) => `<span class="fm ${lvl === v ? "on" : ""} ${v === 2 && !st.done2 ? "lk" : ""}" role="button" data-form="${id}:${v}">${esc(n)}</span>`).join("");
-          asc = `<div class="asc" style="--ac:${lvl === 2 ? A2.color : A.color}"><div class="ah"><span>★ Form</span></div><div class="forms">${forms}</div>`
-            + (!st.done2 ? `<div class="a2"><div class="ah"><span>🔒 Ascension II: <b style="color:${A2.color}">${esc(A2.name)}</b></span></div><p>${esc(A2.tag)}</p>${tasks(A2.task, st.p2, A2.color, "Do these while playing as " + esc(A.name) + ".")}</div>` : "") + `</div>`;
+          const lockedF = (v) => (v === 1 && !st.done) || (v === 2 && !st.done2);
+          const list = [[0, "Base"], [1, (st.done ? "" : "🔒 ") + A.name], [2, (st.done2 ? "" : "🔒 ") + A2.name]]; if (A3f && st.done3) list.push([3, "✦ " + A3f.name]);
+          const forms = list.map(([v, n]) => `<span class="fm ${lvl === v ? "on" : ""} ${lockedF(v) ? "lk" : ""} ${v === 3 ? "a3" : ""}" role="button" data-form="${id}:${v}" ${v === 3 ? `style="--a3:${A3f.color}"` : ""}>${esc(n)}</span>`).join("");
+          asc = `<div class="asc" style="--ac:${lvl === 3 ? A3f.color : lvl === 2 ? A2.color : A.color}"><div class="ah"><span>★ Form</span></div><div class="forms">${forms}</div>`
+            + (!st.done2 && st.done ? `<div class="a2"><div class="ah"><span>🔒 Ascension II: <b style="color:${A2.color}">${esc(A2.name)}</b></span></div><p>${esc(A2.tag)}</p>${tasks(A2.task, st.p2, A2.color, "Do these while playing as " + esc(A.name) + ".")}</div>` : "") + `</div>`;
         }
       }
-      const formTag = lvl === 2 ? "Ascension II" : lvl === 1 ? "Ascended" : "";
+      const formTag = lvl === 3 ? "Ascension III" : lvl === 2 ? "Ascension II" : lvl === 1 ? "Ascended" : "";
       return `<button class="scard ${g.save.style === id ? "sel" : ""} ${lvl ? "ascended" : ""}" data-style="${id}" style="--c:${s.color}">
         <h3>${esc(s.name)}${lvl ? ` <small>${esc(STYLES[id].name)} · ${formTag}</small>` : ""}</h3><p>${esc(s.tag)}</p>
         ${mini ? "" : `<ol>${s.moves.map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}<span>${esc(m.desc)}</span></li>`).join("")}</ol>
@@ -82,7 +85,7 @@ export class UI {
       const fm = e.target.closest("[data-form]");
       if (fm) {
         const [id, v] = fm.dataset.form.split(":"), lvl = +v, st = g.ascState(id);
-        if (lvl === 2 && !st.done2) { g.sfx.play("uiback"); return; }
+        if ((lvl === 2 && !st.done2) || (lvl === 1 && !st.done) || (lvl === 3 && !st.done3)) { g.sfx.play("uiback"); return; }
         g.setForm(id, lvl); g.save.style = id; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe(); return;
       }
       const b = e.target.closest("[data-style]"); if (!b) return; g.save.style = b.dataset.style; g.persist(); g.sfx.play("ui"); this.renderStyles(el, mini); this.refreshMe();

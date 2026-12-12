@@ -290,6 +290,55 @@ export const ASCENSIONS2 = {
   },
 };
 
+// Ascension III: four secret forms. Each one unlocks ONLY with its own code (not "ascendall").
+// The fighter keeps everything from Ascension II and adds what's here.
+export const ASCENSIONS3 = {
+  deadeye: {
+    name: "Liberty", color: "#ff4058", glow: 0xff3050, aura: 0x3d6bff, tag: "Red, white and boom.", code: "LIBERTY1776",
+    passive: "Everything Bullseye has, plus: every shot that lands bursts into fireworks that splash anyone nearby, every other shot crits, hits harder and you take 25% less damage.",
+    moves: [
+      { id: "l_volley", name: "Star-Spangled Volley", cd: 6, desc: "Five red, white and blue shots in a row. Each one bursts into fireworks." },
+      { id: "l_eagle", name: "Eagle Dive", cd: 9, desc: "A blazing bald eagle dives out of the sky onto your target." },
+      { id: "l_trick", name: "Trick Shot", cd: 8, desc: "One shot that ricochets between up to five enemies, harder with every bounce." },
+      { id: "l_rocket", name: "Rocket's Red Glare", cd: 11, desc: "A bundle of firework rockets that arc in and explode." },
+    ],
+    awaken: { name: "Land of the Free", ult: "Grand Finale", desc: "New awakened moves. Ult: a giant flag unfurls in the sky, eagles dive on everyone, then a fireworks finale." },
+  },
+  speedster: {
+    name: "Tachyon", color: "#7af0ff", glow: 0x60e8ff, aura: 0xfff27a, tag: "Arrives before it leaves.", code: "TACHYONRUSH",
+    passive: "Everything Zenith has, plus: runs almost twice as fast as Zenith, a 10-stud lightning aura, a 25% chance to dodge hits with an afterimage, and you take 25% less damage.",
+    moves: [
+      { id: "t_blitz", name: "Light Blitz", cd: 5, desc: "Zip through up to six nearby enemies in one flash of lightning." },
+      { id: "t_slow", name: "Time Dilation", cd: 14, desc: "Everyone near you slows to a crawl for 4 seconds. You don't." },
+      { id: "t_echo", name: "Echo Army", cd: 10, desc: "Five afterimages rush in and strike." },
+      { id: "t_storm", name: "Thunder Lap", cd: 9, desc: "Run a lightning circle around your target, then the circle strikes." },
+    ],
+    awaken: { name: "Faster Than Light", ult: "Event Horizon Sprint", desc: "New awakened moves. Ult: time nearly stops across the map while you hit everyone, then your afterimages finish it." },
+  },
+  brawler: {
+    name: "Undisputed", color: "#ffd23b", glow: 0xffc820, aura: 0xff3b4e, tag: "Every belt. Every round. Every time.", code: "UNDISPUTEDCHAMP",
+    passive: "Everything Legend has, plus: a 30% chance to slip a hit and counter-punch, Awakening fills three times as fast, combos hit harder the longer they go, and you take 25% less damage.",
+    moves: [
+      { id: "u_combo", name: "Hand Speed", cd: 5, desc: "A blinding 1-2-3-4 that ends in a body shot." },
+      { id: "u_slip", name: "Slip & Rip", cd: 7, desc: "Weave out of the way, then come back with an uppercut." },
+      { id: "u_cross", name: "Counter Cross", cd: 8, desc: "Stand ready: the next hit you take gets a knockout right hand back." },
+      { id: "u_bell", name: "Ding Ding", cd: 11, desc: "Ring the bell: the ring drops and everyone close gets dragged in with you." },
+    ],
+    awaken: { name: "Championship Rounds", ult: "Title Defense", desc: "New awakened moves. Ult: the ring drops for a Final Bell title fight, then the belt goes up with a stadium-sized shockwave." },
+  },
+  shadow: {
+    name: "Void Emperor", color: "#b48cff", glow: 0x9a6bff, aura: 0x2a1a6e, tag: "It wears the galaxy as a cape.", code: "VOIDEMPEROR",
+    passive: "Everything Nightlord has, plus: you can fly (double jump), every other hit crits, your hits blind people with darkness, 15% lifesteal, much harder hits and 40% less damage taken.",
+    moves: [
+      { id: "v_eclipse", name: "Eclipse", cd: 8, desc: "A black moon blots out the sun, blinding and hurting everyone near you." },
+      { id: "v_army", name: "Shadow Legion", cd: 10, desc: "Six starry shadow soldiers hunt your enemies." },
+      { id: "v_comet", name: "Starfall Step", cd: 6, desc: "Step through a portal behind your target, strike, and a meteor follows." },
+      { id: "v_nebula", name: "Nebula Grasp", cd: 9, desc: "A swirling galaxy pulls everyone in and crushes them." },
+    ],
+    awaken: { name: "Galactic Night", ult: "Big Crunch", desc: "New awakened moves. Ult: Abyssal Night, stars rain down from a galaxy overhead, then it collapses on everyone." },
+  },
+};
+
 // moves are built from a small set of attack types (see tiers.js); each entry: [name, cooldown, type, params]
 const M = (name, cd, t, p) => ({ name, cd, t, p });
 const TIER_MOVES = {
@@ -368,9 +417,14 @@ const DESC = {
   dashline: (p) => `Streak ${p.dist} studs forward; everything you pass gets blasted a moment later.`,
   pillar: (p) => `Mark up to ${p.n} enem${p.n > 1 ? "ies" : "y"}; a pillar of light crashes down on them.`,
 };
+// Ascension III awakened moves
+TIER_MOVES.deadeye.aw3 = [M("Freedom Rain", 9, "rain", { n: 8, dmg: 9, r: 7, spread: 11, color: 0xff3050 }), M("Stars and Stripes", 7, "bolts", { n: 9, dmg: 4, r: 3, speed: 130, homing: 1, spread: 0.4, size: 1, color: 0x3d6bff }), M("Patriot Beam", 10, "beam", { len: 110, width: 3.5, dur: 1.2, dmg: 30, color: 0xff3050 }), M("Liberty Bell", 10, "nova", { r: 26, dmg: 20, charge: 0.4, up: 45, crater: 14, color: 0xffffff })];
+TIER_MOVES.speedster.aw3 = [M("Lightspeed Rush", 7, "rush", { hits: 22, dmg: 1.3, fin: 14, fwd: 120, up: 30, range: 20, orbit: true, color: 0x7af0ff }), M("Chain Storm", 8, "chain", { n: 8, dmg: 9, range: 60, color: 0xfff27a }), M("Photon Line", 6, "dashline", { dist: 110, dmg: 20, color: 0x7af0ff }), M("Afterimage Swarm", 9, "clones", { n: 8, dmg: 8, color: 0x60e8ff })];
+TIER_MOVES.brawler.aw3 = [M("Championship Flurry", 8, "rush", { hits: 26, dmg: 1.4, fin: 18, fwd: 110, up: 35, range: 18, orbit: true, color: 0xffd23b }), M("Haymaker Uppercut", 8, "juggle", { dmg: 26, color: 0xffd23b }), M("Rope-a-Dope", 8, "counter", { dmg: 32, color: 0xff3b4e }), M("Title Lunge", 7, "dashline", { dist: 60, dmg: 22, color: 0xffd23b })];
+TIER_MOVES.shadow.aw3 = [M("Cosmic Ray", 9, "beam", { len: 120, width: 4.5, dur: 1.4, dmg: 34, color: 0x9a6bff }), M("Meteor Shower", 9, "rain", { n: 10, dmg: 10, r: 8, spread: 12, color: 0xb48cff }), M("Black Hole", 10, "vortex", { r: 22, dur: 1.8, dmg: 20, color: 0x2a1a6e }), M("Constellation Strike", 8, "chain", { n: 8, dmg: 10, range: 60, color: 0xd9c8ff })];
 export const TIER_DEFS = {}; // id -> { name, cd, t, p, desc }
 const tierList = (style, key) => (TIER_MOVES[style] && TIER_MOVES[style][key] ? TIER_MOVES[style][key].map((m, i) => { const id = `${style}_${key}_${i + 1}`; const d = Object.assign({ id, desc: DESC[m.t](m.p) }, m); TIER_DEFS[id] = d; return d; }) : null);
-for (const id of Object.keys(TIER_MOVES)) { for (const k of ["x2", "aw0", "aw1", "aw2"]) tierList(id, k); }
+for (const id of Object.keys(TIER_MOVES)) { for (const k of ["x2", "aw0", "aw1", "aw2", "aw3"]) tierList(id, k); }
 const tierMoves = (style, key) => (TIER_MOVES[style] && TIER_MOVES[style][key] ? TIER_MOVES[style][key].map((m, i) => TIER_DEFS[`${style}_${key}_${i + 1}`]) : null);
 
 // the full style definition for a fighter. asc: 0 = base, 1 = Ascension I, 2 = Ascension II
@@ -378,6 +432,7 @@ export function styleDef(id, asc) {
   const b = STYLES[id]; let d = b;
   if (asc >= 1 && ASCENSIONS[id]) d = Object.assign({}, b, ASCENSIONS[id], { base: b, asc: 1 });
   if (asc >= 2 && ASCENSIONS2[id]) d = Object.assign({}, d, ASCENSIONS2[id], { moves: tierMoves(id, "x2"), asc: 2 });
+  if (asc >= 3 && ASCENSIONS3[id]) d = Object.assign({}, d, ASCENSIONS3[id], { asc: 3 });
   return Object.assign({}, d, { awakeMoves: tierMoves(id, "aw" + (d.asc || 0)) || tierMoves(id, "aw0") });
 }
 

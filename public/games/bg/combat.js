@@ -1,7 +1,7 @@
 // Neon Battlegrounds — fighters, physics, hits, and every move for all five styles.
 import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp, EMOTES } from "./avatar.js";
-import { STYLES, ASCENSIONS, styleDef } from "./config.js";
+import { STYLES, ASCENSIONS, ASCENSIONS3, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
 const OUTER = 9000; // how far you can fly out past the map at low altitude
 import { SPACE_Y, MAX_ALT, BOUND_Y } from "./space.js";
@@ -21,7 +21,9 @@ let FID = 1;
 export class Fighter {
   constructor(game, o) {
     this.id = FID++;
-    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.asc = ASCENSIONS[this.style] ? Math.max(0, Math.min(2, o.asc === true ? 1 : o.asc | 0)) : 0; this.S = styleDef(this.style, this.asc); // 0 base, 1 Ascension I, 2 Ascension II
+    this.game = game; this.name = o.name || "Fighter"; this.style = o.style || "brawler"; this.asc = ASCENSIONS[this.style] ? Math.max(0, Math.min(2, o.asc === true ? 1 : o.asc | 0)) : 0;
+    this.asc3 = o.asc === 3 && !!ASCENSIONS3[this.style]; if (this.asc3) this.asc = 2; // Ascension III keeps everything from II
+    this.S = styleDef(this.style, this.asc3 ? 3 : this.asc); // 0 base, 1 Ascension I, 2 Ascension II, 3 Ascension III (code-only)
     this.isPlayer = !!o.isPlayer; this.bot = o.bot || null; this.dummy = !!o.dummy; this.team = o.team || null; this.boss = !!o.boss; this.noRespawn = !!o.noRespawn;
     this.remote = !!o.remote; this.owner = o.owner || 0; this.idx = o.idx || 0; this.key = o.key || null; this.netBuf = []; // online
     this.av = new Avatar(o.avatar, { shadows: game.gfx.shadows > 0 });
@@ -44,7 +46,7 @@ export class Fighter {
     this.action = null; this.stun = 0; this.tumble = false; this.tumbleT = 0; this.blocking = false; this.blockHP = 100;
     this.flying = false; this.grabbedBy = null; this.grabbing = null; this.ko = false; this.koT = 0;
     this.invuln = 0; this.invisible = 0; this.critNext = false; this.superArmor = 0; this.dmgBuff = 0; this.counterT = 0;
-    this.runT = 0; this.momentum = 0; this.frozen = 0; this.chill = 0; this.iceT = 0; this.snare = 0;
+    this.runT = 0; this.momentum = 0; this.frozen = 0; this.chill = 0; this.iceT = 0; this.snare = 0; this.slowT = 0; this.blindT = 0;
     this.combo = 0; this.comboT = 0; this.lastJumpP = -9; this.airTime = 0; this.lastHitBy = null; this.getUpT = 0;
     this.vel.set(0, 0, 0); this.av.root.visible = true;
   }
@@ -63,6 +65,9 @@ export class Fighter {
     let m = 1;
     if (this.awakened) m *= 1.3;
     if (this.asc) m *= this.asc === 2 ? 1.35 : 1.15;
+    if (this.asc3) m *= this.style === "shadow" ? 1.5 : 1.3; // Ascension III (Void Emperor strongest)
+    if (this.asc3 && this.style === "brawler") m *= 1 + Math.min(0.5, this.combo * 0.025); // Undisputed: combos build power
+    if (this.blindT > 0) m *= 0.7; // blinded by the void: you swing at shadows
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
@@ -113,6 +118,8 @@ export class Fighter {
     const g = this.game, I = this.in;
     if (this.chill > 0) this.chill -= dt;
     if (this.snare > 0) this.snare -= dt;
+    if (this.blindT > 0) this.blindT -= dt;
+    if (this.slowT > 0) { this.slowT -= dt; dt *= 0.35; if (Math.random() < 0.15 && this.game.isNear(this.pos, 120)) this.game.fx.burst({ pos: this.chestV(V()), n: 1, cell: "spark", color: 0x7af0ff, speed: [0, 1], size: [1.2, 0.2], life: [0.3, 0.5], bright: 1.4 }); } // Tachyon's Time Dilation
     this.iceFx(dt);
     if (this.frozen > 0) { this.frozen -= dt; if (this.iceT > 0) this.iceT = Math.max(0, this.frozen); return; } // caught in a Speedster's frozen second, or frozen solid
     // timers
@@ -148,7 +155,7 @@ export class Fighter {
     }
     if (this.canAct() && I.jumpP && !(this.snare > 0)) {
       const now = g.time;
-      if ((this.style === "powerhouse" || g.mode.freeRoam) && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
+      if ((this.canFly() || g.mode.freeRoam) && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
       else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); g.fx.dust(this.pos, 6, 1.1, 0.4); } }
     }
     const wasBlocking = this.blocking;
@@ -157,13 +164,13 @@ export class Fighter {
     // zero gravity in space: everyone can float around up there
     const onMoon = g.space && g.space.nearBody(this.pos); // the Moon or the City Planet
     if (this.pos.y > SPACE_Y && !onMoon && !this.flying && !this.tumble && !this.ko && this.stun <= 0 && !this.grabbedBy) { this.flying = true; this._zeroG = true; }
-    if (this._zeroG && (this.pos.y < SPACE_Y - 60 || onMoon)) { this._zeroG = false; if (!(this.style === "powerhouse" || g.mode.freeRoam)) this.flying = false; }
+    if (this._zeroG && (this.pos.y < SPACE_Y - 60 || onMoon)) { this._zeroG = false; if (!(this.canFly() || g.mode.freeRoam)) this.flying = false; }
     if (this.dummy && this.game.mode.dummyBlock) this.blocking = this.stun <= 0 && !this.tumble;
 
     // movement
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
-      const sov = this.asc && this.style === "powerhouse";
+      const sov = (this.asc && this.style === "powerhouse") || (this.asc3 && this.style === "shadow"); // Void Emperor flies like Overlord
       let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 400 : 320) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
@@ -171,7 +178,7 @@ export class Fighter {
         const m = clamp((this.runT - 0.25) / 1.2, 0, 1); this.momentum = m * m * (3 - 2 * m);
         // Zenith: about 10x faster, then Overdrive builds for 3 more seconds of running (up to about 13x)
         const od = this.asc === 2 ? clamp((this.runT - 2) / 3, 0, 1) : 0; this.overdrive = od;
-        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? 11 + od * 5 : this.asc ? 1.25 : 1);
+        sp = 19 * (1.5 + this.momentum * 1.35) * (this.awakened ? 1.25 : 1) * (this.asc === 2 ? (this.asc3 ? 18 + od * 10 : 11 + od * 5) : this.asc ? 1.25 : 1); // Tachyon: nearly twice Zenith
       }
       if (this.asc && this.style === "berserker" && !this.flying) sp *= 1.2;
       if (I.walk && !this.flying) { sp = Math.min(sp, 11); this.runT = 0; this.momentum = 0; } // walk mode (R)
@@ -253,7 +260,7 @@ export class Fighter {
       this._zapT = (this._zapT || 0) - dt; if (this._zapT > 0) return; this._zapT = 0.08;
       const cd = this._zapCd || (this._zapCd = new Map());
       for (const e of this.enemies()) {
-        if (e.pos.distanceTo(this.pos) > (this.asc === 2 ? 7 : 4.8) || (cd.get(e) || 0) > g.time) continue;
+        if (e.pos.distanceTo(this.pos) > (this.asc3 ? 10 : this.asc === 2 ? 7 : 4.8) || (cd.get(e) || 0) > g.time) continue;
         cd.set(e, g.time + 0.6);
         g.fx.bolt(this.chestV(V()), e.chestV(V()), { color: 0xbfeaff, width: 0.12, dur: 0.15, segs: 5 });
         this.applyHit(e, { dmg: 2, stun: 0.35, kb: V().set(0, 6, 0), sound: "zap", quiet: true, color: 0xbfeaff });
@@ -533,6 +540,7 @@ export class Fighter {
     if (this.style === "tectonic") dmg *= Math.min(this.awakened ? 0.65 : 1, this.grounded ? (this.asc === 2 ? 0.6 : this.asc ? 0.75 : 0.85) : 1); // Bedrock / Mountain Heart
     if (this.style === "deadeye" && this.asc === 2 && src && src.pos.distanceTo(this.pos) > 30) dmg *= 0.7; // Bullseye: hard to hit from far away
     if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
+    if (this.asc3) dmg *= this.style === "shadow" ? 0.6 : 0.75;
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
     this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
@@ -586,6 +594,7 @@ export class Fighter {
     const facing = t.fwd(_b).dot(_a) > 0.15;
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2 && !s.raw) g.ascProgress("back", 1, "shadow");
     if (t.counterT > 0 && !s.unblockable && !s.grab) { t.doCounter(this); return false; }
+    if (t.asc3 && A3.defend && A3.defend(t, this, s)) return false; // Tachyon afterimage dodge / Undisputed slip
     if (t.blocking && t.style === "astral" && g.time - (t.blockStart || -9) < 0.25 && !s.grab && !s.unblockable && !s.raw && !t.remote) { t.starstep(this); return false; } // Astral: a perfectly timed block warps you behind them
     if (t.blocking && facing && !s.guardBreak && !s.grab && !s.unblockable) {
       t.blockHP -= s.dmg * 5;
@@ -603,11 +612,16 @@ export class Fighter {
     let dmg = s.raw ? s.dmg : s.dmg * this.dmgMult() * this.styleBonus(t, s);
     const ice = s.raw ? { ch: s.chill || 0, fz: s.freeze || 0 } : this.iceSpec(t, s);
     if (s.raw && s.shatter) t.breakIce();
-    const third = this.asc === 2 && this.style === "shadow" && !s.raw && (this._hitN = (this._hitN || 0) + 1) % 3 === 0; // Nightlord: every third hit crits
+    const third = !s.raw && ((this.asc === 2 && this.style === "shadow" && (this._hitN = (this._hitN || 0) + 1) % (this.asc3 ? 2 : 3) === 0) // Nightlord: every third hit crits (Void Emperor: every other)
+      || (this.asc3 && this.style === "deadeye" && s.shot && (this._shotN = (this._shotN || 0) + 1) % 2 === 0)); // Liberty: every other shot crits
     if ((this.critNext || this.nightT > 0 || third) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
     this.lifesteal(dmg);
     t.lastHitBy = this;
     t.takeRaw(dmg, this);
+    const blind = s.blind || (this.asc3 && this.style === "shadow" && !s.raw ? 0.8 : 0);
+    if (s.slow) t.slowT = Math.max(t.slowT || 0, s.slow);
+    if (blind) t.blindT = Math.max(t.blindT || 0, blind);
+    if (this.asc3 && A3.onHit && !s.raw) A3.onHit(this, t, s, dmg);
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
@@ -714,7 +728,8 @@ export class Fighter {
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2) g.ascProgress("back", 1, "shadow");
     const r2 = (v) => Math.round(v * 100) / 100;
-    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, sn: s.snare || (this.style === "weaver" && this.awakened ? 0.6 : 0), ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0 });
+    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, sn: s.snare || (this.style === "weaver" && this.awakened ? 0.6 : 0), ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0, sl: s.slow || 0, bl: s.blind || (this.asc3 && this.style === "shadow" ? 0.8 : 0) });
+    if (this.asc3 && A3.onHit) A3.onHit(this, t, s, dmg);
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
     this.combo++; this.comboT = 1.6;
@@ -738,7 +753,8 @@ export class Fighter {
   }
 
   lifesteal(dmg) { if (this.style === "berserker" && (this.awakened || this.asc)) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.asc === 2 ? (this.awakened ? 0.4 : 0.25) : this.asc ? (this.awakened ? 0.35 : 0.15) : 0.3)); }
-  awakenRate() { return this.asc === 2 && this.style === "brawler" ? 2 : 1; } // Legend fills Awakening twice as fast
+  awakenRate() { return this.asc === 2 && this.style === "brawler" ? (this.asc3 ? 3 : 2) : 1; }
+  canFly() { return this.style === "powerhouse" || (this.asc3 && this.style === "shadow"); } // Legend fills Awakening twice as fast
   // the four moves you have right now: awakening swaps in a different set
   moveSet() { return this.awakened && this.S.awakeMoves ? this.S.awakeMoves : this.S.moves; }
 
@@ -866,10 +882,10 @@ export class Fighter {
 
   tryAwaken(fromNet) {
     const g = this.game;
-    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc === 2 ? this.style + "Asc2" : this.asc ? this.style + "Asc" : this.style](this); if (g.extras) g.extras.onUlt(this); } return; }
+    if (this.awakened) { if (!this.ultUsed) { this.ultUsed = true; if (!fromNet) this.emit({ k: "ult" }); ULT[this.asc3 ? this.style + "Asc3" : this.asc === 2 ? this.style + "Asc2" : this.asc ? this.style + "Asc" : this.style](this); if (g.extras) g.extras.onUlt(this); } return; }
     if (this.awaken < 100) return;
     if (!fromNet) this.emit({ k: "aw" });
-    this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.style === "powerhouse";
+    this.awakened = true; this.awakenT = 40; this.ultUsed = false; this.flying = this.flying && this.canFly();
     this._cdsN = this.cds.slice(); this.cds = [0, 0, 0, 0]; // fresh awakened move set
     if (this.style === "brawler") this.hp = Math.min(this.maxHp, this.hp + 25);
     this.invuln = 1.2;
@@ -1465,4 +1481,5 @@ function timeStopUlt(f, o) {
   f.act({ name: "timestop", dur: T, noGrav: true, anim: (u, a) => (a.fired % 2 ? ATK.hook((a.t * 14) % 1, 1) : ATK.kick((a.t * 14) % 1)), tick: () => f.vel.set(0, 0, 0), ev, onEnd: unfreeze });
 }
 
-export { MOVES, ULT, GRAB_FOLLOW, grabAttempt, release, kbFrom, timeStopUlt, V, rand, clamp, angDiff, UP };
+const A3 = {}; // Ascension III passives, filled in by asc3.js
+export { A3, MOVES, ULT, GRAB_FOLLOW, grabAttempt, release, kbFrom, timeStopUlt, V, rand, clamp, angDiff, UP };
