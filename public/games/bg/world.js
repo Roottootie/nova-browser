@@ -249,7 +249,8 @@ export class World {
   follow(p) {
     if (!this.moon) return;
     this.moon.target.position.copy(p);
-    this.moon.position.set(p.x - 800, p.y + 1520, p.z + 960); // far enough up that the tallest peaks still cast shadows
+    if (this.lightDir) this.moon.position.copy(p).addScaledVector(this.lightDir, 1900); // from the sun by day, the moon by night (fun.js)
+    else this.moon.position.set(p.x - 800, p.y + 1520, p.z + 960); // far enough up that the tallest peaks still cast shadows
   }
 
   update(dt, mood = 0) {

@@ -16,6 +16,7 @@ import { Extras } from "./extras.js";
 import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
 import "./revolver.js"; // Liberty's revolver (press E)
 import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
+import { Fun, SKIN_IDS } from "./fun.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
@@ -72,6 +73,7 @@ class Game {
     this.destruct = new Destruct(this);
     this.space = new Space(this);
     this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
+    this.fun = new Fun(this);
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
     this.world.onEdit = (op) => { if (this.net && this.mode.online && !this.netApplying && !this._inBlast && !this.simRemote) this.net.queue(op.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))); };
@@ -368,12 +370,14 @@ class Game {
     if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
     else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
     else if (kind === "raid") this.mode = { name: "Boss Raid", respawn: true, raid: true, timeLeft: 300, specT: 7 };
+    else if (kind === "tourney") this.mode = this.fun.tourneyMode();
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, team: kind === "raid" ? "heroes" : null }, 0, 1);
     this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
     if (kind === "roam") { this.player.awaken = 100; this.extras.setupFreeRoam(); }
     else if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
     else if (kind === "raid") this.setupRaid();
+    else if (kind === "tourney") this.fun.setupTourneyMatch();
     else this.botSet(s.bots, s.diff, false);
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
     this.ui.setupHud(this.player);
@@ -440,6 +444,7 @@ class Game {
     const pick = (k, list) => { if (list.includes(a[k])) d[k] = a[k]; };
     pick("build", AV.builds); pick("face", AV.faces); pick("hair", AV.hairs); pick("hat", AV.hats); pick("shirt", AV.shirts); pick("legs", AV.legs);
     pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs); pick("trail", AV.trails);
+    if (SKIN_IDS.includes(a.ultSkin)) d.ultSkin = a.ultSkin; // ult skin (unlocks are checked when you pick one)
     return d;
   }
   cleanName(n) { return String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter"; }
@@ -666,6 +671,7 @@ class Game {
   }
 
   onKO(f, killer) {
+    this.fun.onKO(f, killer); // finishers + stats
     const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
     if (this.state === "play") this.ui.feed(killer ? `${nm(killer)} KO'd ${nm(f)}` : `${nm(f)} fell`);
     if (killer && killer.isPlayer && this.state === "play") {
@@ -691,6 +697,8 @@ class Game {
     const e = $("#end");
     e.querySelector(".t").textContent = this.mode.raid ? (winner.boss ? winner.name + " wins…" : "Boss defeated!") : winner.isPlayer ? "You win!" : winner.name + " wins";
     e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
+    const again = e.querySelector('[data-a="again"]'); if (again) again.textContent = "Play again";
+    this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
     this.ui.show("end");
     this.sfx.play(winner.isPlayer || (this.mode.raid && !winner.boss) ? "awaken" : "ko");
   }
@@ -954,8 +962,10 @@ class Game {
       if (this.net && this.mode.online) { this.net.tick(dt, this.fighters.filter((f) => !f.remote && f.key)); this.netCleanup(); }
     }
     this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
+    this.fun.update(dt); // day/night + weather set the sky before the world applies its mood
     this.world.update(dt, this.moodV);
     this.space.update(dt);
+    this.fun.late();
     const far = this.camera.position.y > 1500 ? 60000 : 11000; if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
     if (this.mode.freeRoam && this.player && !this.player.awakened) this.player.awaken = Math.min(100, this.player.awaken + dt * 15);
     this.updateCamera(dt);

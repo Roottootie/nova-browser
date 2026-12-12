@@ -629,6 +629,7 @@ export class Fighter {
     if (this.asc3 && A3.onHit && !s.raw) A3.onHit(this, t, s, dmg);
     if (s.convert && A3.startStruggle) A3.startStruggle(t, this); // Void Claim
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
+    if (!this.combo) this.comboDmg = 0; this.comboDmg = (this.comboDmg || 0) + dmg; // combo counter
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
     if (s.quiet) g.fx.burst({ pos: p, n: 4, cell: "spark", color: 0xffffff, color2: s.color ?? this.color.getHex(), speed: [6, 14], size: [1.4, 0.2], life: [0.12, 0.25], bright: 1.6 }); else g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);
@@ -738,6 +739,7 @@ export class Fighter {
     if (this.asc3 && A3.onHit) A3.onHit(this, t, s, dmg);
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
+    if (!this.combo) this.comboDmg = 0; this.comboDmg = (this.comboDmg || 0) + dmg; // combo counter
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
     if (s.quiet) g.fx.burst({ pos: p, n: 4, cell: "spark", color: 0xffffff, color2: s.color ?? this.color.getHex(), speed: [6, 14], size: [1.4, 0.2], life: [0.12, 0.25], bright: 1.6 }); else g.fx.impact(p, s.color ?? this.color.getHex(), !!s.heavy);

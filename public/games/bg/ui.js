@@ -18,9 +18,10 @@ export class UI {
       const st = e.target.closest("[data-start]"); if (st) { this.g.sfx.init(); this.g.startMatch(st.dataset.start); }
     });
     $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "quit") this.g.toMenu(); });
-    $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") this.g.startMatch(this.g.lastMode || "ffa"); if (a.dataset.a === "quit") this.g.toMenu(); });
+    $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
     $(".credits").innerHTML = CREDITS.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
     this.buildSetup(); this.buildSettings(); this.buildAvatarEditor();
+    $("#tourney").addEventListener("click", (e) => { const b = e.target.closest("[data-tgo]"); if (!b) return; this.g.sfx.init(); if (b.dataset.tgo === "fight") this.g.startMatch("tourney"); else { this.g.fun.newTourney(); this.g.fun.renderTourney(); } });
     // codes (Styles page)
     const rc = $("#styles .rcode"), redeem = () => { const r = this.g.redeemCode(rc.value); const m = $("#styles .rmsg"); m.textContent = r.msg; m.classList.toggle("err", !r.ok); this.g.sfx.play(r.ok ? "awaken" : "uiback"); if (r.ok) { rc.value = ""; this.renderStyles($("#styles .full"), false); this.refreshMe(); } };
     rc.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") redeem(); });
@@ -35,13 +36,14 @@ export class UI {
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
-    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; }
+    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); }
+    if (id === "tourney") this.g.fun.openTourney();
     if (id === "menu") this.refreshMe();
     this.show(id);
   }
 
   show(id) {
-    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end"]) $("#" + s).hidden = s !== id;
+    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney"]) $("#" + s).hidden = s !== id;
     this.cur = id;
   }
   hideAll() { this.show(null); }
@@ -135,6 +137,8 @@ export class UI {
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
     yn("shake"); yn("invY"); yn("fps"); yn("flash"); yn("cutscenes");
+    this.seg($('#settings [data-k="weather"]'), [["auto", "Changes"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]], s.weather || "auto", (v) => { s.weather = v; g.persist(); });
+    this.seg($('#settings [data-k="tod"]'), [["cycle", "Day/night cycle"], ["day", "Day"], ["sunset", "Sunset"], ["night", "Night"]], s.tod || "cycle", (v) => { s.tod = v; g.persist(); });
     const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K Earth and 1K Moon (about 2 MB). Fastest.", "4k": "4K Earth and 2K Moon (about 15 MB, ~150 MB of graphics memory).", "8k": "4K Earth with 8K clouds and 2K Moon (about 29 MB, ~290 MB of graphics memory). Strong graphics card needed." };
     const enEl = $("#settings .enote"); enEl.textContent = en[s.earth || "auto"];
     this.seg($('#settings [data-k="earth"]'), [["auto", "Auto"], ["1k", "1K"], ["4k", "4K"], ["8k", "8K"]], s.earth || "auto", (v) => { s.earth = v; enEl.textContent = en[v]; g.persist(); g.applyEarth(); });

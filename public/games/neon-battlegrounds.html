@@ -219,6 +219,7 @@ h1, h2, h3 { margin: 0; }
       <button class="btn big primary" data-go="setup">▶ Play vs Bots</button>
       <button class="btn big" data-go="online">🌐 Play Online</button>
       <button class="btn big" data-go="raid">👹 Boss Raid</button>
+      <button class="btn big" data-go="tourney">🏆 Tournament</button>
       <button class="btn big" data-go="roam">🌌 Free Roam</button>
       <button class="btn big" data-go="training">🥊 Training</button>
       <button class="btn big" data-go="avatar">🧍 Avatar</button>
@@ -263,6 +264,7 @@ h1, h2, h3 { margin: 0; }
   <div class="panel">
     <div class="head"><h2>Fighting Styles</h2><span class="sp"></span><button class="btn" data-go="menu">Done</button></div>
     <div class="redeem"><input class="rcode" maxlength="16" placeholder="Have a code?" autocomplete="off" spellcheck="false"><button class="btn" data-redeem>Redeem</button><span class="rmsg"></span></div>
+    <div class="skins panel" style="padding:12px;margin:10px 0"></div>
     <div class="styles full"></div>
     <p style="color:var(--dim);font-size:12.5px;margin:14px 0 0">Every style has the same basics: <b>M1</b> combo (4th hit knocks back · hold Space for an uppercut · in the air it slams down), <b>F</b> block, <b>Q</b> dash. Fill the awakening bar by fighting, then press <b>G</b> to awaken and <b>G</b> again for your ultimate.</p>
   </div>
@@ -296,6 +298,8 @@ h1, h2, h3 { margin: 0; }
       <div class="lbl">Show FPS</div><div class="row seg" data-k="fps" style="margin:0"></div>
       <div class="lbl">Impact flashes</div><div class="row seg" data-k="flash" style="margin:0"></div>
       <div class="lbl">Cutscenes</div><div class="row seg" data-k="cutscenes" style="margin:0"></div>
+      <div class="lbl">Weather</div><div class="row seg" data-k="weather" style="margin:0"></div>
+      <div class="lbl">Time of day</div><div class="row seg" data-k="tod" style="margin:0"></div>
       <div class="note">The quick black-and-white frames on huge hits. Turn off if flashing bothers you.</div>
     </div>
   </div>
@@ -384,6 +388,29 @@ h1, h2, h3 { margin: 0; }
     <button class="btn big" data-a="quit">Quit to menu</button>
   </div>
 </div>
+
+<div id="tourney" class="screen page" hidden>
+  <div class="panel" style="max-width:min(980px,96vw)">
+    <div class="head"><h2>🏆 Tournament</h2><span class="sp"></span><button class="btn" data-go="menu">Back</button></div>
+    <div class="bracket"></div>
+    <div class="tinfo"></div>
+    <button class="btn big primary" data-tgo="fight" style="width:100%;text-align:center"></button>
+  </div>
+</div>
+<style>
+#tourney .bracket{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:10px 0 14px;overflow-x:auto}
+#tourney .tcol{display:flex;flex-direction:column;justify-content:space-around;gap:6px;min-width:120px}
+#tourney .th{font:800 11px system-ui;letter-spacing:.2em;text-transform:uppercase;opacity:.7;text-align:center}
+#tourney .tm{display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+#tourney .ts{padding:4px 8px;border-radius:7px;background:rgba(0,0,0,.3);display:flex;flex-direction:column;line-height:1.15;min-height:30px;font-size:13px}
+#tourney .ts small{opacity:.65;font-size:11px}
+#tourney .ts.me{outline:1.5px solid #ffd23b;color:#ffe9a0}
+#tourney .ts.won{background:rgba(80,255,140,.14)}
+#tourney .ts.lost{opacity:.4;text-decoration:line-through}
+#tourney .ts.champ{font-size:15px;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(255,210,59,.25),rgba(255,59,78,.12))}
+#tourney .tinfo{margin-bottom:12px;line-height:1.5}
+#tourney .tinfo .big{font:900 22px system-ui;color:#ffd23b;text-shadow:0 0 14px #ffb020;margin-bottom:4px}
+</style>
 
 <div id="end" class="screen page" hidden>
   <div class="panel">
