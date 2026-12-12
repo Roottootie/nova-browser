@@ -59,7 +59,7 @@ export class Fighter {
   right(out = V()) { return out.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); }
   front(dist, h = 2.9, out = V()) { return this.fwd(out).multiplyScalar(dist).add(this.pos).setY(this.pos.y + h); }
   canAct() { return !this.ko && !this.action && this.stun <= 0 && !this.tumble && !this.grabbedBy && this.getUpT <= 0; }
-  enemies() { return this.game.fighters.filter((f) => f !== this && !f.ko && !(this.team && f.team === this.team)); }
+  enemies() { return this.game.fighters.filter((f) => f !== this && !f.ko && !(this.team && f.team === this.team) && !(A3.sameArmy && A3.sameArmy(this, f))); } // the Void Emperor's army are all on one side
 
   dmgMult() {
     let m = 1;
@@ -68,6 +68,7 @@ export class Fighter {
     if (this.asc3) m *= this.style === "shadow" ? 1.5 : 1.3; // Ascension III (Void Emperor strongest)
     if (this.asc3 && this.style === "brawler") m *= 1 + Math.min(0.5, this.combo * 0.025); // Undisputed: combos build power
     if (this.blindT > 0) m *= 0.7; // blinded by the void: you swing at shadows
+    if (this.cornerT > 0) m *= 1.25; // Undisputed: Between Rounds
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
@@ -377,6 +378,7 @@ export class Fighter {
           if (m && MOVES[m.id]) MOVES[m.id](this); break;
         }
         case "rvs": if (A3.revRemoteShot) A3.revRemoteShot(this, d); break; // a revolver shot
+        case "vc": case "vs": case "vfree": case "army": case "acmd": case "rw": case "br": if (A3.armyNet) A3.armyNet(this, d); break; // E abilities (void-army.js)
         case "aw": this.awaken = 100; this.awakened = false; this.tryAwaken(true); break;
         case "ult": this.awakened = true; this.ultUsed = false; this.tryAwaken(true); break;
         case "fl": this.flying = !d.on; this.toggleFly(true); break;
@@ -590,6 +592,7 @@ export class Fighter {
     if (this.remote && !g.netApplying) return false;
     if (t.boss && s.grab) return false; // bosses can't be grabbed
     if (this.team && t.team === this.team) return false; // no friendly fire
+    if (A3.sameArmy && A3.sameArmy(this, t)) return false; // the Void Emperor's army can't hurt each other
     if (t.remote) return this.netHit(t, s);
     if (this.invisible > 0 && !this.remote && !(this.nightT > 0) && !s.keepHidden) this.unveil();
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
@@ -624,6 +627,7 @@ export class Fighter {
     if (s.slow) t.slowT = Math.max(t.slowT || 0, s.slow);
     if (blind) t.blindT = Math.max(t.blindT || 0, blind);
     if (this.asc3 && A3.onHit && !s.raw) A3.onHit(this, t, s, dmg);
+    if (s.convert && A3.startStruggle) A3.startStruggle(t, this); // Void Claim
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
     this.combo++; this.comboT = 1.6;
     const p = t.chestV(V());
@@ -730,7 +734,7 @@ export class Fighter {
     _a.subVectors(this.pos, t.pos).setY(0).normalize();
     if (this.isPlayer && t.fwd(_b).dot(_a) < -0.2) g.ascProgress("back", 1, "shadow");
     const r2 = (v) => Math.round(v * 100) / 100;
-    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, sn: s.snare || (this.style === "weaver" && this.awakened ? 0.6 : 0), ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0, sl: s.slow || 0, bl: s.blind || (this.asc3 && this.style === "shadow" ? 0.8 : 0) });
+    g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, sn: s.snare || (this.style === "weaver" && this.awakened ? 0.6 : 0), ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0, sl: s.slow || 0, cv: s.convert ? 1 : 0, bl: s.blind || (this.asc3 && this.style === "shadow" ? 0.8 : 0) });
     if (this.asc3 && A3.onHit) A3.onHit(this, t, s, dmg);
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);

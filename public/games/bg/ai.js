@@ -45,7 +45,11 @@ export class Brain {
     this.t += dt; this.next -= dt; this.blockT -= dt; this.retreatT -= dt;
     if (this.next <= 0 || !this.target || this.target.ko) { this.pickTarget(); this.next = 0.6 + Math.random() * 0.6; if (Math.random() < 0.15) this.strafe *= -1; }
     const t = this.target;
-    if (!t) { I.mx = I.mz = 0; I.block = false; return; }
+    if (!t) { // nobody to fight: an Void Emperor's soldier walks back to them
+      I.mx = I.mz = 0; I.block = false;
+      const e = f.armyOf; if (e && !e.ko) { const ex = e.pos.x - f.pos.x, ez = e.pos.z - f.pos.z, ed = Math.hypot(ex, ez); if (ed > 10) { I.mx = ex / ed; I.mz = ez / ed; I.faceYaw = Math.atan2(ex, ez); } }
+      return;
+    }
     const dx = t.pos.x - f.pos.x, dz = t.pos.z - f.pos.z, dy = t.pos.y - f.pos.y, d = Math.hypot(dx, dz), d3 = Math.hypot(dx, dy, dz);
     const nx = dx / (d || 1), nz = dz / (d || 1);
     I.faceYaw = Math.atan2(dx, dz); I.lock = t;

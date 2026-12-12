@@ -15,6 +15,7 @@ import "./styles2.js"; // registers Ordinary and Weaver
 import { Extras } from "./extras.js";
 import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
 import "./revolver.js"; // Liberty's revolver (press E)
+import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
 import { A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
@@ -568,7 +569,7 @@ class Game {
         else {
           if (d.rl) { if (target.grabbedBy === attacker) target.grabbedBy = null; attacker.grabbing = null; }
           const kb = Array.isArray(d.kb) ? new THREE.Vector3(clamp(+d.kb[0] || 0, -250, 250), clamp(+d.kb[1] || 0, -250, 250), clamp(+d.kb[2] || 0, -250, 250)) : null;
-          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), snare: clamp(+d.sn || 0, 0, 4), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh, slow: clamp(+d.sl || 0, 0, 5), blind: clamp(+d.bl || 0, 0, 3) });
+          attacker.applyHit(target, { raw: true, dmg: amt, stun: clamp(+d.st || 0, 0, 10), kb, heavy: !!d.hv, guardBreak: !!d.gb, grab: !!d.gr, unblockable: !!d.ub, magnet: !!d.mg, chill: clamp(+d.ch || 0, 0, 5), snare: clamp(+d.sn || 0, 0, 4), freeze: clamp(+d.fz || 0, 0, 4), shatter: !!d.sh, convert: !!d.cv, slow: clamp(+d.sl || 0, 0, 5), blind: clamp(+d.bl || 0, 0, 3) });
         }
       } finally { this.netApplying = false; }
       return;
@@ -803,7 +804,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT", gun: "KeyE", fp: "KeyP" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -851,7 +852,8 @@ class Game {
     I.lock = this.lockTarget;
     this.camera.getWorldDirection(I.aim);
     const usedE = this.extras.input(pr); if (P.gun && pr.has("M1")) P.gun.m1P = true;
-    if (pr.has("KeyE") && !usedE && A3.toggleRev) A3.toggleRev(P); // Liberty: draw / holster the revolver
+    if (pr.has("KeyE") && !usedE && A3.eAbility) A3.eAbility(P); // Ascension III E abilities (Liberty: the revolver)
+    if (pr.has("KeyZ") && A3.armyCommand) A3.armyCommand(P); // Void Emperor: switch your army over to AI
     pr.clear();
   }
 
@@ -935,13 +937,13 @@ class Game {
       gdt *= this.extras.timeScale(); // cutscene slow motion
       const frozen = this.extras.frozen();
       this.time += gdt;
-      if (this.player && this.state === "play") { if (frozen) this.ctl.pressed.clear(); else this.readPlayerInput(); }
+      if (this.player && this.state === "play") { if (frozen || this.player.armyMode === "ai" || this.player.struggle) this.ctl.pressed.clear(); else this.readPlayerInput(); } // the AI drives you while you serve the Void Emperor
       for (const f of this.fighters) if (f.brain && (this.state !== "ended") && !frozen) f.brain.update(gdt);
       for (const f of this.fighters) f.update(gdt);
       this.separate();
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
-      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt);
+      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt); A3.armyTick(this, gdt);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);

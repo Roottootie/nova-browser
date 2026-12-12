@@ -322,7 +322,7 @@ export const ASCENSIONS3 = {
   },
   speedster: {
     name: "Tachyon", color: "#7af0ff", glow: 0x60e8ff, aura: 0xfff27a, tag: "Arrives before it leaves.", code: "TACHYONRUSH",
-    passive: "Everything Zenith has, plus: runs almost twice as fast as Zenith, a 10-stud lightning aura, a 25% chance to dodge hits with an afterimage, and you take 25% less damage.",
+    passive: "Everything Zenith has, plus: runs almost twice as fast as Zenith, a 10-stud lightning aura, a 25% chance to dodge hits with an afterimage, and you take 25% less damage. E: Rewind (snap back to where you were 3 seconds ago, with the health you had then).",
     moves: [
       { id: "t_blitz", name: "Light Blitz", cd: 5, desc: "Zip through up to six nearby enemies in one flash of lightning." },
       { id: "t_slow", name: "Time Dilation", cd: 14, desc: "Everyone near you slows to a crawl for 4 seconds. You don't." },
@@ -333,7 +333,7 @@ export const ASCENSIONS3 = {
   },
   brawler: {
     name: "Undisputed", color: "#ffd23b", glow: 0xffc820, aura: 0xff3b4e, tag: "Every belt. Every round. Every time.", code: "UNDISPUTEDCHAMP",
-    passive: "Everything Legend has, plus: a 30% chance to slip a hit and counter-punch, Awakening fills three times as fast, combos hit harder the longer they go, and you take 25% less damage.",
+    passive: "Everything Legend has, plus: a 30% chance to slip a hit and counter-punch, Awakening fills three times as fast, combos hit harder the longer they go, and you take 25% less damage. E: Between Rounds (heal 30%, super armor, and hit 25% harder for 8 seconds).",
     moves: [
       { id: "u_combo", name: "Hand Speed", cd: 5, desc: "A blinding 1-2-3-4 that ends in a body shot." },
       { id: "u_slip", name: "Slip & Rip", cd: 7, desc: "Weave out of the way, then come back with an uppercut." },
@@ -344,7 +344,7 @@ export const ASCENSIONS3 = {
   },
   shadow: {
     name: "Void Emperor", color: "#b48cff", glow: 0x9a6bff, aura: 0x2a1a6e, tag: "It wears the galaxy as a cape.", code: "VOIDEMPEROR",
-    passive: "Everything Nightlord has, plus: you can fly (double jump), every other hit crits, your hits blind people with darkness, 15% lifesteal, much harder hits and 40% less damage taken.",
+    passive: "Everything Nightlord has, plus: you can fly (double jump), every other hit crits, your hits blind people with darkness, 15% lifesteal, much harder hits and 40% less damage taken. E: Void Claim — grab someone; if they can't break free they join your army until they're KO'd (Z switches soldiers who kept control over to AI).",
     moves: [
       { id: "v_eclipse", name: "Eclipse", cd: 8, desc: "A black moon blots out the sun, blinding and hurting everyone near you." },
       { id: "v_army", name: "Shadow Legion", cd: 10, desc: "Six starry shadow soldiers hunt your enemies." },
