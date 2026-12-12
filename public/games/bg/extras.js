@@ -202,7 +202,7 @@ export class Extras {
   trailTick(dt) {
     const g = this.g, k = g.gfx ? g.gfx.particles || 1 : 1;
     for (const f of g.fighters) {
-      const d = f.av && f.av.desc; if (!d || !d.trail || d.trail === "none" || f.ko || !f.av.root.visible || f.vehicle) continue;
+      const d = f.av && f.av.desc; if (!d || !d.trail || d.trail === "none" || f.ko || !f.av.root.visible || f.vehicle || (f.isPlayer && g.fp)) continue;
       const sp = f.vel.length(); if (sp < (f.flying ? 40 : 34) && !(f.action && /dash|swing|slide|rush|bjump|charge/.test(f.action.name))) { f._tp = null; continue; }
       const col = new THREE.Color(d.trailColor || "#2fd8ff").getHex(), p = f.chestV(_a).addScaledVector(f.vel, -0.015);
       if (d.trail === "lightning") { f._tT = (f._tT || 0) - dt; if (f._tT <= 0) { f._tT = 0.045; if (f._tp) g.fx.bolt(f._tp, p.clone(), { color: col, width: 0.12, dur: 0.18, segs: 4 }); f._tp = p.clone(); } continue; }

@@ -352,7 +352,7 @@ export class UI {
     const lk = $(".lockon", hud), T = g.lockTarget;
     const ls = T && !T.ko ? this.project(T.chestV(_p), cam, W, H) : null;
     lk.hidden = !ls; if (ls) { lk.style.left = ls[0] + "px"; lk.style.top = ls[1] + "px"; }
-    $(".cross", hud).hidden = !g.ctl.locked;
+    $(".cross", hud).hidden = !(g.ctl.locked || g.fp);
     $(".hint", hud).hidden = g.ctl.locked || g.touch;
     // low health vignette
     $("#vig").style.boxShadow = `inset 0 0 ${hp < 0.3 ? 200 : 0}px rgba(255,0,30,${hp < 0.3 ? 0.35 + Math.sin(g.time * 6) * 0.1 : 0})`;

@@ -49,7 +49,7 @@ const DistortShader = {
 class Game {
   constructor() {
     this.canvas = $("#c");
-    this.save = this.load();
+    this.save = this.load(); this.fp = !!this.save.fp; // first person
     this.sfx = new Sfx(); this.sfx.setVolume(this.save.vol);
     this.state = "loading"; this.time = 0; this.fighters = []; this.projectiles = []; this.mood = 0; this.moodV = 0; this.timeStop = 0;
     this.player = null; this.mode = { name: "", respawn: true }; this.lockTarget = null;
@@ -269,7 +269,7 @@ class Game {
 
   applySettings() {
     this.sfx.setVolume(this.save.vol);
-    $("#hud .fps").hidden = !this.save.fps;
+    $("#hud .fps").hidden = !this.save.fps; const fpb = document.querySelector('#touch [data-t="fp"]'); if (fpb) fpb.textContent = this.fp ? "3rd" : "1st";
     this.resize();
   }
 
@@ -525,7 +525,7 @@ class Game {
         if (!f.remote) continue;
         f.lastNet = now;
         f.netDelay = c.delay;
-        f.netBuf.push({ t: ts, p: new THREE.Vector3(+a[1] || 0, +a[2] || 0, +a[3] || 0), v: new THREE.Vector3(+a[4] || 0, +a[5] || 0, +a[6] || 0), yaw: +a[7] || 0, hp: clamp(+a[8] || 0, 0, 100), fl: a[9] | 0, aw: clamp(a[10] | 0, 0, 100), gb: typeof a[11] === "string" ? a[11] : 0, k: a[12] | 0, de: a[13] | 0 });
+        f.netBuf.push({ t: ts, p: new THREE.Vector3(+a[1] || 0, +a[2] || 0, +a[3] || 0), v: new THREE.Vector3(+a[4] || 0, +a[5] || 0, +a[6] || 0), yaw: +a[7] || 0, hp: clamp(+a[8] || 0, 0, 100), fl: a[9] | 0, aw: clamp(a[10] | 0, 0, 100), gb: typeof a[11] === "string" ? a[11] : 0, k: a[12] | 0, de: a[13] | 0 , ly: clamp(+a[15] || 0, -1, 1)});
         if (f.netBuf.length > 30) f.netBuf.shift();
       }
       return;
@@ -743,7 +743,12 @@ class Game {
       if (!isGame()) return;
       if (c.locked || c.rmb) this.turn(e.movementX, e.movementY);
     });
-    cv.addEventListener("wheel", (e) => { if (isGame()) c.dist = clamp(c.dist * (e.deltaY > 0 ? 1.1 : 0.9), 6, 40); }, { passive: true });
+    cv.addEventListener("wheel", (e) => {
+      if (!isGame()) return;
+      if (this.fp) { if (e.deltaY > 0) this.setFP(false); return; } // scroll out of first person
+      if (e.deltaY < 0 && c.dist <= 6.05) { this.setFP(true); return; } // scroll all the way in: first person
+      c.dist = clamp(c.dist * (e.deltaY > 0 ? 1.1 : 0.9), 6, 40);
+    }, { passive: true });
     document.addEventListener("pointerlockchange", () => {
       const was = c.locked; c.locked = document.pointerLockElement === cv;
       if (was && !c.locked && this.state === "play" && !c.shiftUnlock) this.pause();
@@ -752,7 +757,33 @@ class Game {
     document.addEventListener("pointerlockerror", () => { c.locked = false; });
     this.bindTouch();
   }
-  turn(dx, dy) { const c = this.ctl, s = this.save.sens; c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), -0.9, 1.2); }
+  turn(dx, dy) { const c = this.ctl, s = this.save.sens; c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), this.fp ? -1.45 : -0.9, this.fp ? 1.45 : 1.2); }
+  // first person: P, scroll all the way in, or the touch button
+  setFP(on, quiet) {
+    on = !!on; if (on === !!this.fp) return;
+    this.fp = on; this.save.fp = on; this.persist();
+    if (!on) this.ctl.pitch = clamp(this.ctl.pitch, -0.9, 1.2); else this.ctl.dist = 6;
+    if (!quiet && this.state === "play") this.ui.toast(on ? "First person · P or scroll out to leave" : "Third person", "#9fd8ff", 1.3);
+    const b = document.querySelector('#touch [data-t="fp"]'); if (b) b.textContent = on ? "3rd" : "1st";
+  }
+  // in first person your own body is hidden from your camera (it still casts its shadow); your arms stay so you can see punches and the gun
+  applyFP(P, on) {
+    if (!P) return;
+    if (!on && !this._fpApplied) return;
+    const HIDE = 5; // a layer the camera never draws (layer 1 is the effects layer); shadows still see it
+    if (!this._fpShadow) { this._fpShadow = true; this.scene.traverse((o) => { if (o.isLight && o.shadow) o.shadow.camera.layers.enable(HIDE); }); }
+    const arms = [P.av.armL, P.av.armR];
+    const walk = (o, keep) => {
+      keep = keep || arms.includes(o);
+      if (o.isMesh || o.isPoints || o.isSprite || o.isLine) {
+        if (on && !keep) { if (o.layers.mask !== 1 << HIDE) { o.userData.fpMask = o.layers.mask; o.layers.set(HIDE); } }
+        else if (o.layers.mask === 1 << HIDE) o.layers.mask = o.userData.fpMask ?? 1;
+      }
+      for (const c of o.children) walk(c, keep);
+    };
+    walk(P.av.root, false);
+    this._fpApplied = on;
+  }
   lockMouse() { try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed here */ } }
   unlockMouse() { if (document.pointerLockElement) { this.ctl.shiftUnlock = true; document.exitPointerLock(); } }
   toggleLock() {
@@ -772,7 +803,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT", gun: "KeyE" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT", gun: "KeyE", fp: "KeyP" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -813,8 +844,10 @@ class Game {
     }
     I.walk = !!this.walkMode;
     if (pr.has("KeyB") && this.mode.freeRoam) this.spawnDummy();
-    I.shiftLock = c.locked;
-    I.faceYaw = c.locked ? c.yaw : null;
+    if (pr.has("KeyP")) this.setFP(!this.fp);
+    const strafe = c.locked || P.rev || this.fp; // face where you look: mouse lock, first person, or a revolver out
+    I.shiftLock = strafe;
+    I.faceYaw = strafe ? c.yaw : null;
     I.lock = this.lockTarget;
     this.camera.getWorldDirection(I.aim);
     const usedE = this.extras.input(pr); if (P.gun && pr.has("M1")) P.gun.m1P = true;
@@ -838,11 +871,35 @@ class Game {
       cam.fov = 60; cam.updateProjectionMatrix();
       return;
     }
-    if (this.extras.cameraOverride(dt)) return; // a cutscene or a beam clash has the camera
+    if (this.extras.cameraOverride(dt)) { this.applyFP(P, false); return; } // a cutscene or a beam clash has the camera
     if (this.lockTarget && (this.lockTarget.ko || this.lockTarget.pos.distanceTo(P.pos) > 90)) this.lockTarget = null;
     if (this.lockTarget) {
       const T = this.lockTarget, want = Math.atan2(T.pos.x - P.pos.x, T.pos.z - P.pos.z);
       let d = want - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 6);
+    }
+    // ---- first person: the camera is your eyes
+    const fpOn = !!this.fp && !P.ko && this.state === "play";
+    this.applyFP(P, fpOn);
+    if (fpOn) {
+      const look = _v2.set(Math.sin(c.yaw) * Math.cos(c.pitch), -Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));
+      const eye = this._fpEye || (this._fpEye = new THREE.Vector3()), want = _v;
+      if (P.vehicle) { // the driver's seat
+        const car = P.vehicle, h = car.type === "truck" ? 4.3 : car.type === "bike" ? 4.2 : 3.85, back = car.type === "truck" ? 3.6 : car.type === "bike" ? -0.4 : -0.6;
+        want.set(car.pos.x + Math.sin(car.yaw) * back, car.pos.y + h, car.pos.z + Math.cos(car.yaw) * back);
+      } else {
+        const sc = P.av.root.scale.y; P.av.head.getWorldPosition(want); want.y += P.av.dims.HS * 0.72 * sc;
+        want.x += Math.sin(c.yaw) * 0.55 * sc; want.z += Math.cos(c.yaw) * 0.55 * sc; // eye level, just in front of the face
+      }
+      if (!this._fpLast || this._fpLast !== P || eye.distanceTo(want) > 6) eye.copy(want); else eye.lerp(want, Math.min(1, dt * 30));
+      this._fpLast = P;
+      if (this.lockTarget) { const T = this.lockTarget.chestV(new THREE.Vector3()), hz = Math.hypot(T.x - eye.x, T.z - eye.z), wp = -Math.atan2(T.y - eye.y, hz); c.pitch += (clamp(wp, -1.45, 1.45) - c.pitch) * Math.min(1, dt * 6); }
+      cam.position.copy(eye);
+      if (this.save.shake && this.fx.shake > 0) { const s = this.fx.shake * this.fx.shake * 0.35; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.position.z += (Math.random() - 0.5) * s; }
+      cam.lookAt(cam.position.x + look.x, cam.position.y + look.y, cam.position.z + look.z);
+      const sp = Math.hypot(P.vel.x, P.vel.z);
+      const fov = 80 + Math.min(14, Math.max(0, sp - 25) * 0.22) + (P.warp || 0) * 14 + this.fx.fovKick;
+      if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
+      return;
     }
     const focus = _v.copy(P.pos).setY(P.pos.y + 4.4);
     const dir = _v2.set(Math.sin(c.yaw) * Math.cos(c.pitch), -Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));

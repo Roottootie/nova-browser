@@ -56,8 +56,9 @@ function parts(f) {
   if (!proto) { loadModel(); return null; }
   if (!f._rv) f._rv = { hand: gunParts(false), hip: gunParts(true) };
   const r = f._rv, av = f.av, AL = av.dims.AL, LW = av.dims.LW;
-  if (r.hand.holder.parent !== av.armR) { av.armR.add(r.hand.holder); r.hand.holder.position.set(0, 0.35 - AL + 0.16, 0); } // in the right hand
-  if (r.hip.holder.parent !== av.legR) { av.legR.add(r.hip.holder); r.hip.holder.position.set(LW * 0.49 + 0.17, -0.2, 0.08); r.hip.holder.rotation.set(0.12, 0, 0.1); } // on the right hip
+  // the avatar's armL / legL are on the fighter's real right side (the side on the right of your screen when you look forward)
+  if (r.hand.holder.parent !== av.armL) { av.armL.add(r.hand.holder); r.hand.holder.position.set(0, 0.35 - AL + 0.16, 0); } // in the right hand
+  if (r.hip.holder.parent !== av.legL) { av.legL.add(r.hip.holder); r.hip.holder.position.set(-(LW * 0.49 + 0.17), -0.2, 0.08); r.hip.holder.rotation.set(0.12, 0, -0.1); } // on the right hip
   return r;
 }
 A3.detach = (f) => { // before the avatar is disposed (the model's textures are shared)
@@ -67,7 +68,18 @@ A3.detach = (f) => { // before the avatar is disposed (the model's textures are 
 };
 
 // ---------------------------------------------------------------- state + helpers
-function st(f) { return f.revS || (f.revS = { ammo: MAG, reload: 0, fw: 0, aimT: 0, aim: V(0, 0, 1), recoil: 0, draw: 0, holster: 0, spinT: 0, cd: 0, was: false, hint: false }); }
+function st(f) { return f.revS || (f.revS = { ammo: MAG, reload: 0, fw: 0, aimT: 0, aim: V(0, 0, 1), recoil: 0, draw: 0, holster: 0, spinT: 0, cd: 0, was: false, hint: false, raise: 0 }); }
+// point an arm (it hangs along its -y) in a world direction, keeping the gun's top (+z) as close to up as it can; k blends from "held low"
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4(), _x = V(), _y = V(), _z = V(), _s = V(), _d = V();
+const LOW = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.45, 0, 0.14));
+function pointArm(arm, d, k) {
+  const pq = arm.parent.getWorldQuaternion(_q).invert();
+  const Y = _y.copy(d).applyQuaternion(pq).negate().normalize();
+  const Z = _z.set(0, 1, 0).applyQuaternion(pq); Z.addScaledVector(Y, -Z.dot(Y)); if (Z.lengthSq() < 1e-5) Z.set(0, 0, 1).addScaledVector(Y, -Y.z); Z.normalize();
+  const X = _x.crossVectors(Y, Z);
+  _m.makeBasis(X, Y, Z); _q2.setFromRotationMatrix(_m);
+  arm.quaternion.copy(LOW).slerp(_q2, k);
+}
 function headPos(e) { const sc = e.av.root.scale.y; return e.av.head.getWorldPosition(V()).add(V(0, e.av.dims.HS * 0.5 * sc, 0)); }
 function muzzlePos(f) {
   const r = f._rv;
@@ -259,11 +271,16 @@ A3.revTick = (g, dt) => {
     r.hand.spin.rotation.set(-tw - s.recoil * 0.55, 0, s.reload > 0 ? Math.sin(Math.min(1, (RELOAD - s.reload) / RELOAD) * Math.PI) * 1.1 : 0);
     // the right arm: low and ready, or up and aiming where you shoot
     if (f.tumble || f.grabbedBy || f.ko || (f.action && f.action.name === "emote")) continue;
-    const up = s.reload > 0 ? 0 : clamp(s.aimT / 0.25, 0, 1), elev = Math.asin(clamp(s.aim.y, -0.95, 0.95));
-    const armR = f.av.armR;
-    armR.rotation.x = -0.45 + (-Math.PI / 2 - elev + 0.45) * up - s.recoil * 0.32;
-    armR.rotation.y = 0; armR.rotation.z = 0.14 - 0.1 * up;
-    if (f.action && FAN.has(f.action.name)) { const k = Math.sin(g.time * 42); f.av.armL.rotation.set(-1.25 - elev, 0, -0.55 - k * 0.22); } // fanning the hammer
+    // the gun arm points where you're looking (or at whoever you just shot)
+    const gunArm = f.av.armL, sh = gunArm.getWorldPosition(_s);
+    let dir;
+    if (s.aimT > 0.35) dir = _d.copy(s.aim);
+    else if (f.isPlayer && !f.remote) { const A = aimInfo(f, 230); dir = _d.subVectors(A.end, sh); if (dir.lengthSq() < 1) dir.copy(lookDir(f)); dir.normalize(); }
+    else { const ly = clamp(f.remote ? f.lookY || 0 : 0, -0.95, 0.95); dir = f.fwd(_d).setY(0).normalize().multiplyScalar(Math.sqrt(1 - ly * ly)); dir.y = ly; }
+    s.raise += ((s.reload > 0 ? 0 : 1) - s.raise) * Math.min(1, dt * 12);
+    pointArm(gunArm, dir, s.raise);
+    if (s.recoil > 0) gunArm.rotateX(-s.recoil * 0.32);
+    if (f.action && FAN.has(f.action.name)) { const k = Math.sin(g.time * 42), elev = Math.asin(clamp(dir.y, -0.95, 0.95)); f.av.armR.rotation.set(-1.25 - elev, 0, 0.55 + k * 0.22); } // the other hand fans the hammer
   }
   updateHud(g, dt);
   const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) tb.hidden = !isLiberty(g.player);
@@ -301,18 +318,18 @@ function coinSplit(f, coin, from, o) {
 Object.assign(MOVES, {
   rv_fan(f) { // Fan the Hammer: six shots in half a second
     const foes = foesAhead(f, 85, 0.45).slice(0, 3), golden = f.awakened, ev = [];
-    for (let k = 0; k < 6; k++) ev.push([0.05 + k * 0.065, (ff) => fireAt(ff, foes.length ? foes[k % foes.length] : null, { dmg: 3.4, golden, stun: 0.45, heavy: k === 5, spread: 0.06 })]);
-    f.act({ name: "rv_fan", dur: 0.62, anim: () => ATK.point(), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev });
+    for (let k = 0; k < 6; k++) ev.push([0.05 + k * 0.065, (ff) => fireAt(ff, foes.length ? foes[k % foes.length] : null, { dmg: 2.6, golden, stun: 0.45, heavy: k === 5, spread: 0.06 })]);
+    f.act({ name: "rv_fan", dur: 0.62, anim: () => POSE.fight(0), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev });
   },
   rv_coin(f) { // Lucky Coin: flip it, shoot it, the bullet splits into everyone near it
     const g = f.game, coin = tossCoin(g, f, 0, 7, 0.9); g.sfx3("click", f.pos);
     f.act({ name: "rv_coin", dur: 0.7, anim: (u, a) => (a.t < 0.3 ? ATK.throw ? ATK.throw(a.t / 0.3) : ATK.point() : ATK.point()), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev: [[0.45, (ff) => {
       const from = muzzlePos(ff), s = st(ff); s.aim.copy(V().subVectors(coin.pos, from).normalize()); s.aimT = 0.8; s.recoil = 1;
       g.fx.flip("explosion", from, { size: 2, tint: 0xffb050 }); g.sfx3("revolver", from);
-      coinSplit(ff, coin, from, { range: 70, max: 6, dmg: 8, golden: ff.awakened });
+      coinSplit(ff, coin, from, { range: 70, max: 6, dmg: 7, golden: ff.awakened });
     }]] });
   },
-  rv_mark(f) { return markShoot(f, { max: 6, shots: 1, dmg: 9, golden: f.awakened, name: "rv_mark" }); }, // Sheriff's Mark
+  rv_mark(f) { return markShoot(f, { max: 6, shots: 1, dmg: 8, golden: f.awakened, name: "rv_mark" }); }, // Sheriff's Mark
   rv_show(f) { // Showstopper: backflip, spin-reload, Firework Rounds
     const g = f.game, s = st(f), back = lookDir(f).setY(0).normalize().multiplyScalar(-1);
     f.invuln = Math.max(f.invuln, 0.6); g.sfx3("whoosh", f.pos); s.spinT = 0.7; s.reload = 0;
@@ -325,11 +342,11 @@ Object.assign(MOVES, {
   rv_storm(f) { // Hammer Storm: twelve golden shots that go through people
     const foes = foesAhead(f, 100, 0.35).slice(0, 5), ev = [];
     for (let k = 0; k < 12; k++) ev.push([0.04 + k * 0.058, (ff) => fireAt(ff, foes.length ? foes[k % foes.length] : null, { dmg: 3.2, golden: true, pierce: true, stun: 0.45, heavy: k === 11, spread: 0.08 })]);
-    f.act({ name: "rv_storm", dur: 0.8, anim: () => ATK.point(), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev });
+    f.act({ name: "rv_storm", dur: 0.8, anim: () => POSE.fight(0), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev });
   },
   rv_royale(f) { // Ricochet Royale: three coins, one bullet
     const g = f.game, coins = [-0.55, 0, 0.55].map((a, i) => tossCoin(g, f, a, 6 + i * 1.5, 1.0)); g.sfx3("click", f.pos);
-    f.act({ name: "rv_royale", dur: 0.85, anim: () => ATK.point(), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev: [[0.48, (ff) => {
+    f.act({ name: "rv_royale", dur: 0.85, anim: () => POSE.fight(0), tick: () => { f.vel.x *= 0.6; f.vel.z *= 0.6; }, ev: [[0.48, (ff) => {
       let from = muzzlePos(ff); const s = st(ff); s.aim.copy(V().subVectors(coins[0].pos, from).normalize()); s.aimT = 0.9; s.recoil = 1;
       g.fx.flip("explosion", from, { size: 2.6, tint: GOLD }); g.sfx3("revolver", from);
       const hits = new Map();
@@ -408,7 +425,7 @@ function markShoot(f, o) {
   foes.forEach((e, i) => { for (let n = 0; n < o.shots; n++) { const last = n === o.shots - 1; ev.push([t0 + k * 0.085, (ff) => { if (e.ko) { marks[i].kill(); return; } fireAt(ff, e, { dmg: o.dmg, golden: o.golden, head: true, heavy: last, stun: 0.9, ub: true }); if (last) { marks[i].pop(); if (o.boom && !e.ko) fwBoom(ff, e.chestV(V()), 7, 6, e); } }]); k++; } });
   const dur = t0 + k * 0.085 + 0.25;
   f.superArmor = Math.max(f.superArmor, dur);
-  f.act({ name: o.name, dur, anim: () => ATK.point(), tick: () => { f.vel.x *= 0.5; f.vel.z *= 0.5; }, ev, onEnd: () => marks.forEach((m) => m.kill()) });
+  f.act({ name: o.name, dur, anim: () => POSE.fight(0), tick: () => { f.vel.x *= 0.5; f.vel.z *= 0.5; }, ev, onEnd: () => marks.forEach((m) => m.kill()) });
 }
 
 // ---------------------------------------------------------------- Last Word (the ult with the revolver out)
@@ -437,7 +454,7 @@ function lastWord(f) {
       fireworkFx(g, p, 2); g.fx.flip("explosion2", p, { size: 12, tint: GOLD }); g.sfx3("ding", p);
       ff.applyHit(e, { dmg: 7 * n, heavy: true, unblockable: true, ignoreInvuln: true, stun: 1.5, kb: away(ff.pos, e.pos).multiplyScalar(45).setY(35), color: GOLD }); });
   }]);
-  f.act({ name: "lastword", dur: T + 0.3, anim: () => ATK.point(), tick: () => f.vel.set(0, 0, 0), ev, onEnd: () => { resume(); marks.forEach((m) => m.kill()); } });
+  f.act({ name: "lastword", dur: T + 0.3, anim: () => POSE.fight(0), tick: () => f.vel.set(0, 0, 0), ev, onEnd: () => { resume(); marks.forEach((m) => m.kill()); } });
 }
 
 loadModel();

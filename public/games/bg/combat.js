@@ -136,7 +136,7 @@ export class Fighter {
     if (this.awakened) {
       this.awakenT -= dt; this.awaken = Math.max(0, (this.awakenT / 40) * 100);
       if (this.awakenT <= 0) { this.awakened = false; this.awaken = 0; if (this._cdsN) { this.cds = this._cdsN; this._cdsN = null; } if (this.isPlayer) g.ui.toast(this.S.awaken.name + " faded"); }
-      if (!this.invisible) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt);
+      if (!this.invisible && !(this.isPlayer && g.fp)) g.fx.aura(this, this.auraColor, this.style === "powerhouse" ? 1.4 : 1, dt); // no aura in your own eyes in first person
     }
 
     if (this.ko) { this.koT += dt; this.physics(dt); this.animate(dt); if (this.koT > 4 && (this.boss || this.noRespawn)) this.av.root.visible = false; else if (this.koT > 4 && g.mode.respawn) g.respawn(this); return; }
@@ -336,7 +336,7 @@ export class Fighter {
       const ko = !!(f & 16); if (ko && !this.ko) { this.ko = true; this.koT = 0; this.action = null; } else if (!ko) this.ko = false;
       this.awakened = !!(f & 32);
       const inv = !!(f & 64); if (inv !== this.invisible > 0) { this.invisible = inv ? 99 : 0; this.av.root.visible = !inv; }
-      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0; this.rev = !!(f & 65536); this.snare = f & 32768 ? 0.3 : 0;
+      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0; this.rev = !!(f & 65536); this.lookY = s.ly || 0; this.snare = f & 32768 ? 0.3 : 0;
       if (!(f & 2048) && this.action && this.action.t > 0.2) this.action = null; // the real fighter got interrupted
       const gb = s.gb ? g.fighterByKey(s.gb) : null;
       if (gb !== this.grabbedBy && !(this.grabbedBy && !this.grabbedBy.remote)) this.grabbedBy = gb;
