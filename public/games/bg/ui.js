@@ -76,7 +76,8 @@ export class UI {
         ${mini ? "" : `<ol>${s.moves.map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}<span>${esc(m.desc)}</span></li>`).join("")}</ol>
         <div class="aw"><b>Passive:</b> ${esc(s.passive)}</div>
         <div class="aw"><b>Awakening — ${esc(s.awaken.name)}:</b> ${esc(s.awaken.desc)}</div>
-        ${s.awakeMoves ? `<div class="aw awm"><b>Awakened moves:</b> ${s.awakeMoves.map((m) => esc(m.name)).join(" · ")}</div>` : ""}${asc}`}
+        ${s.awakeMoves ? `<div class="aw awm"><b>Awakened moves:</b> ${s.awakeMoves.map((m) => esc(m.name)).join(" · ")}</div>` : ""}
+        ${s.revolver ? `<div class="aw awm"><b>Revolver (press E):</b> ${s.revolver.moves.map((m) => esc(m.name)).join(" · ")}. Awakened: ${s.revolver.awake.map((m) => esc(m.name)).join(" · ")}. ${esc(s.revolver.ultDesc)}</div>` : ""}${asc}`}
       </button>`;
     });
     if (!g.styleUnlocked("astral")) { const n = ASTRAL_REQ.filter((k) => g.ascState(k).done).length; cards.push(`<div class="scard secret"><h3>???</h3><p>A secret style. Unlock Ascension I on Powerhouse, Brawler, Berserker, Shadow and Speedster to reveal it.</p>${mini ? "" : `<div class="aw"><b>${n} / 5</b> styles ascended</div>`}</div>`); }
@@ -221,7 +222,7 @@ export class UI {
   // ---------------- HUD ----------------
   // the four move buttons (they change when you awaken)
   renderMoves(P) {
-    const hud = $("#hud"); this._hudAw = P.awakened;
+    const hud = $("#hud"); this._hudAw = P.awakened; this._hudRev = !!P.rev;
     $(".moves", hud).innerHTML = P.moveSet().map((m, i) => `<div class="mv${P.awakened ? " awk" : ""}"><b>${i + 1}</b><span>${esc(m.name)}</span><div class="cd" hidden></div></div>`).join("");
     this.mvEls = $$(".mv", hud).map((el) => ({ el, cd: $(".cd", el) }));
   }
@@ -280,7 +281,7 @@ export class UI {
       const shown = dC < CITY.r * 2 ? Math.max(0, P.pos.y - Math.max(CITY.c.y, g.space.cityGround(P.pos.x, P.pos.z, P.pos.y))) : dM < MOON.r * 2 ? Math.max(0, dM - MOON.r) : Math.min(alt, dE + 25);
       altEl.innerHTML = `ALT ${shown >= 10000 ? (shown / 1000).toFixed(1) + "k" : Math.round(shown)}<small>${zone}</small>`; altEl.classList.toggle("space", y > 2800); }
     else altEl.hidden = true;
-    if (P.awakened !== this._hudAw) this.renderMoves(P);
+    if (P.awakened !== this._hudAw || !!P.rev !== this._hudRev) this.renderMoves(P);
     P.moveSet().forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; if (!o) return; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
     // space waypoints: where the Moon, the black hole and home are
     const nav = $(".nav", hud), navOn = P.pos.y > SPACE_Y - 300;

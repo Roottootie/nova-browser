@@ -256,12 +256,13 @@ export class Extras {
 
   // keys handled while reading player input (E = enter/exit/pick up, X = put the gun away, V = call a car)
   input(pr) {
-    const g = this.g, P = g.player; if (!P || !g.mode.freeRoam) return;
+    const g = this.g, P = g.player; if (!P || !g.mode.freeRoam) return false;
+    let used = false; // true when E did something here (so it doesn't also draw Liberty's revolver)
     if (pr.has("KeyE")) {
-      if (P.vehicle) return this.exitCar(P);
+      if (P.vehicle) { this.exitCar(P); return true; }
       const car = this.nearCar(P), pick = this.nearPickup(P);
-      if (car && (!pick || car.pos.distanceTo(P.pos) < pick.mesh.position.distanceTo(P.pos))) this.enterCar(P, car);
-      else if (pick) this.equip(P, pick.gd);
+      if (car && (!pick || car.pos.distanceTo(P.pos) < pick.mesh.position.distanceTo(P.pos))) { this.enterCar(P, car); used = true; }
+      else if (pick) { this.equip(P, pick.gd); used = true; }
     }
     if (pr.has("KeyX") && P.gun) this.unequip(P);
     if (pr.has("KeyV") && !P.vehicle) {
@@ -269,11 +270,13 @@ export class Extras {
       const p = P.pos.clone().addScaledVector(V(Math.cos(P.yaw), 0, -Math.sin(P.yaw)), 9);
       this.spawnCar(t, cols[(Math.random() * cols.length) | 0], p, P.yaw); g.ui.toast(CARS[t].name + " delivered · E to drive", "#9fd8ff", 1.6);
     }
+    return used;
   }
   nearCar(P) { let best = null, bd = 9; for (const c of this.cars) { const d = c.pos.distanceTo(P.pos); if (!c.driver && d < bd + c.r * 0.5) { bd = d; best = c; } } return best; }
   nearPickup(P) { let best = null, bd = 6; for (const p of this.pickups) { const d = p.mesh.position.distanceTo(P.pos); if (d < bd) { bd = d; best = p; } } return best; }
   enterCar(P, c) {
     if (P.gun) this.unequip(P, true);
+    P.rev = false; // holster Liberty's revolver
     P.vehicle = c; c.driver = P; P.flying = false; P.av.root.visible = false; P.action = null;
     this.g.ui.toast(c.name + " · W/S drive · A/D steer · Shift boost · Space brake · E get out", "#9fd8ff", 2.6); this.g.sfx3("dash", c.pos);
   }
@@ -340,6 +343,7 @@ export class Extras {
   // ---- guns
   equip(P, gd) {
     if (P.gun) this.unequip(P, true);
+    P.rev = false; // holster Liberty's revolver
     const m = gunMesh(gd), arm = P.av.armR; const AL = (P.av.dims && P.av.dims.AL) || 2;
     m.position.set(0, 0.35 - AL - 0.05, 0.25); arm.add(m);
     P.gun = { gd, mesh: m, ammo: gd.mag, cd: 0, reload: 0 };

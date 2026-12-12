@@ -51,7 +51,7 @@ export class Fighter {
     this.vel.set(0, 0, 0); this.av.root.visible = true;
   }
 
-  dispose() { this.game.scene.remove(this.av.root); this.av.dispose(); const fx = this.game.fx; fx.dropTrail(this.trL); fx.dropTrail(this.trR); fx.dropTrail(this.trB); fx.dropShield(this.shield); }
+  dispose() { if (A3.detach) A3.detach(this); this.game.scene.remove(this.av.root); this.av.dispose(); const fx = this.game.fx; fx.dropTrail(this.trL); fx.dropTrail(this.trR); fx.dropTrail(this.trB); fx.dropShield(this.shield); }
 
   get chest() { return _d.copy(this.pos).setY(this.pos.y + 2.9); }
   chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + (this.boss ? 4 : 2.9)); }
@@ -151,6 +151,7 @@ export class Fighter {
       if (I.awakenP) this.tryAwaken();
       else if (I.skillP) this.trySkill(I.skillP - 1);
       else if (I.dashP && this.dashCd <= 0) this.dash();
+      else if (I.m1P && this.rev && !this.gun) { if (A3.revFire) A3.revFire(this); } // Liberty's revolver (revolver.js)
       else if (I.m1P && this.m1Cd <= 0 && !this.gun) this.m1(); // holding a gun? left click shoots instead (extras.js)
     }
     if (this.canAct() && I.jumpP && !(this.snare > 0)) {
@@ -335,7 +336,7 @@ export class Fighter {
       const ko = !!(f & 16); if (ko && !this.ko) { this.ko = true; this.koT = 0; this.action = null; } else if (!ko) this.ko = false;
       this.awakened = !!(f & 32);
       const inv = !!(f & 64); if (inv !== this.invisible > 0) { this.invisible = inv ? 99 : 0; this.av.root.visible = !inv; }
-      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0; this.snare = f & 32768 ? 0.3 : 0;
+      this.stun = f & 128 ? 0.2 : 0; this.getUpT = f & 256 ? 0.2 : 0; this.plowing = !!(f & 512); this.ultUsed = !!(f & 1024); this.netAway = !!(f & 4096); this.iceT = f & 8192 ? 0.3 : 0; this.chill = f & 16384 ? 0.3 : 0; this.rev = !!(f & 65536); this.snare = f & 32768 ? 0.3 : 0;
       if (!(f & 2048) && this.action && this.action.t > 0.2) this.action = null; // the real fighter got interrupted
       const gb = s.gb ? g.fighterByKey(s.gb) : null;
       if (gb !== this.grabbedBy && !(this.grabbedBy && !this.grabbedBy.remote)) this.grabbedBy = gb;
@@ -372,9 +373,10 @@ export class Fighter {
         case "m1": this.m1({ i: d.n | 0, air: !!d.a, up: !!d.u }); break;
         case "da": this.dash(d.d); break;
         case "sk": { // play the exact move they used (from either of their move sets)
-          const all = this.S.moves.concat(this.S.awakeMoves || []), m = all.find((x) => x.id === d.id) || this.moveSet()[d.n | 0];
+          const R = this.S.revolver, all = this.S.moves.concat(this.S.awakeMoves || [], R ? R.moves.concat(R.awake) : []), m = all.find((x) => x.id === d.id) || this.moveSet()[d.n | 0];
           if (m && MOVES[m.id]) MOVES[m.id](this); break;
         }
+        case "rvs": if (A3.revRemoteShot) A3.revRemoteShot(this, d); break; // a revolver shot
         case "aw": this.awaken = 100; this.awakened = false; this.tryAwaken(true); break;
         case "ult": this.awakened = true; this.ultUsed = false; this.tryAwaken(true); break;
         case "fl": this.flying = !d.on; this.toggleFly(true); break;
@@ -756,7 +758,10 @@ export class Fighter {
   awakenRate() { return this.asc === 2 && this.style === "brawler" ? (this.asc3 ? 3 : 2) : 1; }
   canFly() { return this.style === "powerhouse" || (this.asc3 && this.style === "shadow"); } // Legend fills Awakening twice as fast
   // the four moves you have right now: awakening swaps in a different set
-  moveSet() { return this.awakened && this.S.awakeMoves ? this.S.awakeMoves : this.S.moves; }
+  moveSet() {
+    if (this.rev && this.S.revolver) return this.awakened ? this.S.revolver.awake : this.S.revolver.moves; // Liberty's revolver (press E)
+    return this.awakened && this.S.awakeMoves ? this.S.awakeMoves : this.S.moves;
+  }
 
   doCounter(attacker) {
     const g = this.game;

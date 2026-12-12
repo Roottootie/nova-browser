@@ -68,6 +68,12 @@ export class Sfx {
       case "uiback": this._tone(bus, t, 0.07, 660, 440, 0.15, "triangle"); break;
       case "crumble": this._noise(bus, t, 0.6, 900 * r, 120, 0.7, 0.9, "lowpass"); for (let i = 0; i < 5; i++) this._noise(bus, t + 0.04 + Math.random() * 0.35, 0.07, 1500 + Math.random() * 1500, 500, 2, 0.35); this._tone(bus, t, 0.3, 90, 40, 0.6); break;
       case "glass": for (let i = 0; i < 7; i++) this._tone(bus, t + Math.random() * 0.25, 0.25, 2600 + Math.random() * 3000, 1800, 0.07, "triangle"); this._noise(bus, t, 0.25, 7000, 3000, 1.5, 0.4, "highpass"); break;
+      case "revolver": this._noise(bus, t, 0.04, 7000, 3000, 0.7, 1.3, "highpass"); this._noise(bus, t, 0.09, 2600 * r, 900, 0.6, 1.1); this._noise(bus, t, 0.45, 1500 * r, 70, 0.6, 0.9, "lowpass"); this._tone(bus, t, 0.22, 150 * r, 40, 1); break; // a big revolver crack
+      case "click": this._tone(bus, t, 0.025, 2800 * r, 2500, 0.28, "square"); this._noise(bus, t, 0.02, 6000, 4000, 2, 0.3); break;
+      case "reload": for (let i = 0; i < 3; i++) { this._tone(bus, t + i * 0.13, 0.025, 2400 + i * 200, 2200, 0.25, "square"); this._noise(bus, t + i * 0.13, 0.02, 6000, 4000, 2, 0.25); } this._noise(bus, t + 0.45, 0.06, 3000, 1500, 1, 0.5); this._tone(bus, t + 0.45, 0.05, 900, 700, 0.3, "square"); break;
+      case "ding": this._tone(bus, t, 0.55, 1760, 1760, 0.32); this._tone(bus, t, 0.45, 2640, 2640, 0.16); this._tone(bus, t, 0.3, 3520, 3520, 0.08, "triangle"); break; // headshot
+      case "ping": this._tone(bus, t, 0.45, 3400 * r, 3200, 0.3); this._tone(bus, t, 0.3, 5100 * r, 4800, 0.14, "triangle"); break; // a bullet off a coin
+      case "spin": this._noise(bus, t, 0.45, 900, 3600, 3, 0.25); break;
       case "sonic": this._noise(bus, t, 0.08, 2500, 900, 0.7, 0.9); this._noise(bus, t, 0.7, 700, 50, 0.5, 0.8, "lowpass"); this._tone(bus, t, 0.5, 110, 35, 0.8); break;
       case "counter": this._tone(bus, t, 0.3, 1600, 1600, 0.25, "triangle"); this._tone(bus, t, 0.3, 2400, 2400, 0.15, "sine"); break;
     }

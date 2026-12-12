@@ -407,3 +407,5 @@ A3.tick = (g, dt) => {
 };
 
 export const ASC3_RANGE = { l_volley: [6, 120], l_eagle: [10, 140], l_trick: [6, 110], l_rocket: [15, 100], t_blitz: [4, 70], t_slow: [0, 60], t_echo: [6, 40], t_storm: [4, 60], u_combo: [0, 7], u_slip: [0, 10], u_cross: [0, 5], u_bell: [0, 16], v_eclipse: [0, 20], v_army: [6, 40], v_comet: [6, 60], v_nebula: [0, 18] };
+
+export { eagleMesh, fireworkFx, temp, kill, glowMat, away };

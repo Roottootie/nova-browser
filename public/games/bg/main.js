@@ -14,6 +14,7 @@ import "./newstyles.js"; // registers Tectonic, Frostbite and Deadeye
 import "./styles2.js"; // registers Ordinary and Weaver
 import { Extras } from "./extras.js";
 import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
+import "./revolver.js"; // Liberty's revolver (press E)
 import { A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
@@ -771,7 +772,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT", gun: "KeyE" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -816,7 +817,8 @@ class Game {
     I.faceYaw = c.locked ? c.yaw : null;
     I.lock = this.lockTarget;
     this.camera.getWorldDirection(I.aim);
-    this.extras.input(pr); if (P.gun && pr.has("M1")) P.gun.m1P = true;
+    const usedE = this.extras.input(pr); if (P.gun && pr.has("M1")) P.gun.m1P = true;
+    if (pr.has("KeyE") && !usedE && A3.toggleRev) A3.toggleRev(P); // Liberty: draw / holster the revolver
     pr.clear();
   }
 
@@ -882,7 +884,7 @@ class Game {
       this.separate();
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
-      this.extras.update(gdt); A3.tick(this, gdt);
+      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);

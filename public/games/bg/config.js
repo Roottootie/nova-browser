@@ -295,7 +295,7 @@ export const ASCENSIONS2 = {
 export const ASCENSIONS3 = {
   deadeye: {
     name: "Liberty", color: "#ff4058", glow: 0xff3050, aura: 0x3d6bff, tag: "Red, white and boom.", code: "LIBERTY1776",
-    passive: "Everything Bullseye has, plus: every shot that lands bursts into fireworks that splash anyone nearby, every other shot crits, hits harder and you take 25% less damage.",
+    passive: "Everything Bullseye has, plus: every shot that lands bursts into fireworks that splash anyone nearby, every other shot crits, hits harder and you take 25% less damage. Press E to draw your revolver.",
     moves: [
       { id: "l_volley", name: "Star-Spangled Volley", cd: 6, desc: "Five red, white and blue shots in a row. Each one bursts into fireworks." },
       { id: "l_eagle", name: "Eagle Dive", cd: 9, desc: "A blazing bald eagle dives out of the sky onto your target." },
@@ -303,6 +303,22 @@ export const ASCENSIONS3 = {
       { id: "l_rocket", name: "Rocket's Red Glare", cd: 11, desc: "A bundle of firework rockets that arc in and explode." },
     ],
     awaken: { name: "Land of the Free", ult: "Grand Finale", desc: "New awakened moves. Ult: a giant flag unfurls in the sky, eagles dive on everyone, then a fireworks finale." },
+    // press E: the revolver comes out, left click fires it, and the four moves change
+    revolver: {
+      moves: [
+        { id: "rv_fan", name: "Fan the Hammer", cd: 5, desc: "Fan all six shots in half a second across everyone in front of you." },
+        { id: "rv_coin", name: "Lucky Coin", cd: 7, desc: "Flip a coin and shoot it: the bullet splits off the coin into everyone near it." },
+        { id: "rv_mark", name: "Sheriff's Mark", cd: 11, desc: "Mark up to six enemies with stars, then put a shot in every one of them." },
+        { id: "rv_show", name: "Showstopper", cd: 9, desc: "Backflip out of trouble while you spin-reload six Firework Rounds that explode on hit." },
+      ],
+      awake: [
+        { id: "rv_storm", name: "Hammer Storm", cd: 6, desc: "Twelve golden shots fanned out in a blur. They go through people." },
+        { id: "rv_royale", name: "Ricochet Royale", cd: 7, desc: "Three coins in the air; one shot bounces between them and into everyone near them." },
+        { id: "rv_stars", name: "Six Stars", cd: 11, desc: "Mark up to eight enemies; each takes two golden shots and a fireworks blast." },
+        { id: "rv_eagle", name: "Eagle Ride", cd: 12, desc: "A bald eagle carries you into the sky, you rain golden shots down, then dive in with a fireworks landing." },
+      ],
+      ult: "Last Word", ultDesc: "With the revolver out, the ult is Last Word: time stops, every enemy gets marked, your shots hang in the air, then they all land at once.",
+    },
   },
   speedster: {
     name: "Tachyon", color: "#7af0ff", glow: 0x60e8ff, aura: 0xfff27a, tag: "Arrives before it leaves.", code: "TACHYONRUSH",
@@ -485,6 +501,7 @@ export const DIFFICULTY = {
 };
 
 export const CREDITS = [
+  ["Liberty's revolver: “Pythonlike Revolver”", "by Obi-Wanya (sketchfab.com/Obi-Wanya) — CC BY 4.0 (textures resized)"],
   ["Map: “Bloom Light and Mountain”", "by Nurfaamk Cyform — CC BY 4.0 (simplified and compressed for the graphics modes)"],
   ["Pixel effects: VFX Free Pack", "by CodeManu — codemanu.itch.io/vfx-free-pack"],
   ["Particles: Particle Pack", "by Kenney — kenney.nl (CC0)"],
