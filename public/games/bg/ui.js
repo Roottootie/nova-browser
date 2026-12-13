@@ -15,7 +15,8 @@ export class UI {
     this.toastT = 0; this.dmgs = []; this.plates = new Map(); this.feedItems = [];
     document.addEventListener("click", (e) => {
       const go = e.target.closest("[data-go]"); if (go) { this.g.sfx.init(); this.g.sfx.play("ui"); this.nav(go.dataset.go); }
-      const st = e.target.closest("[data-start]"); if (st) { this.g.sfx.init(); this.g.startMatch(st.dataset.start); }
+      const st = e.target.closest("[data-start]"); if (st) { this.g.sfx.init(); this.g.startMatch(st.dataset.start); this.g.maybeTips(); }
+      if (e.target.closest("#tips [data-a=tipsok]")) this.g.closeTips();
     });
     $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "photo") this.g.modes.enterPhoto(); if (a.dataset.a === "quit") this.g.toMenu(); });
     $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
@@ -30,7 +31,7 @@ export class UI {
 
   nav(id) {
     if (id === "back") id = this.g.state === "paused" ? "pause" : "menu";
-    if (id === "training") { this.g.startMatch("training"); return; }
+    if (id === "training") { this.g.startMatch("training"); this.g.maybeTips(); return; }
     if (id === "roam") { this.g.startMatch("roam"); return; }
     if (id === "raid") { this.g.startMatch("raid"); return; }
     if (id === "survival") { this.g.startMatch("survival"); return; }
@@ -305,6 +306,10 @@ export class UI {
     else altEl.hidden = true;
     if (P.awakened !== this._hudAw || !!P.rev !== this._hudRev) this.renderMoves(P);
     P.moveSet().forEach((m, i) => { const c = P.cds[i], o = this.mvEls[i]; if (!o) return; o.cd.hidden = c <= 0; if (c > 0) o.cd.textContent = c.toFixed(c < 1 ? 1 : 0); o.el.classList.toggle("ready", c <= 0); });
+    if (g.touch) { // the touch 1-4 buttons count down too
+      this.tbs = this.tbs || [1, 2, 3, 4].map((n) => document.querySelector(`#touch [data-t="${n}"]`));
+      this.tbs.forEach((b, i) => { if (!b) return; const c = P.cds[i] || 0, t = c > 0 ? (c < 1 ? c.toFixed(1) : String(Math.ceil(c))) : String(i + 1); if (b.textContent !== t) b.textContent = t; b.classList.toggle("cool", c > 0); });
+    }
     // space waypoints: where the Moon, the black hole and home are
     const nav = $(".nav", hud), navOn = P.pos.y > SPACE_Y - 300;
     if (navOn !== this._navOn) { nav.hidden = !navOn; this._navOn = navOn; }

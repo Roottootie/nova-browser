@@ -269,9 +269,9 @@ function armyBanner(P) {
 }
 function eChip(g, P) {
   const info = hasE(P) && E_INFO[P.style];
-  if (!chipEl) { chipEl = box("position:fixed;right:18px;bottom:168px;padding:7px 11px;border-radius:10px;background:rgba(10,12,24,.78);border:1px solid rgba(255,255,255,.22);font:800 12px system-ui;color:#fff;pointer-events:none;z-index:25;text-align:right;line-height:1.5"); }
+  if (!chipEl) { chipEl = box("position:fixed;right:18px;bottom:168px;padding:7px 11px;border-radius:10px;background:rgba(10,12,24,.78);border:1px solid rgba(255,255,255,.22);font:800 12px system-ui;color:#fff;pointer-events:none;z-index:25;text-align:right;line-height:1.5"); chipEl.id = "echip"; }
   const show = !!info && g.state === "play" && !(g.extras && g.extras.cut);
-  chipEl.hidden = !show; const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) { tb.hidden = !info; if (info) tb.textContent = P.style === "deadeye" ? "Gun" : P.style === "shadow" ? "Claim" : P.style === "speedster" ? "Rewind" : "Corner"; }
+  chipEl.hidden = !show; const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) { tb.hidden = !info; if (info) tb.textContent = { deadeye: "Gun", shadow: "Claim", speedster: "Rewind", brawler: "Corner", stormfire: "Step", umbra: "Barrier" }[P.style] || "E"; }
   const zb = document.querySelector('#touch [data-t="army"]');
   if (!show) { if (zb) zb.hidden = true; return; }
   const cd = P.eCd > 0 ? ` <span style="color:#9aa0b8">${Math.ceil(P.eCd)}s</span>` : ` <span style="color:#7bff9a">ready</span>`;

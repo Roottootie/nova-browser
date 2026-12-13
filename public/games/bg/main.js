@@ -62,6 +62,7 @@ class Game {
     this.state = "loading"; this.time = 0; this.fighters = []; this.projectiles = []; this.mood = 0; this.moodV = 0; this.timeStop = 0;
     this.player = null; this.mode = { name: "", respawn: true }; this.lockTarget = null;
     this.touch = matchMedia("(pointer: coarse)").matches || params.has("touch");
+    document.body.classList.toggle("touch", this.touch); // phone/tablet layout tweaks
     this.ctl = { yaw: Math.PI / 2, pitch: 0.28, dist: 16, locked: false, rmb: false, keys: new Set(), m1Held: false, pressed: new Set() };
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.1;
@@ -386,7 +387,7 @@ class Game {
     if (kind === "training") this.mode = { name: "Training", respawn: true, training: true, dummyBlock: false };
     else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
     else if (kind === "raid") this.mode = { name: "Boss Raid", respawn: true, raid: true, timeLeft: 300, specT: 7 };
-    else if (kind === "tourney") this.mode = this.fun.tourneyMode();
+    else if (kind === "tourney") { if (!this.fun.t) this.fun.newTourney(); this.mode = this.fun.tourneyMode(); }
     else if (kind === "survival") this.mode = this.modes.survivalMode();
     else if (["2", "3", "4"].includes(String(s.tmode))) this.mode = this.modes.teamMode(+s.tmode); // Team Battle
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
@@ -752,6 +753,14 @@ class Game {
     this.state = "paused"; this.unlockMouse(); this.ui.show("pause"); this.ctl.keys.clear();
     if (this.mode.online && this.player) Object.assign(this.player.in, { mx: 0, mz: 0, jump: false, jumpP: false, m1P: false, block: false, dashP: false, skillP: 0, awakenP: false, down: false }); // online keeps running
   }
+  // first fight ever: a quick card with the controls (the game waits for you)
+  maybeTips() {
+    if (this.save.seenTips || this.state !== "play" || (this.mode && this.mode.online)) return;
+    const el = document.getElementById("tips"); if (!el) return;
+    el.querySelector(".kb").hidden = this.touch; el.querySelector(".tc").hidden = !this.touch;
+    this.state = "tips"; this.unlockMouse(); el.hidden = false;
+  }
+  closeTips() { const el = document.getElementById("tips"); if (el) el.hidden = true; this.save.seenTips = true; this.persist(); if (this.state === "tips") { this.state = "play"; this.last = performance.now(); } }
   resume() { if (this.state !== "paused") return; this.state = "play"; this.ui.hideAll(); this.last = performance.now(); }
   toMenu() { $("#hud").hidden = true; $("#touch").hidden = true; this.unlockMouse(); this.startAttract(); this.ui.refreshMe(); this.ui.show("menu"); }
 
@@ -767,9 +776,14 @@ class Game {
   bindInput() {
     const c = this.ctl, cv = this.canvas;
     const isGame = () => this.state === "play" || this.state === "photo";
+    const away = () => { if (this.state === "play" && !(this.mode && this.mode.online)) this.pause(); }; // offline: don't get beaten up while you're away
+    document.addEventListener("visibilitychange", () => { if (document.hidden) away(); });
+    addEventListener("blur", away);
     addEventListener("keydown", (e) => {
       if (e.target && e.target.tagName === "INPUT") return;
       const k = e.code;
+      if (this.state === "tips") { if (k === "Enter" || k === "Space" || k === "Escape") { e.preventDefault(); this.closeTips(); } return; }
+      if (this.state === "ended" && this.ui.cur === "end" && (k === "Enter" || k === "KeyR")) { const b = document.querySelector('#end [data-a="again"]'); if (b) b.click(); return; } // quick rematch
       if (this.state === "photo") { this.modes.photoKey(k); if (k === "Escape") return; }
       if (k === "Escape") { if (this.state === "paused") this.resume(); else if (this.state === "play") this.pause(); return; }
       if (!isGame()) return;
@@ -982,6 +996,7 @@ class Game {
   // ---------------- loop ----------------
   frame(now) {
     requestAnimationFrame((t) => this.frame(t));
+    const pl = this.state === "play"; if (pl !== this._pl) { this._pl = pl; document.body.classList.toggle("playing", pl); } // (the rotate-your-phone hint)
     let dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; if (this.save.fps) $("#hud .fps").textContent = Math.round(this.fps) + " fps · " + this.gfx.label; }

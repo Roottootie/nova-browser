@@ -20,7 +20,7 @@ const RANGE = {
   lance: [6, 60], swarm: [3, 26], storm: [0, 11], lightpunch: [8, 55],
   gwell: [5, 26], starfall: [8, 45], orbit: [0, 16], warp: [10, 34],
 };
-const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop", "lariat", "gravity", "fists", "jet", "hurricane", "cross", "pounce", "split", "whirl", "chain", "lance", "lightpunch", "worldbreaker", "titlefight", "extinction", "storm", "supernova"]);
+const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop", "lariat", "gravity", "fists", "jet", "hurricane", "cross", "pounce", "split", "whirl", "chain", "lance", "lightpunch", "worldbreaker", "titlefight", "extinction", "storm", "supernova", "sf_flare", "sf_lance", "sf_clap", "um_grasp", "um_spear", "um_pulse", "us_hands", "us_spears"]);
 
 export class Brain {
   constructor(f, diff) {
@@ -58,7 +58,7 @@ export class Brain {
     I.aim.set(dx, dy + 1, dz).normalize();
 
     // react to incoming attacks with a block / dodge
-    const ta = t.action, threatened = ta && ATTACKS.has(ta.name) && d3 < (ta.name === "meteor" || ta.name === "charge" || ta.name === "phantom" || ta.name === "slip" || ta.name === "lariat" || ta.name === "lightpunch" ? 25 : ta.name === "cyclone" ? 12 : 6);
+    const ta = t.action, threatened = ta && ATTACKS.has(ta.name) && d3 < (ta.name === "meteor" || ta.name === "charge" || ta.name === "phantom" || ta.name === "slip" || ta.name === "lariat" || ta.name === "lightpunch" || ta.name === "sf_lance" || ta.name === "um_spear" || ta.name === "us_spears" || ta.name === "um_grasp" || ta.name === "us_hands" ? 25 : ta.name === "cyclone" ? 12 : 6);
     if (threatened && this.blockT <= 0 && ta.t > D.react * 0.4) {
       this.blockT = 0.3 + Math.random() * 0.3;
       const r = Math.random();

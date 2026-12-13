@@ -102,7 +102,7 @@ export class Music {
     if (this.cur && this.cur.id === item.id && (this.previewing || this.want)) { this.stopNow(); return false; }
     this.previewing = true; this.want = true; this.start(item, { preview: true }); this.vol = this.settings.vol * this.g.save.vol; return true;
   }
-  inMatch() { return ["play", "paused", "photo", "killcam", "ended"].includes(this.g.state) && !!this.g.player; }
+  inMatch() { return ["play", "paused", "photo", "killcam", "ended", "tips"].includes(this.g.state) && !!this.g.player; }
   isPlaying(id) { return !!(this.cur && this.cur.id === id && this.want); }
 
   // ---------- online: the host's music plays for the whole room ----------
@@ -137,7 +137,7 @@ export class Music {
     if (this.want && s.on) {
       if (st === "play" || st === "photo") target = g.killcam && g.killcam.on ? 0.4 : 1;
       else if (st === "killcam") target = 0.4;
-      else if (st === "paused") target = 0.35;
+      else if (st === "paused" || st === "tips") target = 0.35;
       else if (st === "ended") target = 0.55;
       else { this.want = false; this.room = null; } // back at the menu
     }
