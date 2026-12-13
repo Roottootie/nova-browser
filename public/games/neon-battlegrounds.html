@@ -126,6 +126,14 @@ h1, h2, h3 { margin: 0; }
 .set { display: grid; grid-template-columns: 180px 1fr; gap: 10px 16px; align-items: center; }
 .set input[type=range] { width: 100%; accent-color: #ff5ab8; }
 .set .note { grid-column: 2; color: var(--dim); font-size: 12px; margin-top: -6px; }
+.songs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.songs .slist { display: flex; flex-direction: column; gap: 4px; }
+.songs .song { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.06); min-width: 0; }
+.songs .song .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.songs .song.cur .nm { color: #8fe9ff; }
+.songs .song button { padding: 3px 9px; font-size: 12px; }
+.songs .empty { color: var(--dim); font-size: 12px; }
+.songs .addsong { align-self: flex-start; cursor: pointer; }
 .credits div { padding: 10px 0; border-bottom: 1px solid var(--line); } .credits b { display: block; } .credits span { color: var(--dim); font-size: 13px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 18px; font-size: 13px; }
 .keys kbd { display: inline-block; min-width: 26px; text-align: center; padding: 2px 6px; margin-right: 8px; border-radius: 5px; background: rgba(255,255,255,.1); border: 1px solid var(--line); font: 600 12px/1.4 ui-monospace, monospace; }
@@ -297,6 +305,12 @@ h1, h2, h3 { margin: 0; }
       <div class="note">Lower it if the game feels slow. 100% = the graphics mode's normal sharpness.</div>
       <div class="lbl">Mouse sensitivity</div><input type="range" min="2" max="40" step="1" data-k="sens">
       <div class="lbl">Volume</div><input type="range" min="0" max="100" step="5" data-k="vol">
+      <div class="lbl">Battle music</div><div class="row seg" data-k="music" style="margin:0"></div>
+      <div class="lbl">Music volume</div><input type="range" min="0" max="100" step="5" data-k="musicVol">
+      <div class="lbl">When a song ends</div><div class="row seg" data-k="musicLoop" style="margin:0"></div>
+      <div class="lbl">Song order</div><div class="row seg" data-k="musicShuffle" style="margin:0"></div>
+      <div class="lbl" style="align-self:start;padding-top:7px">Your songs</div><div class="songs"><div class="slist"></div><label class="btn addsong">+ Add songs<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac,.opus" multiple hidden></label></div>
+      <div class="note">Pick songs from your device (MP3, M4A, OGG, WAV…). They start when a fight begins, stay saved in this browser, and only play for you. Other players online don't hear them.</div>
       <div class="lbl">Camera shake</div><div class="row seg" data-k="shake" style="margin:0"></div>
       <div class="lbl">Invert camera Y</div><div class="row seg" data-k="invY" style="margin:0"></div>
       <div class="lbl">Show FPS</div><div class="row seg" data-k="fps" style="margin:0"></div>

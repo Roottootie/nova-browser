@@ -18,6 +18,7 @@ import "./revolver.js"; // Liberty's revolver (press E)
 import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
 import "./stormfire.js"; // Stormfire: secret fire + lightning style
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
+import { Music } from "./music.js"; // your own battle songs
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
 import { A3 } from "./combat.js";
@@ -72,6 +73,7 @@ class Game {
     this.gfxKey = this.pickGfx();
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
+    this.music = new Music(this); // before the UI, which lists your songs in Settings
     this.ui = new UI(this);
     this.destruct = new Destruct(this);
     this.space = new Space(this);
@@ -114,7 +116,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true, killcam: true, ragdoll: true }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true, killcam: true, ragdoll: true, music: true, musicVol: 0.6, musicLoop: false, musicShuffle: false }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
 
@@ -370,6 +372,7 @@ class Game {
   startMatch(kind) {
     this.sfx.init();
     this.clearMatch();
+    this.music.matchStart();
     this.lastMode = kind;
     const s = this.save;
     if (!this.styleUnlocked(s.style)) s.style = "brawler"; // the secret style is still locked
@@ -464,6 +467,7 @@ class Game {
     this.sfx.init();
     if (this.connecting) return;
     this.connecting = true;
+    this.music.matchStart();
     const net = new Net(this), s = this.save;
     if (!this.styleUnlocked(s.style)) s.style = "brawler";
     try {
@@ -1006,6 +1010,7 @@ class Game {
     if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
     if (this.aoPass) { this.aoCam.copy(this.camera); this.aoCam.layers.set(0); }
     this.killcam.tick(dt);
+    this.music.tick(dt);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     this.modes.afterRender(); // photo mode: save the picture right after it's drawn
   }

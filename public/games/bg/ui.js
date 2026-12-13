@@ -147,7 +147,30 @@ export class UI {
     const enEl = $("#settings .enote"); enEl.textContent = en[s.earth || "auto"];
     this.seg($('#settings [data-k="earth"]'), [["auto", "Auto"], ["1k", "1K"], ["4k", "4K"], ["8k", "8K"]], s.earth || "auto", (v) => { s.earth = v; enEl.textContent = en[v]; g.persist(); g.applyEarth(); });
     const rng = (k, mul) => { const el = $(`#settings [data-k="${k}"]`); el.value = Math.round(s[k] * mul); el.oninput = () => { s[k] = el.value / mul; g.persist(); g.applySettings(); }; };
-    rng("rscale", 100); rng("sens", 10000); rng("vol", 100);
+    rng("rscale", 100); rng("sens", 10000); rng("vol", 100); rng("musicVol", 100);
+    yn("music");
+    this.seg($('#settings [data-k="musicLoop"]'), [[0, "Next song"], [1, "Repeat it"]], s.musicLoop ? 1 : 0, (v) => { s.musicLoop = !!+v; g.persist(); g.music.applyLoop(); });
+    this.seg($('#settings [data-k="musicShuffle"]'), [[0, "In order"], [1, "Shuffle"]], s.musicShuffle ? 1 : 0, (v) => { s.musicShuffle = !!+v; g.persist(); });
+    const box = $("#settings .songs"), list = box.querySelector(".slist"), inp = box.querySelector("input[type=file]"), M = g.music;
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    this.renderSongs = () => {
+      const playing = M.previewing && !M.a.paused && M.cur;
+      list.innerHTML = M.songs.length ? M.songs.map((x, i) => `<div class="song${playing && M.cur.id === x.id ? " cur" : ""}"><span class="nm" title="${esc(x.name)}">${i + 1}. ${esc(x.name)}</span><button class="btn" data-play="${x.id}">${playing && M.cur.id === x.id ? "■ Stop" : "▶ Test"}</button><button class="btn" data-del="${x.id}" title="Remove">✕</button></div>`).join("") : `<div class="empty">No songs yet. Fights stay quiet until you add one.</div>`;
+    };
+    M.ready.then(this.renderSongs); M.a.addEventListener("ended", () => this.renderSongs && this.renderSongs());
+    list.onclick = async (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.play) { const x = M.songs.find((q) => q.id === b.dataset.play); if (x) M.preview(x); }
+      if (b.dataset.del) { await M.remove(b.dataset.del); }
+      this.renderSongs();
+    };
+    inp.onchange = async () => {
+      const files = [...inp.files]; inp.value = ""; if (!files.length) return;
+      const { added, bad } = await M.add(files);
+      if (added.length) this.toast(`Added ${added.length} song${added.length > 1 ? "s" : ""}`, "#8fe9ff", 2);
+      if (bad.length) this.toast("Skipped: " + bad.slice(0, 2).join(", ") + (bad.length > 2 ? "…" : ""), "#ff5a6e", 3.5);
+      this.renderSongs();
+    };
   }
 
   // ---------------- avatar creator ----------------
