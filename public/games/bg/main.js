@@ -185,6 +185,7 @@ class Game {
       this.persist();
       return { ok: true, msg: "Every Ascension (I and II) unlocked, plus the secret style! Pick a form on each card." };
     }
+    if (c === "BEATDROP") { const had = (this.save.secrets || []).includes("music"); this.save.secrets = [...new Set([...(this.save.secrets || []), "music"])]; this.persist(); this.ui.musicLock(); return { ok: true, msg: had ? "The Song Maker is already unlocked. Find it in 🎵 Music on the menu." : "SECRET UNLOCKED: 🎵 Music & Song Maker! It's on the main menu and the pause menu." }; }
     if (c === "STORMFIRE") { const had = (this.save.secrets || []).includes("stormfire"); this.save.secrets = [...new Set([...(this.save.secrets || []), "stormfire"])]; this.save.style = "stormfire"; this.persist(); return { ok: true, msg: had ? "Stormfire is already yours. Switched you to it." : "SECRET STYLE UNLOCKED: Stormfire!" }; }
     for (const id of Object.keys(ASCENSIONS3)) if (c === ASCENSIONS3[id].code) { // each secret form has its own code
       const st = this.ascState(id), A = ASCENSIONS3[id]; const had = st.done3;

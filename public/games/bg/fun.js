@@ -149,6 +149,7 @@ export const TITLES = [
   { id: "photographer", name: "Photographer", b: "📷", req: "Take a photo in Photo mode", test: (s) => s.photos >= 1 },
   { id: "emperor", name: "Void Emperor", b: "🌌", req: "Secret", test: (s, g) => !!(g.save.asc && g.save.asc.shadow && g.save.asc.shadow.done3), secret: true },
   { id: "stormbringer", name: "Stormbringer", b: "⛈️", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("stormfire"), secret: true },
+  { id: "maestro", name: "Maestro", b: "🎵", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("music"), secret: true },
 ];
 export const TITLE_IDS = TITLES.map((t) => t.id);
 export const titleById = (id) => TITLES.find((t) => t.id === id) || null;

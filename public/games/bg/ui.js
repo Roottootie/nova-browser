@@ -20,10 +20,10 @@ export class UI {
     $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "photo") this.g.modes.enterPhoto(); if (a.dataset.a === "quit") this.g.toMenu(); });
     $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
     $(".credits").innerHTML = CREDITS.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
-    this.buildSetup(); this.buildSettings(); this.buildAvatarEditor();
+    this.buildSetup(); this.buildSettings(); this.buildAvatarEditor(); this.musicLock();
     $("#tourney").addEventListener("click", (e) => { const b = e.target.closest("[data-tgo]"); if (!b) return; this.g.sfx.init(); if (b.dataset.tgo === "fight") this.g.startMatch("tourney"); else { this.g.fun.newTourney(); this.g.fun.renderTourney(); } });
     // codes (Styles page)
-    const rc = $("#styles .rcode"), redeem = () => { const r = this.g.redeemCode(rc.value); const m = $("#styles .rmsg"); m.textContent = r.msg; m.classList.toggle("err", !r.ok); this.g.sfx.play(r.ok ? "awaken" : "uiback"); if (r.ok) { rc.value = ""; this.renderStyles($("#styles .full"), false); this.refreshMe(); } };
+    const rc = $("#styles .rcode"), redeem = () => { const r = this.g.redeemCode(rc.value); const m = $("#styles .rmsg"); m.textContent = r.msg; m.classList.toggle("err", !r.ok); this.g.sfx.play(r.ok ? "awaken" : "uiback"); if (r.ok) { rc.value = ""; this.renderStyles($("#styles .full"), false); this.g.fun.renderTitles($("#styles .titles")); this.refreshMe(); } };
     rc.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") redeem(); });
     $("#styles [data-redeem]").addEventListener("click", redeem);
   }
@@ -39,7 +39,7 @@ export class UI {
     if (id === "online") this.buildOnline();
     if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); this.g.fun.renderTitles($("#styles .titles")); }
     if (id === "tourney") this.g.fun.openTourney();
-    if (id === "music") this.g.musicUI.open();
+    if (id === "music") { if (!this.musicLock()) return; this.g.musicUI.open(); }
     if (this.cur === "music" && id !== "music") this.g.musicUI.close();
     if (id === "menu") this.refreshMe();
     this.show(id);
@@ -50,6 +50,8 @@ export class UI {
     this.cur = id;
   }
   hideAll() { if (this.cur === "music") this.g.musicUI.close(); this.show(null); }
+  // the 🎵 Music screen is a secret until the code is used
+  musicLock() { const on = (this.g.save.secrets || []).includes("music"); document.querySelectorAll('[data-go="music"]').forEach((b) => (b.hidden = !on)); return on; }
   renderMusic() { if (this.g.musicUI && this.cur === "music") this.g.musicUI.renderMine(); }
 
   refreshMe() {
