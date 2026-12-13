@@ -16,7 +16,9 @@ import { Extras } from "./extras.js";
 import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
 import "./revolver.js"; // Liberty's revolver (press E)
 import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
-import { Fun, SKIN_IDS } from "./fun.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
+import "./stormfire.js"; // Stormfire: secret fire + lightning style
+import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
+import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
 import { A3 } from "./combat.js";
 import { T } from "./tiers.js";
@@ -76,6 +78,7 @@ class Game {
     this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
     this.fun = new Fun(this);
     this.modes = new Modes(this);
+    this.killcam = new KillCam(this); // after the ult-skin wrappers, so replays keep their colours
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
     this.world.onEdit = (op) => { if (this.net && this.mode.online && !this.netApplying && !this._inBlast && !this.simRemote) this.net.queue(op.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))); };
@@ -111,7 +114,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true, killcam: true }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
 
@@ -134,8 +137,8 @@ class Game {
   }
   setForm(style, lvl) { const st = this.ascState(style); st.sel = lvl; st.on = lvl > 0; this.persist(); }
   // the secret style unlocks once every style has its first Ascension
-  styleUnlocked(id) { return id !== "astral" || ASTRAL_REQ.every((k) => this.ascState(k).done); }
-  pickStyles() { return STYLE_IDS.filter((id) => this.styleUnlocked(id)); }
+  styleUnlocked(id) { if (STYLES[id] && STYLES[id].secret) return (this.save.secrets || []).includes(id); return id !== "astral" || ASTRAL_REQ.every((k) => this.ascState(k).done); }
+  pickStyles(forPlayer) { return STYLE_IDS.filter((id) => this.styleUnlocked(id) && (forPlayer || !STYLES[id].secret)); } // bots never get secret styles
   // count progress toward the player's current style's ascension task
   ascProgress(k, n, onlyStyle) {
     const P = this.player; if (!P || this.state !== "play" || P.asc >= 2) return;
@@ -178,6 +181,7 @@ class Game {
       this.persist();
       return { ok: true, msg: "Every Ascension (I and II) unlocked, plus the secret style! Pick a form on each card." };
     }
+    if (c === "STORMFIRE") { const had = (this.save.secrets || []).includes("stormfire"); this.save.secrets = [...new Set([...(this.save.secrets || []), "stormfire"])]; this.save.style = "stormfire"; this.persist(); return { ok: true, msg: had ? "Stormfire is already yours. Switched you to it." : "SECRET STYLE UNLOCKED: Stormfire!" }; }
     for (const id of Object.keys(ASCENSIONS3)) if (c === ASCENSIONS3[id].code) { // each secret form has its own code
       const st = this.ascState(id), A = ASCENSIONS3[id]; const had = st.done3;
       st.done3 = true; st.sel = 3; st.on = true; this.save.style = id; this.persist();
@@ -326,7 +330,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear(); if (A3.clear) A3.clear(this);
+    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); this.killcam.clear(); this.modes.labClose();
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -392,7 +396,7 @@ class Game {
     this.autoT = 0;
     this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : kind === "raid" ? "BOSS RAID: take down " + this.mode.boss.name + "!" : "Fight!", kind === "raid" ? "#ff5a6e" : this.player.S.color, kind === "raid" ? 2.6 : 1.2);
     if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to space, then visit the Moon and the black hole · B spawns a dummy", "#9fd8ff", 4), 1300);
-    if (kind === "training") setTimeout(() => this.state === "play" && this.ui.toast("Dummies don't hit back · awakening is full", "#9fd8ff", 2.5), 1300);
+    if (kind === "training") { this.modes.labOpen(); setTimeout(() => this.state === "play" && this.ui.toast("Training Lab: your numbers are on the right · B spawns a dummy", "#9fd8ff", 2.5), 1300); }
   }
 
   // ---------------- Boss Raid: you + allies vs one giant boss ----------------
@@ -450,7 +454,8 @@ class Game {
     const pick = (k, list) => { if (list.includes(a[k])) d[k] = a[k]; };
     pick("build", AV.builds); pick("face", AV.faces); pick("hair", AV.hairs); pick("hat", AV.hats); pick("shirt", AV.shirts); pick("legs", AV.legs);
     pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs); pick("trail", AV.trails);
-    if (SKIN_IDS.includes(a.ultSkin)) d.ultSkin = a.ultSkin; // ult skin (unlocks are checked when you pick one)
+    if (SKIN_IDS.includes(a.ultSkin)) d.ultSkin = a.ultSkin;
+    if (TITLE_IDS.includes(a.title)) d.title = a.title; // title + badge // ult skin (unlocks are checked when you pick one)
     return d;
   }
   cleanName(n) { return String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter"; }
@@ -678,6 +683,7 @@ class Game {
 
   onKO(f, killer) {
     this.fun.onKO(f, killer); // finishers + stats
+    if (f.isPlayer && killer && killer !== f && this.mode.respawn && !f.noRespawn && !this.mode.training) setTimeout(() => { if (this.state === "play" && f.ko) this.killcam.start(killer, f); }, 700); // kill cam
     const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
     if (this.state === "play") this.ui.feed(killer ? `${nm(killer)} KO'd ${nm(f)}` : `${nm(f)} fell`);
     if (killer && killer.isPlayer && this.state === "play") {
@@ -883,6 +889,7 @@ class Game {
   // ---------------- camera ----------------
   updateCamera(dt) {
     if (this.state === "photo") return this.modes.photoCam(dt);
+    if (this.killcam.on) return this.killcam.camera(dt);
     const c = this.ctl, cam = this.camera, P = this.player;
     if (this.state === "attract" || !P) {
       // orbit the busiest fight
@@ -967,11 +974,13 @@ class Game {
       this.separate();
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
-      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt); A3.armyTick(this, gdt);
+      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt); A3.armyTick(this, gdt); A3.sfTick(this, gdt);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);
       if (this.mode.survival) this.modes.survivalTick(gdt);
+      if (this.mode.training) this.modes.labTick(gdt);
+      this.killcam.record(gdt);
       this.modes.teamRings();
       if (this.timeStop > 0) this.timeStop = Math.max(0, this.timeStop - gdt);
       this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
@@ -996,6 +1005,7 @@ class Game {
     this.drawSpeedLines(dt);
     if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
     if (this.aoPass) { this.aoCam.copy(this.camera); this.aoCam.layers.set(0); }
+    this.killcam.tick(dt);
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     this.modes.afterRender(); // photo mode: save the picture right after it's drawn
   }

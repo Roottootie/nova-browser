@@ -134,7 +134,18 @@ export const STYLES = {
       { id: "wburst", name: "Web Burst",   cd: 11,  desc: "A burst of web all around you that snares everyone close." },
     ],
     awaken: { name: "Silk Storm", ult: "Cocoon Barrage", desc: "Every hit snares for a moment and cooldowns recharge 30% faster. Ult: wrap everyone nearby in silk, then reel them in and slam them down." },
+  },  stormfire: { // secret: only unlocked with its code
+    name: "Stormfire", color: "#ff7a1a", glow: 0xff6a10, aura: 0xfff27a, secret: true, tag: "Fire in one hand, lightning in the other.",
+    passive: "Stormfire: 1 in 4 hits sets them on fire (burns for 3s), 1 in 5 arcs lightning into someone nearby. Hits 20% harder and takes 15% less damage. E: Storm Step (blink forward in a flash of lightning, leaving fire behind).",
+    moves: [
+      { id: "sf_flare", name: "Flare Combo", cd: 6, desc: "Four burning punches, then a palm that explodes and sets them on fire." },
+      { id: "sf_lance", name: "Bolt Lance", cd: 7, desc: "Throw a lightning spear straight through everyone in a line." },
+      { id: "sf_spin", name: "Firestorm", cd: 9, desc: "A spinning tornado of fire that drags people in." },
+      { id: "sf_clap", name: "Thunderclap", cd: 9, desc: "Leap up and slam down; lightning strikes all around you." },
+    ],
+    awaken: { name: "Overdrive", ult: "Supernova Storm", desc: "Fire-and-lightning moves. Ult: a storm cloud and a burning sun overhead; lightning hits everyone again and again, then the sun comes down." },
   },
+
 };
 export const STYLE_IDS = Object.keys(STYLES);
 export const ASTRAL_REQ = ["powerhouse", "brawler", "berserker", "shadow", "speedster"]; // the secret style needs Ascension I on these five
@@ -411,7 +422,10 @@ const TIER_MOVES = {
   },
   weaver: {
     aw0: [M("Web Volley", 7, "bolts", { n: 8, dmg: 3.5, r: 3, speed: 110, homing: 1, spread: 0.4, size: 0.8, color: 0xf6d8ff }), M("Tangle Line", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xe04dff }), M("Silk Cyclone", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xe04dff }), M("Swing Kick", 6, "dashline", { dist: 55, dmg: 12, color: 0xf6d8ff })],
+  },  stormfire: {
+    aw0: [M("Plasma Cannon", 9, "beam", { len: 110, width: 4, dur: 1.3, dmg: 30, color: 0xffa020 }), M("Meteor Storm", 9, "rain", { n: 9, dmg: 9, r: 7, spread: 11, color: 0xff5a1a }), M("Thunder Chain", 8, "chain", { n: 7, dmg: 9, range: 60, color: 0xfff27a }), M("Inferno Rush", 7, "rush", { hits: 20, dmg: 1.4, fin: 14, fwd: 110, up: 30, range: 18, orbit: true, color: 0xff7a1a })],
   },
+
   astral: {
     aw0: [M("Comet Volley", 7, "bolts", { n: 6, dmg: 4.5, r: 4, speed: 85, homing: 0.8, spread: 0.5, size: 1.2, color: 0x8f9bff }), M("Celestial Pillar", 9, "pillar", { n: 3, dmg: 12, r: 6, color: 0xbfc6ff }), M("Nebula Beam", 9, "beam", { len: 70, width: 3, dur: 1.0, dmg: 18, color: 0x8f9bff }), M("Singularity", 11, "vortex", { r: 18, dur: 1.6, dmg: 14, color: 0x8f9bff })],
   },

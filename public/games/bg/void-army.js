@@ -10,12 +10,14 @@ import { ATK } from "./avatar.js";
 import { A3, rand, clamp } from "./combat.js";
 import { Brain } from "./ai.js";
 import { temp, kill } from "./asc3.js";
+import { stormStep } from "./stormfire.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOID = 0x9a6bff, VOID2 = 0xd9c8ff, PINK = 0xff6ad5, CYAN = 0x7af0ff, GOLD = 0xffd23b;
 const CLAIM_CD = 16, CLAIM_RANGE = 50, STRUGGLE = 2.6, MAX_ARMY = 4, CHOOSE_T = 10;
 const ELITE = { react: 0.07, block: 0.75, aggro: 0.97, moves: 1.0, dmg: 1.1, dash: 0.6 }; // better than Hard
-const E_INFO = { shadow: ["Void Claim", CLAIM_CD], speedster: ["Rewind", 14], brawler: ["Between Rounds", 22], deadeye: ["Revolver", 0] };
+const E_INFO = { shadow: ["Void Claim", CLAIM_CD], speedster: ["Rewind", 14], brawler: ["Between Rounds", 22], deadeye: ["Revolver", 0], stormfire: ["Storm Step", 7] };
+const hasE = (P) => !!(P && (P.asc3 || P.style === "stormfire") && E_INFO[P.style]);
 const isEmperor = (f) => !!(f && f.asc3 && f.style === "shadow");
 const byKey = (g, k) => (k ? g.fighters.find((x) => x.key === k) : null);
 
@@ -30,13 +32,14 @@ export function armyOf(g, emp) { return g.fighters.filter((f) => f.armyOf === em
 // ---------------------------------------------------------------- E
 A3.eAbility = (P) => {
   if (P.asc3 && P.style === "deadeye") return A3.toggleRev ? A3.toggleRev(P) : false;
-  if (!P.asc3 || !E_INFO[P.style] || P.ko || P.vehicle) return false;
+  if (!hasE(P) || P.ko || P.vehicle) return false;
   const g = P.game;
   if ((P.eCd || 0) > 0) { if (P.isPlayer) g.ui.toast(`${E_INFO[P.style][0]} ready in ${Math.ceil(P.eCd)}s`, "#9fd8ff", 1); return true; }
   if (P.stun > 0 || P.grabbedBy || P.struggle) return true;
   if (P.style === "shadow") return voidClaim(P);
   if (P.style === "speedster") return rewind(P);
   if (P.style === "brawler") return betweenRounds(P);
+  if (P.style === "stormfire") return stormStep(P);
   return false;
 };
 
@@ -263,7 +266,7 @@ function armyBanner(P) {
   if (bannerEl.textContent !== t) bannerEl.textContent = t;
 }
 function eChip(g, P) {
-  const info = P.asc3 && E_INFO[P.style];
+  const info = hasE(P) && E_INFO[P.style];
   if (!chipEl) { chipEl = box("position:fixed;right:18px;bottom:168px;padding:7px 11px;border-radius:10px;background:rgba(10,12,24,.78);border:1px solid rgba(255,255,255,.22);font:800 12px system-ui;color:#fff;pointer-events:none;z-index:25;text-align:right;line-height:1.5"); }
   const show = !!info && g.state === "play" && !(g.extras && g.extras.cut);
   chipEl.hidden = !show; const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) { tb.hidden = !info; if (info) tb.textContent = P.style === "deadeye" ? "Gun" : P.style === "shadow" ? "Claim" : P.style === "speedster" ? "Rewind" : "Corner"; }

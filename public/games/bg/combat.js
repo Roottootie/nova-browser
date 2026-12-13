@@ -69,6 +69,7 @@ export class Fighter {
     if (this.asc3 && this.style === "brawler") m *= 1 + Math.min(0.5, this.combo * 0.025); // Undisputed: combos build power
     if (this.blindT > 0) m *= 0.7; // blinded by the void: you swing at shadows
     if (this.cornerT > 0) m *= 1.25; // Undisputed: Between Rounds
+    if (this.style === "stormfire") m *= 1.2;
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     if (this.bot) m *= this.bot.dmg;
@@ -545,6 +546,7 @@ export class Fighter {
     if (this.style === "deadeye" && this.asc === 2 && src && src.pos.distanceTo(this.pos) > 30) dmg *= 0.7; // Bullseye: hard to hit from far away
     if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
     if (this.asc3) dmg *= this.style === "shadow" ? 0.6 : 0.75;
+    if (this.style === "stormfire") dmg *= 0.85;
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
     this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
@@ -628,6 +630,8 @@ export class Fighter {
     if (blind) t.blindT = Math.max(t.blindT || 0, blind);
     if (this.asc3 && A3.onHit && !s.raw) A3.onHit(this, t, s, dmg);
     if (s.convert && A3.startStruggle) A3.startStruggle(t, this); // Void Claim
+    if (this.style === "stormfire" && A3.sfHit && !s.raw) A3.sfHit(this, t, s, dmg); // burns + arcing lightning
+    if (this.isPlayer && !this.remote && g.mode.training && g.modes) g.modes.labHit(t, dmg); // Training Lab
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
     if (!this.combo) this.comboDmg = 0; this.comboDmg = (this.comboDmg || 0) + dmg; // combo counter
     this.combo++; this.comboT = 1.6;
@@ -737,6 +741,7 @@ export class Fighter {
     const r2 = (v) => Math.round(v * 100) / 100;
     g.net.hit(t, this, { d: r2(dmg), st: r2(s.stun ?? 0.5), kb: s.kb ? [r2(s.kb.x), r2(s.kb.y), r2(s.kb.z)] : null, hv: s.heavy ? 1 : 0, sn: s.snare || (this.style === "weaver" && this.awakened ? 0.6 : 0), ch: ice.ch ? r2(ice.ch) : 0, fz: ice.fz ? r2(ice.fz) : 0, sh: s._shatter ? 1 : 0, gb: s.guardBreak ? 1 : 0, gr: s.grab ? 1 : 0, ub: s.unblockable ? 1 : 0, mg: s.magnet ? 1 : 0, rl: s.release ? 1 : 0, sl: s.slow || 0, cv: s.convert ? 1 : 0, bl: s.blind || (this.asc3 && this.style === "shadow" ? 0.8 : 0) });
     if (this.asc3 && A3.onHit) A3.onHit(this, t, s, dmg);
+    if (this.style === "stormfire" && A3.sfHit) A3.sfHit(this, t, s, dmg);
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
     if (!this.combo) this.comboDmg = 0; this.comboDmg = (this.comboDmg || 0) + dmg; // combo counter
@@ -920,6 +925,7 @@ export class Fighter {
     const m = this.moveSet()[i]; if (!m) return;
     this.emit({ k: "sk", n: i, id: m.id });
     const ok = MOVES[m.id](this);
+    if (this.isPlayer && this.game.mode.training && this.game.modes && ok !== false) this.game.modes.labMove(m.name);
     if (ok !== false) this.cds[i] = m.cd * (this.awakened ? 0.75 : 1);
   }
 

@@ -167,10 +167,93 @@ export class Modes {
       if (!b) return; const a = document.createElement("a"), d = new Date();
       a.href = URL.createObjectURL(b); a.download = `neon-battlegrounds-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}.png`;
       document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-      this.lastPhoto = b.size;
+      this.lastPhoto = b.size; g.fun.stat("photos", 1);
     }, "image/png");
     if (!this.shutter) { this.shutter = document.createElement("div"); this.shutter.style.cssText = "position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:70;transition:opacity .35s"; document.body.appendChild(this.shutter); }
     this.shutter.style.transition = "none"; this.shutter.style.opacity = 0.85; requestAnimationFrame(() => { this.shutter.style.transition = "opacity .35s"; this.shutter.style.opacity = 0; });
     g.sfx.play("ui");
   }
 }
+
+// ================================================================ TRAINING LAB (in Training)
+import { Brain } from "./ai.js";
+const DUMMY_MODES = [["stand", "Stand still"], ["block", "Block"], ["walk", "Walk around"], ["fight", "Fight back"]];
+Object.assign(Modes.prototype, {
+  labOpen() {
+    const g = this.g; this.lab = { hits: [], total: 0, last: 0, move: null, moveT: 0, moveDmg: 0, firstHit: null, dm: 0, inf: true, best: 0 };
+    if (!this.labEl) {
+      const el = document.createElement("div"); el.id = "lab";
+      el.style.cssText = "position:fixed;right:14px;top:70px;width:236px;padding:12px;border-radius:14px;background:rgba(8,10,22,.8);border:1px solid rgba(159,216,255,.35);font:600 12px system-ui;color:#dfe3f5;z-index:24;line-height:1.55";
+      el.innerHTML = `<div style="font:900 13px system-ui;letter-spacing:.18em;color:#9fd8ff;margin-bottom:6px">🧪 TRAINING LAB</div>
+        <div>Last hit <b class="l-last" style="float:right;color:#fff">—</b></div>
+        <div>Combo <b class="l-combo" style="float:right;color:#fff">—</b></div>
+        <div>Best combo <b class="l-best" style="float:right;color:#ffd23b">—</b></div>
+        <div>Damage / sec <b class="l-dps" style="float:right;color:#7bff9a">0</b></div>
+        <div>Total damage <b class="l-total" style="float:right;color:#fff">0</b></div>
+        <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.12)">Last move <b class="l-move" style="float:right;color:#fff;max-width:130px;text-align:right;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">—</b></div>
+        <div>First hit after <b class="l-first" style="float:right;color:#fff">—</b></div>
+        <div>Move damage <b class="l-mdmg" style="float:right;color:#fff">—</b></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px">
+          <button class="btn" data-lab="dummy" style="grid-column:span 2;padding:6px">Dummies: Stand still</button>
+          <button class="btn" data-lab="inf" style="padding:6px">Infinite HP: On</button>
+          <button class="btn" data-lab="refill" style="padding:6px">Refill</button>
+          <button class="btn" data-lab="spawn" style="padding:6px">+ Dummy</button>
+          <button class="btn" data-lab="reset" style="padding:6px">Reset stats</button>
+        </div>
+        <div style="margin-top:6px;font-size:11px;opacity:.6">Refill = full awakening + no cooldowns</div>`;
+      document.body.appendChild(el); this.labEl = el;
+      el.addEventListener("click", (e) => { const b = e.target.closest("[data-lab]"); if (b) { e.stopPropagation(); this.labAction(b.dataset.lab); } });
+      el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    }
+    this.labEl.hidden = false; this.labDummies();
+    this.labEl.querySelector('[data-lab="dummy"]').textContent = "Dummies: " + DUMMY_MODES[0][1];
+    this.labEl.querySelector('[data-lab="inf"]').textContent = "Infinite HP: On";
+  },
+  labClose() { if (this.labEl) this.labEl.hidden = true; this.lab = null; },
+  labAction(a) {
+    const g = this.g, L = this.lab; if (!L) return; g.sfx.play("ui");
+    if (a === "dummy") { L.dm = (L.dm + 1) % DUMMY_MODES.length; this.labEl.querySelector('[data-lab="dummy"]').textContent = "Dummies: " + DUMMY_MODES[L.dm][1]; this.labDummies(); }
+    if (a === "inf") { L.inf = !L.inf; this.labEl.querySelector('[data-lab="inf"]').textContent = "Infinite HP: " + (L.inf ? "On" : "Off"); this.labDummies(); }
+    if (a === "refill") { const P = g.player; P.awaken = 100; P.cds = P.cds.map(() => 0); P.eCd = 0; if (P.revS) { P.revS.ammo = 6; P.revS.reload = 0; } g.ui.toast("Refilled", "#9fd8ff", 0.8); }
+    if (a === "spawn") { g.spawnDummy(); this.labDummies(); }
+    if (a === "reset") Object.assign(L, { hits: [], total: 0, last: 0, move: null, moveDmg: 0, firstHit: null, best: 0 });
+  },
+  labDummies() {
+    const g = this.g, L = this.lab; if (!L) return; const m = DUMMY_MODES[L.dm][0];
+    g.mode.dummyBlock = m === "block";
+    for (const d of g.fighters) {
+      if (d === g.player || d.remote) continue;
+      d._labDummy = true;
+      if (m === "fight") { d.dummy = false; if (!d.brain) d.brain = new Brain(d, DIFFICULTY.normal); }
+      else { d.dummy = m !== "walk"; d.brain = null; d.in.mx = d.in.mz = 0; }
+      if (L.inf) { if (d.maxHp < 1000) { d._labMax = d.maxHp; d.maxHp = 100000; d.hp = d.maxHp; } }
+      else if (d._labMax) { d.maxHp = d._labMax; d.hp = Math.min(d.hp, d.maxHp); d._labMax = 0; }
+    }
+  },
+  labHit(t, dmg) {
+    const L = this.lab; if (!L || !t._labDummy) return;
+    const g = this.g; L.last = dmg; L.total += dmg; L.hits.push({ t: g.time, d: dmg });
+    if (L.move && g.time - L.moveT < 6) { L.moveDmg += dmg; if (L.firstHit == null) L.firstHit = g.time - L.moveT; }
+  },
+  labMove(name) { const L = this.lab; if (!L) return; L.move = name; L.moveT = this.g.time; L.moveDmg = 0; L.firstHit = null; },
+  labTick(dt) {
+    const g = this.g, L = this.lab, P = g.player; if (!L || !this.labEl || !P) return;
+    this.labEl.hidden = g.state !== "play" || !!(g.extras && g.extras.cut);
+    while (L.hits.length && g.time - L.hits[0].t > 5) L.hits.shift();
+    const dps = L.hits.reduce((a, h) => a + h.d, 0) / 5;
+    if (P.combo > 1) L.best = Math.max(L.best, P.combo);
+    const q = (c) => this.labEl.querySelector(c);
+    q(".l-last").textContent = L.last ? L.last.toFixed(1) : "—";
+    q(".l-combo").textContent = P.combo > 1 ? `${P.combo} hits · ${Math.round(P.comboDmg || 0)}` : "—";
+    q(".l-best").textContent = L.best ? `${L.best} hits` : "—";
+    q(".l-dps").textContent = dps.toFixed(1); q(".l-total").textContent = Math.round(L.total);
+    q(".l-move").textContent = L.move || "—"; q(".l-first").textContent = L.firstHit != null ? L.firstHit.toFixed(2) + "s" : L.move ? "no hit" : "—"; q(".l-mdmg").textContent = L.move ? L.moveDmg.toFixed(1) : "—";
+    const m = DUMMY_MODES[L.dm][0];
+    for (const d of g.fighters) {
+      if (!d._labDummy || d.ko) continue;
+      if (L.inf && d.comboT <= 0 && P.comboT <= 0 && d.hp < d.maxHp) d.hp = d.maxHp; // fills back up between combos
+      if (m === "walk") { const a = g.time * 0.6 + d.idx * 2; d.in.mx = Math.cos(a); d.in.mz = Math.sin(a); d.in.faceYaw = Math.atan2(d.in.mx, d.in.mz); }
+    }
+    if (g.fighters.some((d) => d !== P && !d.remote && (!d._labDummy || (m === "fight" ? !d.brain : d.brain)))) this.labDummies(); // new dummies (B) follow the lab settings
+  },
+});

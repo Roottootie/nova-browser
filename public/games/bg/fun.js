@@ -132,6 +132,27 @@ function mapHex(hex, sk) {
 }
 const skinColor = (sk) => (sk.mono ? 0xdddddd : _c1.setHSL(sk.rainbow ? (performance.now() / 1000) % 1 : sk.hue, sk.s ?? 0.8, 0.6).getHex());
 
+// ================================================================ TITLES & BADGES
+export const TITLES = [
+  { id: "rookie", name: "Rookie", b: "🌱", req: "Everyone starts here" },
+  { id: "brawler", name: "Brawler", b: "👊", req: "Get 10 KOs", test: (s) => s.kos >= 10 },
+  { id: "slayer", name: "Slayer", b: "⚔️", req: "Get 100 KOs", test: (s) => s.kos >= 100 },
+  { id: "winner", name: "Winner", b: "🥇", req: "Win 5 matches", test: (s) => s.wins >= 5 },
+  { id: "warlord", name: "Warlord", b: "👑", req: "Win 25 matches", test: (s) => s.wins >= 25 },
+  { id: "untouchable", name: "Untouchable", b: "🛡️", req: "Win a match without getting KO'd", test: (s) => s.flawless >= 1 },
+  { id: "combo", name: "Combo Master", b: "🔥", req: "Land a 30-hit combo", test: (s) => s.maxCombo >= 30 },
+  { id: "godlike", name: "Godlike", b: "⚡", req: "Land a 50-hit combo", test: (s) => s.maxCombo >= 50 },
+  { id: "ultimate", name: "Ultimate", b: "💥", req: "Use 50 ultimates", test: (s) => s.ults >= 50 },
+  { id: "raider", name: "Raid Slayer", b: "👹", req: "Beat the Boss Raid", test: (s) => s.raids >= 1 },
+  { id: "survivor", name: "Survivor", b: "🌊", req: "Reach wave 10 in Survival", test: (s) => s.bestWave >= 10 },
+  { id: "champion", name: "Champion", b: "🏆", req: "Win a Tournament", test: (s) => s.cups >= 1 },
+  { id: "photographer", name: "Photographer", b: "📷", req: "Take a photo in Photo mode", test: (s) => s.photos >= 1 },
+  { id: "emperor", name: "Void Emperor", b: "🌌", req: "Secret", test: (s, g) => !!(g.save.asc && g.save.asc.shadow && g.save.asc.shadow.done3), secret: true },
+  { id: "stormbringer", name: "Stormbringer", b: "⛈️", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("stormfire"), secret: true },
+];
+export const TITLE_IDS = TITLES.map((t) => t.id);
+export const titleById = (id) => TITLES.find((t) => t.id === id) || null;
+
 // ================================================================ FINISHERS
 const FINISH = { powerhouse: "CRUSHED", brawler: "KNOCKOUT!", berserker: "RAMPAGE", shadow: "ERASED", speedster: "TOO SLOW", astral: "STARFALL", tectonic: "EARTHSHAKER", frostbite: "SHATTERED", deadeye: "SNIPED", ordinary: "ONE PUNCH.", weaver: "WEBBED UP" };
 
@@ -139,7 +160,7 @@ const FINISH = { powerhouse: "CRUSHED", brawler: "KNOCKOUT!", berserker: "RAMPAG
 export class Fun {
   constructor(g) {
     this.g = g; this.atmos = new Atmos(g); this.finCd = 0; this.lastCombo = 0;
-    g.save.stats = Object.assign({ ults: 0, wins: 0, kos: 0, raids: 0, cups: 0, maxCombo: 0 }, g.save.stats || {});
+    g.save.stats = Object.assign({ ults: 0, wins: 0, kos: 0, raids: 0, cups: 0, maxCombo: 0, bestWave: 0, photos: 0, flawless: 0 }, g.save.stats || {});
     this.wrapUlts(); this.wrapFx(); this.buildComboHud();
   }
   // ---- per frame
@@ -153,13 +174,23 @@ export class Fun {
 
   // ---- stats + unlocks
   stat(k, v, max) {
-    const s = this.g.save.stats, before = SKINS.filter((x) => x.test && x.test(s)).map((x) => x.id);
+    const s = this.g.save.stats, before = SKINS.filter((x) => x.test && x.test(s)).map((x) => x.id), tBefore = TITLES.filter((t) => this.hasTitle(t.id)).map((t) => t.id);
     if (max) s[k] = Math.max(s[k] || 0, v); else s[k] = (s[k] || 0) + v;
     const now = SKINS.filter((x) => x.test && x.test(s));
     for (const x of now) if (!before.includes(x.id)) setTimeout(() => this.g.ui.toast(`Ult skin unlocked: ${x.name}! (Fighting Styles page)`, "#ffd23b", 3), 600);
+    for (const t of TITLES) if (!tBefore.includes(t.id) && this.hasTitle(t.id)) setTimeout(() => this.g.ui.toast(`New title: ${t.b} ${t.name}!`, "#ffd23b", 3), 1400);
     this.g.persist();
   }
   unlocked(id) { const sk = skinById(id); return !sk.test || sk.test(this.g.save.stats); }
+  titleOf(id) { return id ? titleById(id) : null; }
+  hasTitle(id) { const t = titleById(id); return !!t && (!t.test || t.test(this.g.save.stats, this.g)); }
+  renderTitles(el) {
+    if (!el) return; const g = this.g, cur = (g.save.avatar && g.save.avatar.title) || "rookie", got = TITLES.filter((t) => this.hasTitle(t.id));
+    el.innerHTML = `<div class="lbl" style="margin:12px 0 6px">Title <small style="opacity:.7;font-weight:500">— shows under your name (other players see it) · badges ${got.length}/${TITLES.length}</small></div>
+      <div style="font-size:22px;letter-spacing:4px;margin-bottom:8px">${TITLES.map((t) => `<span title="${esc(t.name)}: ${esc(t.req)}" style="${this.hasTitle(t.id) ? "" : "filter:grayscale(1);opacity:.25"}">${t.b}</span>`).join("")}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px">${TITLES.filter((t) => !t.secret || this.hasTitle(t.id)).map((t) => { const ok = this.hasTitle(t.id); return `<button class="btn" data-title="${t.id}" ${ok ? "" : "disabled"} style="padding:8px 12px;${cur === t.id ? "outline:2px solid #ffd23b;" : ""}${ok ? "" : "opacity:.5;cursor:default"}">${t.b} ${esc(t.name)}${ok ? "" : `<br><small style="opacity:.8">🔒 ${esc(t.req)}</small>`}</button>`; }).join("")}</div>`;
+    el.querySelectorAll("[data-title]").forEach((b) => b.addEventListener("click", () => { if (!this.hasTitle(b.dataset.title)) return; g.save.avatar.title = b.dataset.title; g.persist(); g.sfx.play("ui"); this.renderTitles(el); }));
+  }
 
   // ---- ult skins: every ultimate marks its user for a few seconds; effects near them take the skin's colours
   wrapUlts() {
@@ -254,7 +285,7 @@ export class Fun {
   onEnd(winner) {
     const g = this.g, m = g.mode;
     if (m.raid && winner && !winner.boss) this.stat("raids", 1);
-    else if (!m.raid && !m.tourney && !m.survival && winner && (winner.isPlayer || (m.teams && g.player && winner.team === g.player.team))) this.stat("wins", 1);
+    else if (!m.raid && !m.tourney && !m.survival && winner && (winner.isPlayer || (m.teams && g.player && winner.team === g.player.team))) { this.stat("wins", 1); if (g.player && g.player.deaths === 0 && !m.training) this.stat("flawless", 1); }
   }
 
   // ================================================================ TOURNAMENT
