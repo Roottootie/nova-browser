@@ -39,15 +39,18 @@ export class UI {
     if (id === "online") this.buildOnline();
     if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); this.g.fun.renderTitles($("#styles .titles")); }
     if (id === "tourney") this.g.fun.openTourney();
+    if (id === "music") this.g.musicUI.open();
+    if (this.cur === "music" && id !== "music") this.g.musicUI.close();
     if (id === "menu") this.refreshMe();
     this.show(id);
   }
 
   show(id) {
-    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney"]) $("#" + s).hidden = s !== id;
+    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music"]) $("#" + s).hidden = s !== id;
     this.cur = id;
   }
-  hideAll() { this.show(null); }
+  hideAll() { if (this.cur === "music") this.g.musicUI.close(); this.show(null); }
+  renderMusic() { if (this.g.musicUI && this.cur === "music") this.g.musicUI.renderMine(); }
 
   refreshMe() {
     const g = this.g, s = styleDef(g.save.style, g.ascOn(g.save.style));
@@ -151,26 +154,8 @@ export class UI {
     yn("music");
     this.seg($('#settings [data-k="musicLoop"]'), [[0, "Next song"], [1, "Repeat it"]], s.musicLoop ? 1 : 0, (v) => { s.musicLoop = !!+v; g.persist(); g.music.applyLoop(); });
     this.seg($('#settings [data-k="musicShuffle"]'), [[0, "In order"], [1, "Shuffle"]], s.musicShuffle ? 1 : 0, (v) => { s.musicShuffle = !!+v; g.persist(); });
-    const box = $("#settings .songs"), list = box.querySelector(".slist"), inp = box.querySelector("input[type=file]"), M = g.music;
-    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-    this.renderSongs = () => {
-      const playing = M.previewing && !M.a.paused && M.cur;
-      list.innerHTML = M.songs.length ? M.songs.map((x, i) => `<div class="song${playing && M.cur.id === x.id ? " cur" : ""}"><span class="nm" title="${esc(x.name)}">${i + 1}. ${esc(x.name)}</span><button class="btn" data-play="${x.id}">${playing && M.cur.id === x.id ? "■ Stop" : "▶ Test"}</button><button class="btn" data-del="${x.id}" title="Remove">✕</button></div>`).join("") : `<div class="empty">No songs yet. Fights stay quiet until you add one.</div>`;
-    };
-    M.ready.then(this.renderSongs); M.a.addEventListener("ended", () => this.renderSongs && this.renderSongs());
-    list.onclick = async (e) => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.play) { const x = M.songs.find((q) => q.id === b.dataset.play); if (x) M.preview(x); }
-      if (b.dataset.del) { await M.remove(b.dataset.del); }
-      this.renderSongs();
-    };
-    inp.onchange = async () => {
-      const files = [...inp.files]; inp.value = ""; if (!files.length) return;
-      const { added, bad } = await M.add(files);
-      if (added.length) this.toast(`Added ${added.length} song${added.length > 1 ? "s" : ""}`, "#8fe9ff", 2);
-      if (bad.length) this.toast("Skipped: " + bad.slice(0, 2).join(", ") + (bad.length > 2 ? "…" : ""), "#ff5a6e", 3.5);
-      this.renderSongs();
-    };
+    this.seg($('#settings [data-k="shareMusic"]'), [[1, "On"], [0, "Off"]], s.shareMusic !== false ? 1 : 0, (v) => { s.shareMusic = !!+v; g.persist(); g.music.share(); });
+    this.seg($('#settings [data-k="hearHost"]'), [[1, "On"], [0, "Off"]], s.hearHost !== false ? 1 : 0, (v) => { s.hearHost = !!+v; g.persist(); });
   }
 
   // ---------------- avatar creator ----------------

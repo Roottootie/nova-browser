@@ -19,6 +19,7 @@ import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Roun
 import "./stormfire.js"; // Stormfire: secret fire + lightning style
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
+import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
 import { A3 } from "./combat.js";
@@ -75,6 +76,7 @@ class Game {
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.music = new Music(this); // before the UI, which lists your songs in Settings
     this.ui = new UI(this);
+    this.musicUI = new MusicUI(this);
     this.destruct = new Destruct(this);
     this.space = new Space(this);
     this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
@@ -467,7 +469,6 @@ class Game {
     this.sfx.init();
     if (this.connecting) return;
     this.connecting = true;
-    this.music.matchStart();
     const net = new Net(this), s = this.save;
     if (!this.styleUnlocked(s.style)) s.style = "brawler";
     try {
@@ -485,6 +486,7 @@ class Game {
     this.ui.setupHud(this.player);
     this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
     this.state = "play";
+    this.music.matchStart(); // the room is joined: start the music (the host shares theirs)
     this.ui.toast("Room " + net.room, STYLES[s.style].color, 2.2);
     setTimeout(() => this.state === "play" && this.mode.online && this.ui.toast(net.pub ? "Public room · others can join anytime" : "Share code " + net.room + " with friends", "#9fd8ff", 2.6), 2300);
   }
@@ -524,7 +526,7 @@ class Game {
   netMessage(m) {
     if (!this.net || !this.mode.online) return;
     const n = this.net;
-    if (m.t === "join") { for (const f of this.fighters) if (!f.remote && f.key) n.to(m.p.id, n.spawnInfo(f)); return; }
+    if (m.t === "join") { for (const f of this.fighters) if (!f.remote && f.key) n.to(m.p.id, n.spawnInfo(f)); this.music.share(m.p.id); return; }
     if (m.t === "leave") { this.removeOwner(m.id); if (m.host === n.id && (n.opts.bots | 0) > 0) this.spawnHostBots(); return; }
     if (m.t === "s" && Array.isArray(m.d)) {
       const now = performance.now() / 1000;
@@ -564,6 +566,7 @@ class Game {
   netEvent(from, d) {
     const n = this.net;
     if (d.k === "b" && Array.isArray(d.l)) { for (const x of d.l.slice(0, 60)) if (x && typeof x === "object" && x.k !== "b") this.netEvent(from, x); return; } // one frame's worth of events
+    if (d.k === "mus") return this.music.fromHost(from, d); // the host's music for the room
     if (d.k === "need") { for (const f of this.fighters) if (!f.remote && f.key) n.to(from, n.spawnInfo(f)); return; }
     if (d.k === "sp") return this.addRemote(from, d);
     if (d.k === "w" && Array.isArray(d.ops)) {

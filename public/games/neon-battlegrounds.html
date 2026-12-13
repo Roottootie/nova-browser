@@ -134,6 +134,48 @@ h1, h2, h3 { margin: 0; }
 .songs .song button { padding: 3px 9px; font-size: 12px; }
 .songs .empty { color: var(--dim); font-size: 12px; }
 .songs .addsong { align-self: flex-start; cursor: pointer; }
+#music .panel { width: min(1040px, 96vw); }
+#music h3 { margin: 16px 0 8px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+#music h3 small { text-transform: none; letter-spacing: 0; }
+#music .note { color: var(--dim); font-size: 12px; margin-top: 10px; }
+.mtabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+.mtabs .btn.on, .mk .seg .btn.on, .mk .pbar .btn.on { border-color: #7af0ff; box-shadow: 0 0 0 1px #7af0ff inset; }
+.mroom { font-size: 13px; color: #8fe9ff; min-height: 0; }
+.mroom:not(:empty) { padding: 8px 10px; border-radius: 8px; background: rgba(122,240,255,.08); }
+.mlist { display: flex; flex-direction: column; gap: 4px; }
+.mrow { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.05); min-width: 0; flex-wrap: wrap; }
+.mrow.cur { background: rgba(122,240,255,.12); }
+.mrow .nm { flex: 1; min-width: 140px; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mrow .nm small { color: var(--dim); }
+.mrow .tag { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 5px; background: rgba(255,255,255,.08); color: var(--dim); }
+.mrow .tag.mine { color: #ffd23b; } .mrow .tag.ws { color: #7af0ff; }
+.mrow .btn { padding: 3px 9px; font-size: 12px; }
+.mrow .btn.off { opacity: .45; }
+.mk { display: flex; flex-direction: column; gap: 10px; }
+.mk .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.mk input[type=range] { accent-color: #ff5ab8; }
+.mk select, .mk input[type=range] { background: rgba(255,255,255,.06); color: inherit; border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; font: inherit; font-size: 13px; }
+.mk select option { background: #15141f; }
+.mk .bar label { font-size: 12px; color: var(--dim); display: flex; align-items: center; gap: 6px; }
+.mk .btn { padding: 5px 11px; font-size: 13px; }
+.mk .seg { display: flex; gap: 4px; flex-wrap: wrap; }
+.mk .seg .btn { padding: 3px 8px; font-size: 12px; min-width: 30px; }
+.mk .pbar .btn.playing { color: #7af0ff; }
+.mk-wrap { overflow-x: auto; }
+.mk-grid { display: grid; grid-template-columns: 58px repeat(16, minmax(22px, 1fr)); gap: 2px; user-select: none; touch-action: none; min-width: 470px; }
+.mk-grid .lb { font-size: 11px; color: var(--dim); text-align: right; padding-right: 6px; line-height: 20px; white-space: nowrap; }
+.mk-grid .lb.root { color: #fff; }
+.mk-grid .c { height: 20px; background: rgba(255,255,255,.06); border-radius: 3px; cursor: pointer; }
+.mk-grid .c.b4 { background: rgba(255,255,255,.11); }
+.mk-grid .c.ph { box-shadow: inset 0 0 0 2px rgba(255,255,255,.55); }
+.mk-grid.drums .c.on { background: #ff5ab8; } .mk-grid.bass .c.on { background: #7af0ff; } .mk-grid.lead .c.on { background: #ffd23b; }
+.mk-grid .c.tie { opacity: .7; border-radius: 0 3px 3px 0; }
+.mk-grid.drums .c { height: 30px; } .mk-grid.drums .lb { line-height: 30px; }
+.mk .hint { font-size: 12px; color: var(--dim); }
+.wsbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.wsbar .btn { padding: 5px 11px; font-size: 13px; }
+.wsmsg { font-size: 13px; color: var(--dim); margin: 8px 0; }
+.wsmsg.err { color: #ff5a6e; }
 .credits div { padding: 10px 0; border-bottom: 1px solid var(--line); } .credits b { display: block; } .credits span { color: var(--dim); font-size: 13px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 18px; font-size: 13px; }
 .keys kbd { display: inline-block; min-width: 26px; text-align: center; padding: 2px 6px; margin-right: 8px; border-radius: 5px; background: rgba(255,255,255,.1); border: 1px solid var(--line); font: 600 12px/1.4 ui-monospace, monospace; }
@@ -234,6 +276,7 @@ h1, h2, h3 { margin: 0; }
       <button class="btn big" data-go="training">🥊 Training</button>
       <button class="btn big" data-go="avatar">🧍 Avatar</button>
       <button class="btn big" data-go="styles">⚡ Fighting Styles</button>
+      <button class="btn big" data-go="music">🎵 Music &amp; Song Maker</button>
       <button class="btn big" data-go="settings">⚙ Settings</button>
       <button class="btn big" data-go="controls">⌨ Controls</button>
       <button class="btn" data-go="credits" style="margin-top:6px">Credits</button>
@@ -309,8 +352,9 @@ h1, h2, h3 { margin: 0; }
       <div class="lbl">Music volume</div><input type="range" min="0" max="100" step="5" data-k="musicVol">
       <div class="lbl">When a song ends</div><div class="row seg" data-k="musicLoop" style="margin:0"></div>
       <div class="lbl">Song order</div><div class="row seg" data-k="musicShuffle" style="margin:0"></div>
-      <div class="lbl" style="align-self:start;padding-top:7px">Your songs</div><div class="songs"><div class="slist"></div><label class="btn addsong">+ Add songs<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac,.opus" multiple hidden></label></div>
-      <div class="note">Pick songs from your device (MP3, M4A, OGG, WAV…). They start when a fight begins, stay saved in this browser, and only play for you. Other players online don't hear them.</div>
+      <div class="lbl">Share my music when I host</div><div class="row seg" data-k="shareMusic" style="margin:0"></div>
+      <div class="lbl">Hear the host's music</div><div class="row seg" data-k="hearHost" style="margin:0"></div>
+      <div class="note">Add songs and make your own in 🎵 Music on the main menu. Online, the host's songs made in the game play for the whole room. Songs from your device only ever play for you.</div>
       <div class="lbl">Camera shake</div><div class="row seg" data-k="shake" style="margin:0"></div>
       <div class="lbl">Invert camera Y</div><div class="row seg" data-k="invY" style="margin:0"></div>
       <div class="lbl">Show FPS</div><div class="row seg" data-k="fps" style="margin:0"></div>
@@ -400,11 +444,29 @@ h1, h2, h3 { margin: 0; }
   <button class="tb" data-t="pause" style="right:12px;top:12px;width:44px;height:44px">II</button>
 </div>
 
+<div id="music" class="screen page" hidden>
+  <div class="panel">
+    <div class="head"><h2>🎵 Music</h2><span class="sp"></span><button class="btn" data-go="back">Done</button></div>
+    <div class="mtabs"><button class="btn" data-mt="mine">My Songs</button><button class="btn" data-mt="maker">Song Maker</button><button class="btn" data-mt="ws">Workshop</button></div>
+    <div class="mt" data-t="mine">
+      <div class="mroom"></div>
+      <h3>Made in the game</h3>
+      <div class="mlist"></div>
+      <h3>From your device <small>· only you hear these</small></h3>
+      <div class="songs"><div class="slist"></div><label class="btn addsong">+ Add songs<input type="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac,.opus" multiple hidden></label></div>
+      <div class="note">🎧 = in your fight playlist. Songs start when a fight begins. Music volume and on/off are in Settings.</div>
+    </div>
+    <div class="mt maker" data-t="maker"></div>
+    <div class="mt" data-t="ws"></div>
+  </div>
+</div>
+
 <div id="pause" class="screen page" hidden>
   <div class="panel">
     <h2 style="margin-bottom:6px">Paused</h2>
     <button class="btn big primary" data-a="resume">Resume</button>
     <button class="btn big" data-a="photo">📷 Photo mode</button>
+    <button class="btn big" data-go="music">🎵 Music</button>
     <button class="btn big" data-go="settings">Settings</button>
     <button class="btn big" data-go="controls">Controls</button>
     <button class="btn big" data-a="quit">Quit to menu</button>

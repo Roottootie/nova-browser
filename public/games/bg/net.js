@@ -9,6 +9,11 @@ const WAKE_URL = onSite ? "/healthz" : "https://" + HOST + "/healthz";
 const CF_DEPLOYED = "wss://neon-bg-relay.neonbattlegrounds.workers.dev";
 const testCf = new URLSearchParams(location.search).get("cf"); // testing only: ?cf=ws://localhost:8787
 const CF_URL = testCf && /^wss?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(testCf) ? testCf : CF_DEPLOYED;
+// Workshop (shared songs made in the game): the Cloudflare worker keeps them; the Nova server passes requests on to it
+// for networks that block workers.dev. Testing only: ?ws=http://localhost:PORT
+const testWs = new URLSearchParams(location.search).get("ws");
+export const WORKSHOP_URLS = testWs && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(testWs) ? [testWs + "/workshop"]
+  : [CF_URL.replace(/^ws/, "http") + "/workshop", (onSite ? location.origin : "https://" + HOST) + "/bg/workshop"];
 const RATE = 1 / 15, SB_RATE = 1 / 10; // the Supabase backup sends fewer, bundled messages (it bills per message)
 const SB_URL = "https://yfbepscvhjshvnayrsnr.supabase.co", SB_KEY = "sb_publishable_2NuSSKQc3DvTMloTA2eLwA_T0m4tJd0"; // same public project + key Neon Arena uses
 const r2 = (v) => Math.round(v * 100) / 100;
