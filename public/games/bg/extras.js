@@ -99,7 +99,7 @@ export class Extras {
   // ================================================================ CUTSCENES
   get on() { return this.g.save.cutscenes !== false; }
   play(o) {
-    if (!this.on || this.g.state !== "play") return;
+    if ((!this.on || this.g.state !== "play") && !o.force) return;
     if (this.g.mode.online) { o.slow = 1; o.freeze = false; }
     this.cut = Object.assign({ t: 0, dur: 1.5, slow: 1 }, o);
     const b = this.bars; b.hidden = false; document.body.classList.add("cutscene"); b.style.setProperty("--c", o.color || "#fff");

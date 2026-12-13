@@ -17,6 +17,7 @@ import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
 import "./revolver.js"; // Liberty's revolver (press E)
 import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
 import { Fun, SKIN_IDS } from "./fun.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
+import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
 import { A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
@@ -31,7 +32,7 @@ import { Net } from "./net.js";
 import { Space, SPACE_Y, EARTH, MOON, BH, EARTH_C } from "./space.js";
 const PRACTICE_OK = ["space", "moon", "bh"]; // ascension tasks that also count in Training / Free Roam
 import { AV } from "./config.js";
-import { Avatar, POSE } from "./avatar.js";
+import { Avatar, POSE, EMOTES } from "./avatar.js";
 
 const $ = (s) => document.querySelector(s);
 const SKEY = "neonBG_v1";
@@ -74,6 +75,7 @@ class Game {
     this.space = new Space(this);
     this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
     this.fun = new Fun(this);
+    this.modes = new Modes(this);
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
     this.world.onEdit = (op) => { if (this.net && this.mode.online && !this.netApplying && !this._inBlast && !this.simRemote) this.net.queue(op.map((v) => (typeof v === "number" ? Math.round(v * 100) / 100 : v))); };
@@ -371,6 +373,8 @@ class Game {
     else if (kind === "roam") this.mode = { name: "Free Roam", respawn: true, training: true, freeRoam: true };
     else if (kind === "raid") this.mode = { name: "Boss Raid", respawn: true, raid: true, timeLeft: 300, specT: 7 };
     else if (kind === "tourney") this.mode = this.fun.tourneyMode();
+    else if (kind === "survival") this.mode = this.modes.survivalMode();
+    else if (["2", "3", "4"].includes(String(s.tmode))) this.mode = this.modes.teamMode(+s.tmode); // Team Battle
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, team: kind === "raid" ? "heroes" : null }, 0, 1);
     this.player.pos.copy(this.world.flatSpot(ARENA.x, ARENA.z, 6));
@@ -378,6 +382,8 @@ class Game {
     else if (kind === "training") { this.botSet(3, "normal", true); this.player.awaken = 100; this.fighters.slice(1).forEach((d, i) => { d.pos.copy(this.world.flatSpot(this.player.pos.x + 10 + i * 7, this.player.pos.z + (i - 1) * 7, 2)); d.faceTo(this.player.pos); }); }
     else if (kind === "raid") this.setupRaid();
     else if (kind === "tourney") this.fun.setupTourneyMatch();
+    else if (kind === "survival") this.modes.setupSurvival();
+    else if (this.mode.teams) this.modes.setupTeams(this.mode.teamSize);
     else this.botSet(s.bots, s.diff, false);
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
     this.ui.setupHud(this.player);
@@ -462,7 +468,7 @@ class Game {
     this.clearMatch();
     this.net = net; this.lastMode = "online";
     this.mode = { name: "Online · Room " + net.room + (net.kind === "sb" ? " (Supabase)" : net.kind === "cf" ? " (Cloudflare)" : ""), respawn: true, online: true };
-    this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0" }, 0, 1);
+    this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0", team: s.oteam === "blue" || s.oteam === "red" ? s.oteam : null }, 0, 1);
     this.player.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
     net.send({ t: "e", d: net.spawnInfo(this.player) });
     if (net.host === net.id) this.spawnHostBots();
@@ -488,7 +494,7 @@ class Game {
     const key = owner + "." + (d.i | 0);
     if (this.fighterByKey(key) || this.fighters.length >= 40) return;
     const style = STYLE_IDS.includes(d.s) ? d.s : "brawler";
-    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: Math.max(0, Math.min(3, d.a | 0)), avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null });
+    const f = new Fighter(this, { name: this.cleanName(d.n), style, asc: Math.max(0, Math.min(3, d.a | 0)), avatar: this.cleanAvatar(d.av), remote: true, owner, idx: d.i | 0, key, bot: d.bot ? {} : null, team: d.tm === "blue" || d.tm === "red" ? d.tm : null });
     f.bot = null; f.isBotProxy = !!d.bot;
     f.pos.copy(ARENA); f.addedAt = performance.now() / 1000; this.fighters.push(f); f.animate(0.016);
     if (!d.bot && this.state === "play") this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> joined`);
@@ -682,7 +688,7 @@ class Game {
       if (f._shotBy === killer && this.time - (f._shotAt || -9) < 1.5) this.ascProgress("snipeko", 1, "deadeye");
     }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
-    if (this.mode.goal && killer && killer.kills >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
+    if (this.mode.goal && killer && (this.mode.teams ? this.modes.teamScore(killer.team) : killer.kills) >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
     if (this.mode.raid && f.boss && this.state === "play") { this.extras.bossDown(f); this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2200); }
     if (killer && killer.bot && !killer.boss && !killer.remote && this.state === "play" && Math.random() < 0.3) setTimeout(() => { if (!killer.ko && killer.canAct() && !killer.nearestEnemy(14)) killer.emote((Math.random() * 6) | 0); }, 700);
   }
@@ -695,11 +701,16 @@ class Game {
     this.unlockMouse();
     $("#hud").hidden = true; $("#touch").hidden = true;
     const e = $("#end");
-    e.querySelector(".t").textContent = this.mode.raid ? (winner.boss ? winner.name + " wins…" : "Boss defeated!") : winner.isPlayer ? "You win!" : winner.name + " wins";
+    const M = this.mode, P = this.player;
+    e.querySelector(".t").textContent = M.raid ? (winner.boss ? winner.name + " wins…" : "Boss defeated!")
+      : M.survival ? `You survived ${Math.max(0, M.wave - 1)} wave${M.wave - 1 === 1 ? "" : "s"} · best ${Math.max(this.save.stats.bestWave || 0, M.wave - 1)}`
+      : M.teams ? (winner.team === (P && P.team) ? `Your team wins! (${TEAM_NAME[winner.team]})` : `${TEAM_NAME[winner.team] || winner.name} team wins`)
+      : winner.isPlayer ? "You win!" : winner.name + " wins";
     e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
     const again = e.querySelector('[data-a="again"]'); if (again) again.textContent = "Play again";
     this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
-    this.ui.show("end");
+    if (this.modes.victory(winner)) setTimeout(() => { if (this.state === "ended") this.ui.show("end"); }, 3400); // your victory pose first
+    else this.ui.show("end");
     this.sfx.play(winner.isPlayer || (this.mode.raid && !winner.boss) ? "awaken" : "ko");
   }
 
@@ -722,12 +733,14 @@ class Game {
   // ---------------- input ----------------
   bindInput() {
     const c = this.ctl, cv = this.canvas;
-    const isGame = () => this.state === "play";
+    const isGame = () => this.state === "play" || this.state === "photo";
     addEventListener("keydown", (e) => {
       if (e.target && e.target.tagName === "INPUT") return;
       const k = e.code;
+      if (this.state === "photo") { this.modes.photoKey(k); if (k === "Escape") return; }
       if (k === "Escape") { if (this.state === "paused") this.resume(); else if (this.state === "play") this.pause(); return; }
       if (!isGame()) return;
+      if (k === "KeyO" && this.state === "play" && !e.repeat) { this.modes.enterPhoto(); return; } // photo mode
       if (["Tab", "Space", "ControlLeft", "ControlRight"].includes(k) || k.startsWith("Digit")) e.preventDefault();
       if (e.repeat) return;
       c.keys.add(k); c.pressed.add(k);
@@ -742,11 +755,12 @@ class Game {
       this.sfx.init();
       if (this.state === "avatar") { c.avDrag = true; return; }
       if (!isGame() || this.touch) return;
+      if (this.state === "photo") { c.rmb = true; return; } // photo mode: drag to look
       if (e.button === 0) { if (!c.locked && !c.triedLock) { c.triedLock = true; this.lockMouse(); } c.pressed.add("M1"); c.m1Held = true; }
       if (e.button === 2) c.rmb = true;
       if (e.button === 1) { e.preventDefault(); this.toggleLock(); }
     });
-    addEventListener("mouseup", (e) => { if (e.button === 0) { c.m1Held = false; c.avDrag = false; } if (e.button === 2) c.rmb = false; });
+    addEventListener("mouseup", (e) => { if (e.button === 0) { c.m1Held = false; c.avDrag = false; if (this.state === "photo") c.rmb = false; } if (e.button === 2) c.rmb = false; });
     addEventListener("mousemove", (e) => {
       if (this.state === "avatar" && c.avDrag) { this.avYaw += e.movementX * 0.01; return; }
       if (!isGame()) return;
@@ -754,6 +768,7 @@ class Game {
     });
     cv.addEventListener("wheel", (e) => {
       if (!isGame()) return;
+      if (this.state === "photo") { this.modes.photoZoom(e.deltaY); return; }
       if (this.fp) { if (e.deltaY > 0) this.setFP(false); return; } // scroll out of first person
       if (e.deltaY < 0 && c.dist <= 6.05) { this.setFP(true); return; } // scroll all the way in: first person
       c.dist = clamp(c.dist * (e.deltaY > 0 ? 1.1 : 0.9), 6, 40);
@@ -766,7 +781,7 @@ class Game {
     document.addEventListener("pointerlockerror", () => { c.locked = false; });
     this.bindTouch();
   }
-  turn(dx, dy) { const c = this.ctl, s = this.save.sens; c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), this.fp ? -1.45 : -0.9, this.fp ? 1.45 : 1.2); }
+  turn(dx, dy) { const c = this.ctl, s = this.save.sens; c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), this.fp || this.state === "photo" ? -1.45 : -0.9, this.fp || this.state === "photo" ? 1.45 : 1.2); }
   // first person: P, scroll all the way in, or the touch button
   setFP(on, quiet) {
     on = !!on; if (on === !!this.fp) return;
@@ -841,7 +856,7 @@ class Game {
     I.m1P = pr.has("M1") || (c.m1Held && P.m1T > 0.12);
     if (pr.has("KeyT")) this.ui.toggleEmotes(); // emote menu: T, then 1-6
     if (this.ui.emotesOpen) {
-      for (let k = 1; k <= 6; k++) if (pr.has("Digit" + k)) { pr.delete("Digit" + k); P.emote(k - 1); this.ui.toggleEmotes(false); }
+      for (let k = 1; k <= 9; k++) if (pr.has("Digit" + k) && EMOTES[k - 1]) { pr.delete("Digit" + k); P.emote(k - 1); this.ui.toggleEmotes(false); }
       if (pr.has("Escape")) this.ui.toggleEmotes(false);
     }
     I.skillP = pr.has("Digit1") ? 1 : pr.has("Digit2") ? 2 : pr.has("Digit3") ? 3 : pr.has("Digit4") ? 4 : 0;
@@ -867,6 +882,7 @@ class Game {
 
   // ---------------- camera ----------------
   updateCamera(dt) {
+    if (this.state === "photo") return this.modes.photoCam(dt);
     const c = this.ctl, cam = this.camera, P = this.player;
     if (this.state === "attract" || !P) {
       // orbit the busiest fight
@@ -938,7 +954,7 @@ class Game {
 
     if (this.state === "avatar") { this.renderAvatar(dt); return; }
 
-    const sim = this.state === "play" || this.state === "attract" || this.state === "ended" || (this.state === "paused" && this.mode.online);
+    const sim = this.state === "play" || this.state === "attract" || this.state === "ended" || ((this.state === "paused" || this.state === "photo") && this.mode.online); // photo mode freezes the action offline
     if (sim) {
       let gdt = dt;
       if (this.fx.hitstop > 0) { this.fx.hitstop -= dt; gdt = dt * 0.08; }
@@ -955,6 +971,8 @@ class Game {
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);
+      if (this.mode.survival) this.modes.survivalTick(gdt);
+      this.modes.teamRings();
       if (this.timeStop > 0) this.timeStop = Math.max(0, this.timeStop - gdt);
       this.fx.timeScale = this.timeStop > 0 ? 0.12 : 1;
       this.fx.update(gdt); this.fx.impactT = Math.max(0, this.fx.impactT - Math.max(0, dt - gdt)); // impact frames last the same in slow motion
@@ -979,6 +997,7 @@ class Game {
     if (this.distortPass) { const u = this.distortPass.uniforms; u.uAmt.value = this.fx.distort; u.uTime.value = this.time; this.distortPass.enabled = this.fx.distort > 0.01; }
     if (this.aoPass) { this.aoCam.copy(this.camera); this.aoCam.layers.set(0); }
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
+    this.modes.afterRender(); // photo mode: save the picture right after it's drawn
   }
 
   // anime speed lines when you're moving really fast

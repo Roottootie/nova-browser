@@ -17,7 +17,7 @@ export class UI {
       const go = e.target.closest("[data-go]"); if (go) { this.g.sfx.init(); this.g.sfx.play("ui"); this.nav(go.dataset.go); }
       const st = e.target.closest("[data-start]"); if (st) { this.g.sfx.init(); this.g.startMatch(st.dataset.start); }
     });
-    $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "quit") this.g.toMenu(); });
+    $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "photo") this.g.modes.enterPhoto(); if (a.dataset.a === "quit") this.g.toMenu(); });
     $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
     $(".credits").innerHTML = CREDITS.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
     this.buildSetup(); this.buildSettings(); this.buildAvatarEditor();
@@ -33,10 +33,11 @@ export class UI {
     if (id === "training") { this.g.startMatch("training"); return; }
     if (id === "roam") { this.g.startMatch("roam"); return; }
     if (id === "raid") { this.g.startMatch("raid"); return; }
+    if (id === "survival") { this.g.startMatch("survival"); return; }
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
-    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); }
+    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); }
     if (id === "tourney") this.g.fun.openTourney();
     if (id === "menu") this.refreshMe();
     this.show(id);
@@ -106,7 +107,9 @@ export class UI {
     this.renderStyles($("#setup .mini"), true);
     this.seg($('#setup [data-k="bots"]'), [1, 2, 3, 4, 5, 7].map((n) => [n, n]), s.bots, (v) => { s.bots = +v; g.persist(); });
     this.seg($('#setup [data-k="diff"]'), [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], s.diff, (v) => { s.diff = v; g.persist(); });
-    this.seg($('#setup [data-k="goal"]'), [5, 10, 20, 0].map((n) => [n, n || "Endless"]), s.goal, (v) => { s.goal = +v; g.persist(); });
+    this.seg($('#setup [data-k="goal"]'), [5, 10, 20, 0].map((n) => [n, n || "Endless"]), s.goal, (v) => { s.goal = +v; g.persist(); tm(); });
+    const tm = () => { const t = ["2", "3", "4"].includes(String(s.tmode)); $("#setup .botsrow").hidden = t; $("#setup .tnote").textContent = t ? `You + ${+s.tmode - 1} bot teammate${+s.tmode > 2 ? "s" : ""} (blue) vs ${s.tmode} bots (red). KOs count for your whole team${s.goal ? ` · first team to ${s.goal * (+s.tmode >= 3 ? 2 : 1)}` : ""}.` : ""; };
+    this.seg($('#setup [data-k="tmode"]'), [["ffa", "Free-for-all"], ["2", "2v2"], ["3", "3v3"], ["4", "4v4"]], String(s.tmode || "ffa"), (v) => { s.tmode = v; g.persist(); tm(); }); tm();
   }
 
   buildOnline() {
@@ -114,6 +117,7 @@ export class UI {
     this.renderStyles($("#online .mini"), true);
     if (s.obots == null) s.obots = 2;
     this.seg($('#online [data-k="obots"]'), [[0, "No bots"], [2, "2 bots"], [4, "4 bots"]], s.obots, (v) => { s.obots = +v; g.persist(); });
+    this.seg($('#online [data-k="oteam"]'), [["none", "No team"], ["blue", "🔵 Blue"], ["red", "🔴 Red"]], s.oteam || "none", (v) => { s.oteam = v; g.persist(); });
     this.seg($('#online [data-k="npref"]'), [["auto", "Auto"], ["cf", "Cloudflare"], ["ws", "Nova server"], ["sb", "Supabase"]], s.netPref || "auto", (v) => { s.netPref = v; g.persist(); });
     this.onlineStatus("");
     const code = $("#online .code");
@@ -217,7 +221,7 @@ export class UI {
   toggleEmotes(on) {
     const el = $("#hud .emotes"); this.emotesOpen = on ?? !this.emotesOpen;
     if (this.emotesOpen && !el.childElementCount) {
-      el.innerHTML = EMOTES.map((e, i) => `<button data-emo="${i}"><kbd>${i + 1}</kbd>${e.name}</button>`).join("");
+      el.innerHTML = EMOTES.map((e, i) => `<button data-emo="${i}"><kbd>${i < 9 ? i + 1 : "·"}</kbd>${e.name}</button>`).join("");
       el.onclick = (ev) => { const b = ev.target.closest("[data-emo]"); if (!b || !this.g.player) return; this.g.player.emote(+b.dataset.emo); this.toggleEmotes(false); };
     }
     el.hidden = !this.emotesOpen;
@@ -325,7 +329,9 @@ export class UI {
     if ((this._sbT = (this._sbT || 0) - dt) <= 0) {
       this._sbT = 0.25;
       const list = [...g.fighters].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).slice(0, 8);
-      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span>${esc(f.name)}</span><span>${f.kills} / ${f.deaths}</span></div>`).join("");
+      const TC = { blue: "#3b8bff", red: "#ff3b4e" }, teams = g.modes.usesTeams();
+      const head = teams ? `<div class="goal" style="display:flex;gap:10px"><span style="color:${TC.blue}">BLUE ${g.modes.teamScore("blue")}</span><span style="color:${TC.red}">RED ${g.modes.teamScore("red")}</span></div>` : "";
+      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${esc(f.name)}</span><span>${f.kills} / ${f.deaths}</span></div>`).join("");
     }
     // name plates
     const seen = new Set();
@@ -333,7 +339,7 @@ export class UI {
       if (f === P) continue;
       seen.add(f);
       let pl = this.plates.get(f);
-      if (!pl) { pl = document.createElement("div"); pl.className = "plate"; pl.innerHTML = `<span></span><i><em></em></i>`; $(".plates", hud).appendChild(pl); this.plates.set(f, pl); pl.firstChild.textContent = f.name; pl.firstChild.style.color = f.S.color; }
+      if (!pl) { pl = document.createElement("div"); pl.className = "plate"; pl.innerHTML = `<span></span><i><em></em></i>`; $(".plates", hud).appendChild(pl); this.plates.set(f, pl); pl.firstChild.textContent = f.name; pl.firstChild.style.color = ({ blue: "#3b8bff", red: "#ff3b4e" })[f.team] || f.S.color; }
       const away = f.remote && (f.netAway || performance.now() / 1000 - (f.lastNet || f.addedAt || 0) > 3); // tabbed out or lagging
       if (away !== pl._away) { pl._away = away; pl.firstChild.textContent = f.name + (away ? " · AFK" : ""); pl.classList.toggle("afk", away); }
       const d = f.pos.distanceTo(cam.position);

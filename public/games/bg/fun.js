@@ -240,7 +240,7 @@ export class Fun {
     const g = this.g; if (g.state !== "play") return;
     if (killer && killer.isPlayer && !killer.remote) this.stat("kos", 1);
     if (!killer || !killer.isPlayer || killer.remote || f === killer) return;
-    const last = g.mode.goal && killer.kills >= g.mode.goal;
+    const last = g.mode.goal && (g.mode.teams ? g.modes.teamScore(killer.team) : killer.kills) >= g.mode.goal;
     if (this.finCd > 0 && !last) return;
     this.finCd = 5;
     const c = killer.S.color, hex = new THREE.Color(c).getHex(), p = f.chestV(V());
@@ -254,7 +254,7 @@ export class Fun {
   onEnd(winner) {
     const g = this.g, m = g.mode;
     if (m.raid && winner && !winner.boss) this.stat("raids", 1);
-    else if (!m.raid && !m.tourney && winner && winner.isPlayer) this.stat("wins", 1);
+    else if (!m.raid && !m.tourney && !m.survival && winner && (winner.isPlayer || (m.teams && g.player && winner.team === g.player.team))) this.stat("wins", 1);
   }
 
   // ================================================================ TOURNAMENT

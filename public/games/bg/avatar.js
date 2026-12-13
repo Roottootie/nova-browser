@@ -447,6 +447,13 @@ export const EMOTES = [
   { id: "laugh", name: "Laugh", dur: 2.6, pose: (t) => P({ tx: -0.3 + Math.sin(t * 22) * 0.05, hx: -0.35, lax: -0.75, laz: -0.35, rax: -0.75, raz: 0.35, bh: Math.abs(Math.sin(t * 22)) * 0.06 }) },
   { id: "sit",   name: "Sit",   dur: 6,   pose: (t) => P({ bh: -1.75, llx: -1.5, rlx: -1.5, lax: -0.35, rax: -0.35, laz: 0.25, raz: -0.25, tx: -0.08, hy: Math.sin(t * 0.7) * 0.25 }) },
   { id: "spin",  name: "Spin",  dur: 2.2, pose: (t) => P({ by: t * 13, laz: 1.5, raz: -1.5, bh: 0.15, llz: 0.15, rlz: -0.15, hx: -0.15 }) },
+  // victory poses (also in the emote menu)
+  { id: "champion",  name: "Champion",    dur: 4, pose: (t) => P({ rax: -2.95, lax: -2.95, raz: -0.35, laz: 0.35, hx: -0.3, tx: -0.12, bh: Math.abs(Math.sin(t * 4)) * 0.14, llz: 0.15, rlz: -0.15 }) },
+  { id: "salute",    name: "Salute",      dur: 4, pose: (t) => P({ rax: -2.25, raz: -1.25, laz: 0.08, lax: 0.05, tx: 0.03, hx: -0.05 }) },
+  { id: "crossarms", name: "Arms Crossed", dur: 4, pose: (t) => P({ rax: -1.4, lax: -1.4, raz: 0.95, laz: -0.95, hx: -0.12, hy: Math.sin(t * 0.9) * 0.25, llz: 0.14, rlz: -0.14 }) },
+  { id: "pointsky",  name: "Point Up",    dur: 4, pose: (t) => P({ rax: -3.05, raz: -0.15, lax: -0.25, laz: 0.4, hx: -0.45, tx: -0.14, bh: 0.05 }) },
+  { id: "kneel",     name: "Kneel",       dur: 4, pose: (t) => P({ bh: -0.95, llx: -1.55, rlx: 0.35, lax: -0.45, rax: -1.25, raz: 0.15, tx: 0.12, hx: 0.25 }) },
+  { id: "float",     name: "Levitate",    dur: 4, pose: (t) => P({ bh: 0.9 + Math.sin(t * 2) * 0.25, llx: -1.45, rlx: -1.45, llz: 0.55, rlz: -0.55, lax: -0.5, rax: -0.5, laz: 0.55, raz: -0.55, hx: -0.1 }) },
 ];
 
 export { ease, lerp };
