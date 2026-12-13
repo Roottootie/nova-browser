@@ -5,6 +5,7 @@ import { STYLES, ASCENSIONS, ASCENSIONS3, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
 const OUTER = 9000; // how far you can fly out past the map at low altitude
 import { SPACE_Y, MAX_ALT, BOUND_Y } from "./space.js";
+import { Ragdoll } from "./ragdoll.js";
 
 const V = () => new THREE.Vector3();
 const _a = V(), _b = V(), _c = V(), _d = V();
@@ -54,6 +55,8 @@ export class Fighter {
   dispose() { if (A3.detach) A3.detach(this); this.game.scene.remove(this.av.root); this.av.dispose(); const fx = this.game.fx; fx.dropTrail(this.trL); fx.dropTrail(this.trR); fx.dropTrail(this.trB); fx.dropShield(this.shield); }
 
   get chest() { return _d.copy(this.pos).setY(this.pos.y + 2.9); }
+  // ground height under a point, counting buildings, rubble and space ground (used by the ragdoll)
+  groundAt(x, z, y) { const g = this.game, w = g.world, D = g.destruct, S = g.space; let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y), S.cityGround(x, z, y)); return h; }
   chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + (this.boss ? 4 : 2.9)); }
   fwd(out = V()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   right(out = V()) { return out.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); }
@@ -953,6 +956,14 @@ export class Fighter {
     else if (this.flying && hs > 18 && !a) { const pitch = clamp(-this.vel.y / 60, -0.8, 0.8); r.rotation.set(pitch, this.yaw, 0, "YXZ"); }
     else { this._spin = 0; r.rotation.set(0, this.yaw, 0, "YXZ"); }
     av.update(dt, hs, this.vel.y);
+    // ragdoll KO: the body goes limp and the physics take over the pose
+    if (this.ko && this.game.save.ragdoll !== false && av.root.visible) {
+      if (!this.rag) { this.rag = new Ragdoll(this); this.rag.onThud = (v) => { const g = this.game; if (g.isNear(this.pos, 90)) { g.fx.burst({ pos: this.pos, n: 6, cell: "smoke", alpha: true, color: 0xa8a0c0, color2: 0x403850, speed: [2, 7], size: [1.5, 3], life: [0.3, 0.6], a0: 0.5 }); if (v > 45) g.sfx3("land", this.pos); } }; }
+      const g = this.game, onMoon = g.space && g.space.nearBody(this.pos), inSpace = this.pos.y > SPACE_Y && !onMoon;
+      const sdt = Math.min(dt, 1 / 20), n = sdt > 1 / 50 ? 2 : 1;
+      for (let i = 0; i < n; i++) this.rag.step(sdt / n, inSpace ? 0 : onMoon ? 26 : 70);
+      this.rag.pose(av);
+    } else if (this.rag) { this.rag = null; av.body.position.set(0, 0, 0); av.apply(); }
     // trails + shield
     const g = this.game, cam = g.camera.position, hide = this.invisible > 0;
     const atk = !!a && !["dash", "counterStance", "awaken", "whiff"].includes(a.name) && !hide;

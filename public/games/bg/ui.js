@@ -140,7 +140,7 @@ export class UI {
     const gfxSeg = () => this.seg($('#settings [data-k="gfx"]'), [["auto", "Auto"], ...Object.entries(GRAPHICS).map(([k, v]) => [k, v.label])], s.gfx, (v) => { s.gfx = v; gn.textContent = notes[v]; g.persist(); g.applyGraphics(); });
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
-    yn("shake"); yn("invY"); yn("fps"); yn("flash"); yn("cutscenes"); yn("killcam");
+    yn("shake"); yn("invY"); yn("fps"); yn("flash"); yn("cutscenes"); yn("killcam"); yn("ragdoll");
     this.seg($('#settings [data-k="weather"]'), [["auto", "Changes"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]], s.weather || "auto", (v) => { s.weather = v; g.persist(); });
     this.seg($('#settings [data-k="tod"]'), [["cycle", "Day/night cycle"], ["day", "Day"], ["sunset", "Sunset"], ["night", "Night"]], s.tod || "cycle", (v) => { s.tod = v; g.persist(); });
     const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K Earth and 1K Moon (about 2 MB). Fastest.", "4k": "4K Earth and 2K Moon (about 15 MB, ~150 MB of graphics memory).", "8k": "4K Earth with 8K clouds and 2K Moon (about 29 MB, ~290 MB of graphics memory). Strong graphics card needed." };
