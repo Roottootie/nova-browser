@@ -11,13 +11,14 @@ import { A3, rand, clamp } from "./combat.js";
 import { Brain } from "./ai.js";
 import { temp, kill } from "./asc3.js";
 import { stormStep } from "./stormfire.js";
+import { darkBarrier } from "./umbra.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOID = 0x9a6bff, VOID2 = 0xd9c8ff, PINK = 0xff6ad5, CYAN = 0x7af0ff, GOLD = 0xffd23b;
 const CLAIM_CD = 16, CLAIM_RANGE = 50, STRUGGLE = 2.6, MAX_ARMY = 4, CHOOSE_T = 10;
 const ELITE = { react: 0.07, block: 0.75, aggro: 0.97, moves: 1.0, dmg: 1.1, dash: 0.6 }; // better than Hard
-const E_INFO = { shadow: ["Void Claim", CLAIM_CD], speedster: ["Rewind", 14], brawler: ["Between Rounds", 22], deadeye: ["Revolver", 0], stormfire: ["Storm Step", 7] };
-const hasE = (P) => !!(P && (P.asc3 || P.style === "stormfire") && E_INFO[P.style]);
+const E_INFO = { shadow: ["Void Claim", CLAIM_CD], speedster: ["Rewind", 14], brawler: ["Between Rounds", 22], deadeye: ["Revolver", 0], stormfire: ["Storm Step", 7], umbra: ["Dark Barrier", 10] };
+const hasE = (P) => !!(P && (P.asc3 || P.style === "stormfire" || P.style === "umbra") && E_INFO[P.style]);
 const isEmperor = (f) => !!(f && f.asc3 && f.style === "shadow");
 const byKey = (g, k) => (k ? g.fighters.find((x) => x.key === k) : null);
 
@@ -40,6 +41,7 @@ A3.eAbility = (P) => {
   if (P.style === "speedster") return rewind(P);
   if (P.style === "brawler") return betweenRounds(P);
   if (P.style === "stormfire") return stormStep(P);
+  if (P.style === "umbra") return darkBarrier(P);
   return false;
 };
 

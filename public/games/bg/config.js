@@ -144,6 +144,16 @@ export const STYLES = {
       { id: "sf_clap", name: "Thunderclap", cd: 9, desc: "Leap up and slam down; lightning strikes all around you." },
     ],
     awaken: { name: "Overdrive", ult: "Supernova Storm", desc: "Fire-and-lightning moves. Ult: a storm cloud and a burning sun overhead; lightning hits everyone again and again, then the sun comes down." },
+  },  umbra: { // secret: only unlocked with its code
+    name: "Umbra", color: "#d0213f", glow: 0x8a0f2a, aura: 0xff4a6a, secret: true, tag: "Dark energy bends to your will.",
+    passive: "Dark Energy: every hit drains 10% of its damage back as health, and 1 in 5 hits fills them with Dread (blinded and slowed). Hits 20% harder and takes 15% less damage. E: Dark Barrier (a sphere of dark energy blocks every hit for 2.5s and throws attackers back).",
+    moves: [
+      { id: "um_orbs", name: "Dark Orbs", cd: 6, desc: "Five orbs of dark energy that hunt down whoever you're facing." },
+      { id: "um_grasp", name: "Grasping Dark", cd: 8, desc: "Tendrils burst out of the ground under them and drag them to you." },
+      { id: "um_spear", name: "Umbral Spear", cd: 8, desc: "Gather dark energy and hurl a spear straight through everyone in a line." },
+      { id: "um_pulse", name: "Night Pulse", cd: 9, desc: "Dark energy bursts out of you, knocking back and blinding everyone close." },
+    ],
+    awaken: { name: "Eclipse", ult: "Total Eclipse", desc: "Dark-energy moves. Ult: a black sun forms overhead, drags everyone up into it, then collapses in a huge blast." },
   },
 
 };
@@ -422,6 +432,8 @@ const TIER_MOVES = {
   },
   weaver: {
     aw0: [M("Web Volley", 7, "bolts", { n: 8, dmg: 3.5, r: 3, speed: 110, homing: 1, spread: 0.4, size: 0.8, color: 0xf6d8ff }), M("Tangle Line", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xe04dff }), M("Silk Cyclone", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xe04dff }), M("Swing Kick", 6, "dashline", { dist: 55, dmg: 12, color: 0xf6d8ff })],
+  },  umbra: {
+    aw0: [M("Void Cannon", 9, "beam", { len: 110, width: 4.5, dur: 1.2, dmg: 30, color: 0xd0213f }), M("Dark Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0x8a0f2a }), M("Shadow Chain", 8, "chain", { n: 6, dmg: 9, range: 55, color: 0xff4a6a }), M("Dread Rush", 7, "rush", { hits: 18, dmg: 1.5, fin: 14, fwd: 100, up: 30, range: 16, orbit: true, color: 0xd0213f })],
   },  stormfire: {
     aw0: [M("Plasma Cannon", 9, "beam", { len: 110, width: 4, dur: 1.3, dmg: 30, color: 0xffa020 }), M("Meteor Storm", 9, "rain", { n: 9, dmg: 9, r: 7, spread: 11, color: 0xff5a1a }), M("Thunder Chain", 8, "chain", { n: 7, dmg: 9, range: 60, color: 0xfff27a }), M("Inferno Rush", 7, "rush", { hits: 20, dmg: 1.4, fin: 14, fwd: 110, up: 30, range: 18, orbit: true, color: 0xff7a1a })],
   },

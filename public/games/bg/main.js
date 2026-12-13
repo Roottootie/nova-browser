@@ -17,6 +17,7 @@ import "./asc3.js"; // Ascension III: Liberty, Tachyon, Undisputed, Void Emperor
 import "./revolver.js"; // Liberty's revolver (press E)
 import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
 import "./stormfire.js"; // Stormfire: secret fire + lightning style
+import "./umbra.js"; // Umbra: secret dark-energy style
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
@@ -186,6 +187,7 @@ class Game {
       return { ok: true, msg: "Every Ascension (I and II) unlocked, plus the secret style! Pick a form on each card." };
     }
     if (c === "BEATDROP") { const had = (this.save.secrets || []).includes("music"); this.save.secrets = [...new Set([...(this.save.secrets || []), "music"])]; this.persist(); this.ui.musicLock(); return { ok: true, msg: had ? "The Song Maker is already unlocked. Find it in 🎵 Music on the menu." : "SECRET UNLOCKED: 🎵 Music & Song Maker! It's on the main menu and the pause menu." }; }
+    if (c === "DARKENERGY") { const had = (this.save.secrets || []).includes("umbra"); this.save.secrets = [...new Set([...(this.save.secrets || []), "umbra"])]; this.save.style = "umbra"; this.persist(); return { ok: true, msg: had ? "Umbra is already yours. Switched you to it." : "SECRET STYLE UNLOCKED: Umbra!" }; }
     if (c === "STORMFIRE") { const had = (this.save.secrets || []).includes("stormfire"); this.save.secrets = [...new Set([...(this.save.secrets || []), "stormfire"])]; this.save.style = "stormfire"; this.persist(); return { ok: true, msg: had ? "Stormfire is already yours. Switched you to it." : "SECRET STYLE UNLOCKED: Stormfire!" }; }
     for (const id of Object.keys(ASCENSIONS3)) if (c === ASCENSIONS3[id].code) { // each secret form has its own code
       const st = this.ascState(id), A = ASCENSIONS3[id]; const had = st.done3;
@@ -335,7 +337,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); this.killcam.clear(); this.modes.labClose();
+    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); this.killcam.clear(); this.modes.labClose();
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -691,7 +693,7 @@ class Game {
 
   onKO(f, killer) {
     this.fun.onKO(f, killer); // finishers + stats
-    if (f.isPlayer && killer && killer !== f && this.mode.respawn && !f.noRespawn && !this.mode.training) setTimeout(() => { if (this.state === "play" && f.ko) this.killcam.start(killer, f); }, 700); // kill cam
+    if (f.isPlayer && killer && killer !== f && this.mode.respawn && !f.noRespawn && !this.mode.training) setTimeout(() => { if (this.state === "play" && f.ko && !this.extras.cut) this.killcam.start(killer, f); }, 700); // kill cam (not over the final-KO slow-mo)
     const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
     if (this.state === "play") this.ui.feed(killer ? `${nm(killer)} KO'd ${nm(f)}` : `${nm(f)} fell`);
     if (killer && killer.isPlayer && this.state === "play") {
@@ -702,9 +704,24 @@ class Game {
       if (f._shotBy === killer && this.time - (f._shotAt || -9) < 1.5) this.ascProgress("snipeko", 1, "deadeye");
     }
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
-    if (this.mode.goal && killer && (this.mode.teams ? this.modes.teamScore(killer.team) : killer.kills) >= this.mode.goal && this.state === "play") setTimeout(() => this.endMatch(killer), 1200);
-    if (this.mode.raid && f.boss && this.state === "play") { this.extras.bossDown(f); this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2200); }
+    if (this.mode.goal && killer && (this.mode.teams ? this.modes.teamScore(killer.team) : killer.kills) >= this.mode.goal && this.state === "play") { const slow = !!this.extras.cut || this.finalKO(f, killer); setTimeout(() => this.endMatch(killer), slow ? 2700 : 1200); } // your own winning hit gets the "GAME!" finisher (fun.js)
+    if (this.mode.raid && f.boss && this.state === "play") { this.finalKO(f, this.player); this.extras.bossDown(f); this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2600); }
     if (killer && killer.bot && !killer.boss && !killer.remote && this.state === "play" && Math.random() < 0.3) setTimeout(() => { if (!killer.ko && killer.canAct() && !killer.nearestEnemy(14)) killer.emote((Math.random() * 6) | 0); }, 700);
+  }
+  // the match-winning hit: slow motion, the camera circles the ragdoll as it flies (offline; online it's just the camera)
+  finalKO(f, killer) {
+    if (this.extras.cut || this.save.cutscenes === false) return false;
+    const g = this, a0 = Math.atan2(g.camera.position.x - f.pos.x, g.camera.position.z - f.pos.z), c = new THREE.Vector3();
+    this.fx.flash = Math.max(this.fx.flash, 0.35); this.fx.flashColor = "#ffffff"; this.sfx.play("boom");
+    this.extras.play({ dur: 2.3, slow: 0.22, keepOnKo: true, force: true, color: killer ? killer.S.color : "#fff", title: "GAME!", sub: killer ? (killer.isPlayer ? "You" : killer.name) + " → " + f.name : "",
+      cam: (k, pos, look) => {
+        if (f.rag) f.rag.centroid(c); else c.copy(f.pos).setY(f.pos.y + 2);
+        const an = a0 + 0.35 + k * 1.3, r = 8 + k * 3;
+        pos.set(c.x + Math.sin(an) * r, c.y + 2.5 + k * 2, c.z + Math.cos(an) * r);
+        const gy = g.world.height(pos.x, pos.z) + 1.5; if (pos.y < gy) pos.y = gy;
+        look.copy(c);
+      } });
+    return true;
   }
   onAwaken(f) { this.extras.onAwaken(f); this.onAwaken2(f); }
   onAwaken2(f) { if (this.state === "play" && !f.isPlayer && this.isNear(f.pos, 120)) this.ui.feed(`<b style="color:${f.S.color}">${f.name.replace(/[<>&]/g, "")}</b> awakened: ${f.S.awaken.name}`); }
@@ -982,7 +999,7 @@ class Game {
       this.separate();
       this.destruct.update(gdt);
       for (let i = this.projectiles.length - 1; i >= 0; i--) if (this.projectiles[i](gdt) === false) this.projectiles.splice(i, 1);
-      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt); A3.armyTick(this, gdt); A3.sfTick(this, gdt);
+      this.extras.update(gdt); A3.tick(this, gdt); A3.revTick(this, gdt); A3.armyTick(this, gdt); A3.sfTick(this, gdt); A3.umTick(this, gdt);
       if (this.player && this.player.invisible > 0 && Math.random() < dt * 10) this.fx.ghost(this.player.av, 0x6a4bbf, 0.12); // you can see your own faint outline
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);

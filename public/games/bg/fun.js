@@ -149,6 +149,7 @@ export const TITLES = [
   { id: "photographer", name: "Photographer", b: "📷", req: "Take a photo in Photo mode", test: (s) => s.photos >= 1 },
   { id: "emperor", name: "Void Emperor", b: "🌌", req: "Secret", test: (s, g) => !!(g.save.asc && g.save.asc.shadow && g.save.asc.shadow.done3), secret: true },
   { id: "stormbringer", name: "Stormbringer", b: "⛈️", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("stormfire"), secret: true },
+  { id: "umbral", name: "Umbral", b: "🌑", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("umbra"), secret: true },
   { id: "maestro", name: "Maestro", b: "🎵", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("music"), secret: true },
 ];
 export const TITLE_IDS = TITLES.map((t) => t.id);
@@ -281,7 +282,7 @@ export class Fun {
     g.fx.flip("explosion2", p, { size: 16, tint: hex }); g.fx.burst({ pos: p, n: 40, cell: "star", color: 0xffffff, color2: hex, radius: 1.5, speed: [10, 30], size: [2, 0.3], life: [0.4, 0.9], bright: 2.6 });
     if (!f.remote) { const a = new THREE.Vector3().subVectors(f.pos, killer.pos).setY(0).normalize(); f.vel.set(a.x * 45, 55, a.z * 45); }
     const title = last ? "GAME!" : FINISH[killer.style] || "K.O.!";
-    if (g.extras) g.extras.play({ f, dur: last ? 1.9 : 1.25, slow: last ? 0.15 : 0.22, keepOnKo: true, title, sub: `${killer.name} → ${f.name}`, color: c, cam: g.extras.orbit(f, 0.6, -0.6, 13, 9, 3, 1.5), fov: 50 });
+    if (g.extras) g.extras.play({ f, dur: last ? 2.4 : 1.25, slow: last ? 0.15 : 0.22, keepOnKo: true, title, sub: `${killer.name} → ${f.name}`, color: c, cam: g.extras.orbit(f, 0.6, -0.6, 13, 9, 3, 1.5), fov: 50 });
   }
   onEnd(winner) {
     const g = this.g, m = g.mode;
