@@ -150,6 +150,7 @@ export const TITLES = [
   { id: "emperor", name: "Void Emperor", b: "🌌", req: "Secret", test: (s, g) => !!(g.save.asc && g.save.asc.shadow && g.save.asc.shadow.done3), secret: true },
   { id: "stormbringer", name: "Stormbringer", b: "⛈️", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("stormfire"), secret: true },
   { id: "umbral", name: "Umbral", b: "🌑", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("umbra"), secret: true },
+  { id: "sovereign", name: "Sovereign", b: "🌘", req: "Secret", test: (s, g) => !!(g.save.asc && g.save.asc.umbra && g.save.asc.umbra.done3), secret: true },
   { id: "maestro", name: "Maestro", b: "🎵", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("music"), secret: true },
 ];
 export const TITLE_IDS = TITLES.map((t) => t.id);

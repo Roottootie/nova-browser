@@ -374,6 +374,17 @@ export const ASCENSIONS3 = {
     ],
     awaken: { name: "Galactic Night", ult: "Big Crunch", desc: "New awakened moves. Ult: Abyssal Night, stars rain down from a galaxy overhead, then it collapses on everyone." },
   },
+  umbra: { // Umbra has no Ascension I/II: this form comes straight from its code
+    name: "Dread Sovereign", color: "#ff1f4b", glow: 0xb3002a, aura: 0xff1f4b, tag: "The dark answers to one ruler.", code: "DREADSOVEREIGN",
+    passive: "Everything Umbra has, plus: you can fly (double jump), 20% life drain, Dread on 1 in 3 hits, an aura that drains everyone within 9 studs, much harder hits and 40% less damage taken. E: Dark Barrier lasts 3.5s, recharges in 7s and hits back twice as hard.",
+    moves: [
+      { id: "us_orbs", name: "Abyss Orbs", cd: 5, desc: "Nine big orbs of dark energy that hunt down your enemies." },
+      { id: "us_hands", name: "Hands of the Abyss", cd: 8, desc: "Tendrils grab up to four people at once and drag them all to you." },
+      { id: "us_spears", name: "Sovereign Spears", cd: 7, desc: "Three spears of dark energy in a fan, straight through everyone." },
+      { id: "us_domain", name: "Dark Dominion", cd: 11, desc: "A dome of dark energy: everyone inside is slowed and drained, and you heal." },
+    ],
+    awaken: { name: "Endless Eclipse", ult: "Endless Night", desc: "New awakened moves. Ult: a black sun twice the size drags everyone in from across the map, then collapses in a massive blast." },
+  },
 };
 
 // moves are built from a small set of attack types (see tiers.js); each entry: [name, cooldown, type, params]
@@ -433,6 +444,7 @@ const TIER_MOVES = {
   weaver: {
     aw0: [M("Web Volley", 7, "bolts", { n: 8, dmg: 3.5, r: 3, speed: 110, homing: 1, spread: 0.4, size: 0.8, color: 0xf6d8ff }), M("Tangle Line", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xe04dff }), M("Silk Cyclone", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xe04dff }), M("Swing Kick", 6, "dashline", { dist: 55, dmg: 12, color: 0xf6d8ff })],
   },  umbra: {
+    aw3: [M("Abyss Cannon", 8, "beam", { len: 140, width: 6, dur: 1.5, dmg: 40, color: 0xff1f4b }), M("Eclipse Rain", 8, "rain", { n: 14, dmg: 10, r: 8, spread: 14, color: 0xb3002a }), M("Sovereign Chain", 7, "chain", { n: 9, dmg: 12, range: 70, color: 0xff4a6a }), M("Dread Onslaught", 6, "rush", { hits: 24, dmg: 1.7, fin: 18, fwd: 130, up: 35, range: 20, orbit: true, color: 0xff1f4b })],
     aw0: [M("Void Cannon", 9, "beam", { len: 110, width: 4.5, dur: 1.2, dmg: 30, color: 0xd0213f }), M("Dark Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0x8a0f2a }), M("Shadow Chain", 8, "chain", { n: 6, dmg: 9, range: 55, color: 0xff4a6a }), M("Dread Rush", 7, "rush", { hits: 18, dmg: 1.5, fin: 14, fwd: 100, up: 30, range: 16, orbit: true, color: 0xd0213f })],
   },  stormfire: {
     aw0: [M("Plasma Cannon", 9, "beam", { len: 110, width: 4, dur: 1.3, dmg: 30, color: 0xffa020 }), M("Meteor Storm", 9, "rain", { n: 9, dmg: 9, r: 7, spread: 11, color: 0xff5a1a }), M("Thunder Chain", 8, "chain", { n: 7, dmg: 9, range: 60, color: 0xfff27a }), M("Inferno Rush", 7, "rush", { hits: 20, dmg: 1.4, fin: 14, fwd: 110, up: 30, range: 18, orbit: true, color: 0xff7a1a })],

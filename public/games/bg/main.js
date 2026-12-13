@@ -133,7 +133,7 @@ class Game {
   }
   // which form a style is played in: 0 base, 1 Ascension I, 2 Ascension II
   ascOn(style) {
-    if (!ASCENSIONS[style]) return 0;
+    if (!ASCENSIONS[style]) { const st = ASCENSIONS3[style] && this.ascState(style); return st && st.done3 && (st.sel ?? 3) === 3 ? 3 : 0; } // Umbra: base or its code-only form
     const st = this.ascState(style); let sel = st.sel ?? (st.on ? 1 : 0);
     if (sel === 3) return st.done3 && ASCENSIONS3[style] ? 3 : (st.done2 ? 2 : st.done ? 1 : 0); // Ascension III comes from a code only
     if (sel >= 2 && !st.done2) sel = 1;
@@ -191,8 +191,10 @@ class Game {
     if (c === "STORMFIRE") { const had = (this.save.secrets || []).includes("stormfire"); this.save.secrets = [...new Set([...(this.save.secrets || []), "stormfire"])]; this.save.style = "stormfire"; this.persist(); return { ok: true, msg: had ? "Stormfire is already yours. Switched you to it." : "SECRET STYLE UNLOCKED: Stormfire!" }; }
     for (const id of Object.keys(ASCENSIONS3)) if (c === ASCENSIONS3[id].code) { // each secret form has its own code
       const st = this.ascState(id), A = ASCENSIONS3[id]; const had = st.done3;
-      st.done3 = true; st.sel = 3; st.on = true; this.save.style = id; this.persist();
-      return { ok: true, msg: had ? `${A.name} is already yours. Switched you to it.` : `ASCENSION III UNLOCKED: ${A.name}! It's now your ${STYLES[id].name} form.` };
+      st.done3 = true; st.sel = 3; st.on = true; this.save.style = id;
+      if (STYLES[id].secret) this.save.secrets = [...new Set([...(this.save.secrets || []), id])]; // the code unlocks the secret style too
+      this.persist();
+      return { ok: true, msg: had ? `${A.name} is already yours. Switched you to it.` : `${ASCENSIONS[id] ? "ASCENSION III" : "ASCENSION"} UNLOCKED: ${A.name}! It's now your ${STYLES[id].name} form.` };
     }
     if (c === "RELOCK") {
       this.save.asc = {}; this.persist();

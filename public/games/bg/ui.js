@@ -78,7 +78,11 @@ export class UI {
             + (!st.done2 && st.done ? `<div class="a2"><div class="ah"><span>🔒 Ascension II: <b style="color:${A2.color}">${esc(A2.name)}</b></span></div><p>${esc(A2.tag)}</p>${tasks(A2.task, st.p2, A2.color, "Do these while playing as " + esc(A.name) + ".")}</div>` : "") + `</div>`;
         }
       }
-      const formTag = lvl === 3 ? "Ascension III" : lvl === 2 ? "Ascension II" : lvl === 1 ? "Ascended" : "";
+      if (!A && A3f && st.done3 && !mini) { // a style whose only Ascension comes from a code (Umbra)
+        const forms = [[0, "Base"], [3, "✦ " + A3f.name]].map(([v, n]) => `<span class="fm ${lvl === v ? "on" : ""} ${v === 3 ? "a3" : ""}" role="button" data-form="${id}:${v}" ${v === 3 ? `style="--a3:${A3f.color}"` : ""}>${esc(n)}</span>`).join("");
+        asc = `<div class="asc" style="--ac:${A3f.color}"><div class="ah"><span>★ Form</span></div><div class="forms">${forms}</div></div>`;
+      }
+      const formTag = !A && lvl === 3 ? "Ascension" : lvl === 3 ? "Ascension III" : lvl === 2 ? "Ascension II" : lvl === 1 ? "Ascended" : "";
       return `<button class="scard ${g.save.style === id ? "sel" : ""} ${lvl ? "ascended" : ""}" data-style="${id}" style="--c:${s.color}">
         <h3>${esc(s.name)}${lvl ? ` <small>${esc(STYLES[id].name)} · ${formTag}</small>` : ""}</h3><p>${esc(s.tag)}</p>
         ${mini ? "" : `<ol>${s.moves.map((m, i) => `<li><b>${i + 1}</b>${esc(m.name)}<span>${esc(m.desc)}</span></li>`).join("")}</ol>

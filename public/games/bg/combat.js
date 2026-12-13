@@ -68,7 +68,7 @@ export class Fighter {
     let m = 1;
     if (this.awakened) m *= 1.3;
     if (this.asc) m *= this.asc === 2 ? 1.35 : 1.15;
-    if (this.asc3) m *= this.style === "shadow" ? 1.5 : 1.3; // Ascension III (Void Emperor strongest)
+    if (this.asc3) m *= this.style === "shadow" ? 1.5 : this.style === "umbra" ? 1.25 : 1.3; // Ascension III (Void Emperor strongest; Dread Sovereign matches it with Umbra's own +20%)
     if (this.asc3 && this.style === "brawler") m *= 1 + Math.min(0.5, this.combo * 0.025); // Undisputed: combos build power
     if (this.blindT > 0) m *= 0.7; // blinded by the void: you swing at shadows
     if (this.cornerT > 0) m *= 1.25; // Undisputed: Between Rounds
@@ -176,7 +176,7 @@ export class Fighter {
     // movement
     const locked = this.action && this.action.lockMove;
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
-      const sov = (this.asc && this.style === "powerhouse") || (this.asc3 && this.style === "shadow"); // Void Emperor flies like Overlord
+      const sov = (this.asc && this.style === "powerhouse") || (this.asc3 && (this.style === "shadow" || this.style === "umbra")); // Void Emperor flies like Overlord
       let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 400 : 320) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
@@ -549,7 +549,7 @@ export class Fighter {
     if (this.style === "tectonic") dmg *= Math.min(this.awakened ? 0.65 : 1, this.grounded ? (this.asc === 2 ? 0.6 : this.asc ? 0.75 : 0.85) : 1); // Bedrock / Mountain Heart
     if (this.style === "deadeye" && this.asc === 2 && src && src.pos.distanceTo(this.pos) > 30) dmg *= 0.7; // Bullseye: hard to hit from far away
     if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
-    if (this.asc3) dmg *= this.style === "shadow" ? 0.6 : 0.75;
+    if (this.asc3) dmg *= this.style === "shadow" ? 0.6 : this.style === "umbra" ? 0.7 : 0.75; // (Umbra already takes 15% less: 0.85 x 0.7 = Void Emperor's 0.6)
     if (this.style === "stormfire" || this.style === "umbra") dmg *= 0.85;
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
@@ -774,7 +774,7 @@ export class Fighter {
 
   lifesteal(dmg) { if (this.style === "berserker" && (this.awakened || this.asc)) this.hp = Math.min(this.maxHp, this.hp + dmg * (this.asc === 2 ? (this.awakened ? 0.4 : 0.25) : this.asc ? (this.awakened ? 0.35 : 0.15) : 0.3)); }
   awakenRate() { return this.asc === 2 && this.style === "brawler" ? (this.asc3 ? 3 : 2) : 1; }
-  canFly() { return this.style === "powerhouse" || (this.asc3 && this.style === "shadow"); } // Legend fills Awakening twice as fast
+  canFly() { return this.style === "powerhouse" || (this.asc3 && (this.style === "shadow" || this.style === "umbra")); } // Legend fills Awakening twice as fast
   // the four moves you have right now: awakening swaps in a different set
   moveSet() {
     if (this.rev && this.S.revolver) return this.awakened ? this.S.revolver.awake : this.S.revolver.moves; // Liberty's revolver (press E)
