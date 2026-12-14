@@ -266,6 +266,50 @@ export const STYLES = {
     ],
     awaken: { name: "Frozen Crown", ult: "Ice Age", desc: "Ice moves. Ult: the whole area freezes solid, then shatters." },
   },
+  ink: {
+    name: "Inkblade", color: "#ff3b4e", glow: 0x3a3060, aura: 0xffd0d6, tag: "Every cut leaves a mark.",
+    passive: "Ink Marks: every hit marks them with ink. The 5th mark bursts for bonus damage.",
+    moves: [
+      { id: "ik_stroke", name: "Brush Stroke", cd: 7, desc: "One long, fast slash that paints a line of ink through them." },
+      { id: "ik_splash", name: "Ink Splash", cd: 8, desc: "Fling a wave of ink that blinds everyone in front of you." },
+      { id: "ik_seal", name: "Ink Seal", cd: 9, desc: "Paint a seal under them. A moment later it binds them in place." },
+      { id: "ik_dragon", name: "Ink Dragon", cd: 9, desc: "A serpent of ink chases them down." },
+    ],
+    awaken: { name: "Living Scroll", ult: "Masterpiece", desc: "Ink moves. Ult: giant brush strokes cut through everyone nearby, then a seal stamps them." },
+  },
+  comet: {
+    name: "Comet Knight", color: "#7ab8ff", glow: 0x2a5cff, aura: 0xd8ecff, tag: "Hit like a falling star.",
+    passive: "Momentum: the faster you're moving, the harder you hit (up to +25%).",
+    moves: [
+      { id: "ck_dive", name: "Comet Dive", cd: 8, desc: "Leap up and crash down on them like a falling star." },
+      { id: "ck_lance", name: "Starlance Charge", cd: 7, desc: "Charge forward behind a lance of light." },
+      { id: "ck_orbit", name: "Orbiting Stars", cd: 11, desc: "Three stars circle you for 5s and hit anyone who gets close." },
+      { id: "ck_tail", name: "Comet Tail", cd: 8, desc: "Dash and leave a trail of starfire that burns anyone standing in it." },
+    ],
+    awaken: { name: "Starborn", ult: "Falling Star", desc: "Star moves. Ult: rise into the sky, rain stars on them, then crash down as a giant comet." },
+  },
+  sand: {
+    name: "Sandstorm", color: "#e8b860", glow: 0xb07a28, aura: 0xfff0c8, tag: "You can't hit what you can't see.",
+    passive: "Sandveil: while you keep moving, hits only do 75% damage to you.",
+    moves: [
+      { id: "ss_blast", name: "Sand Blast", cd: 7, desc: "A cone of sand that blinds and pushes them back." },
+      { id: "ss_quick", name: "Quicksand", cd: 10, desc: "A pit of sand under them that slows them and drags them in." },
+      { id: "ss_devil", name: "Dust Devil", cd: 9, desc: "A spinning tornado of sand drifts toward them, pulling them in." },
+      { id: "ss_tomb", name: "Sand Tomb", cd: 9, desc: "Sand wraps around them, holds them, then bursts." },
+    ],
+    awaken: { name: "Desert King", ult: "Desert Storm", desc: "Sand moves. Ult: a huge sandstorm swallows the area, then pillars of sand erupt under everyone." },
+  },
+  plasma: {
+    name: "Plasma Ninja", color: "#c86bff", glow: 0x7a1fff, aura: 0xf0d8ff, tag: "Already behind you.",
+    passive: "Afterimage: using a move makes you 20% faster for 1.5 seconds.",
+    moves: [
+      { id: "pn_star", name: "Plasma Stars", cd: 5, desc: "Throw three glowing throwing stars." },
+      { id: "pn_blink", name: "Blink Strike", cd: 8, desc: "Teleport behind them and cut." },
+      { id: "pn_blade", name: "Plasma Katana", cd: 6, desc: "A fast three-cut combo." },
+      { id: "pn_clone", name: "Plasma Clones", cd: 10, desc: "Clones of you rush out and hit everyone nearby." },
+    ],
+    awaken: { name: "Phantom Edge", ult: "Thousand Cuts", desc: "Ninja moves. Ult: flash between every enemy nearby, cutting them over and over." },
+  },
   stormfire: { // secret: only unlocked with its code
     name: "Stormfire", color: "#ff7a1a", glow: 0xff6a10, aura: 0xfff27a, secret: true, tag: "Fire in one hand, lightning in the other.",
     passive: "Stormfire: 1 in 4 hits sets them on fire (burns for 3s), 1 in 5 arcs lightning into someone nearby. Hits 20% harder and takes 15% less damage. E: Storm Step (blink forward in a flash of lightning, leaving fire behind).",
@@ -599,6 +643,14 @@ const TIER_MOVES = {
     aw0: [M("Sub Woofer", 9, "nova", { r: 18, dmg: 14, charge: 0.3, crater: 0, up: 26, color: 0xd6ff3b }), M("Note Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0xff4ad6 }), M("Feedback Loop", 8, "chain", { n: 6, dmg: 7, range: 42, color: 0xd6ff3b }), M("Drum Roll", 7, "rush", { hits: 16, dmg: 1.3, fin: 10, fwd: 60, up: 22, range: 14, color: 0x8acc00 })],
   },  glacier: {
     aw0: [M("Blizzard Beam", 9, "beam", { len: 80, width: 3.6, dur: 1.1, dmg: 19, color: 0x9fe8ff }), M("Hailstorm", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0xe0f8ff }), M("Ice Pillars", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0x9fe8ff }), M("Frost Chain", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0x3aa8e0 })],
+  },  ink: {
+    aw0: [M("Calligraphy Beam", 9, "beam", { len: 80, width: 3.4, dur: 1.1, dmg: 20, color: 0xff3b4e }), M("Ink Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0x3a3060 }), M("Brush Chain", 8, "chain", { n: 6, dmg: 8, range: 45, color: 0xff3b4e }), M("Thousand Strokes", 7, "rush", { hits: 16, dmg: 1.4, fin: 11, fwd: 70, up: 24, range: 14, color: 0x3a3060 })],
+  },  comet: {
+    aw0: [M("Starbeam", 9, "beam", { len: 90, width: 3.4, dur: 1.1, dmg: 20, color: 0x7ab8ff }), M("Meteor Shower", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0xfff3b0 }), M("Constellation", 8, "chain", { n: 6, dmg: 8, range: 45, color: 0x7ab8ff }), M("Comet Rush", 7, "rush", { hits: 14, dmg: 1.5, fin: 12, fwd: 80, up: 26, range: 14, color: 0x2a5cff })],
+  },  sand: {
+    aw0: [M("Sand Burst", 9, "nova", { r: 18, dmg: 14, charge: 0.35, crater: 0, up: 26, color: 0xe8b860 }), M("Sand Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0xd8b88a }), M("Dune Fissure", 10, "fissure", { n: 9, dmg: 11, size: 8, color: 0xe8b860 }), M("Sand Pillars", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0xb07a28 })],
+  },  plasma: {
+    aw0: [M("Plasma Beam", 9, "beam", { len: 85, width: 3, dur: 1, dmg: 20, color: 0xc86bff }), M("Star Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0x5ef0ff }), M("Phantom Line", 7, "dashline", { dist: 45, dmg: 16, color: 0xc86bff }), M("Blade Rush", 7, "rush", { hits: 16, dmg: 1.4, fin: 11, fwd: 70, up: 24, range: 14, orbit: true, color: 0x7a1fff })],
   },  umbra: {
     aw3: [M("Abyss Cannon", 8, "beam", { len: 140, width: 6, dur: 1.5, dmg: 40, color: 0xff1f4b }), M("Eclipse Rain", 8, "rain", { n: 14, dmg: 10, r: 8, spread: 14, color: 0xb3002a }), M("Sovereign Chain", 7, "chain", { n: 9, dmg: 12, range: 70, color: 0xff4a6a }), M("Dread Onslaught", 6, "rush", { hits: 24, dmg: 1.7, fin: 18, fwd: 130, up: 35, range: 20, orbit: true, color: 0xff1f4b })],
     aw0: [M("Void Cannon", 9, "beam", { len: 110, width: 4.5, dur: 1.2, dmg: 30, color: 0xd0213f }), M("Dark Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0x8a0f2a }), M("Shadow Chain", 8, "chain", { n: 6, dmg: 9, range: 55, color: 0xff4a6a }), M("Dread Rush", 7, "rush", { hits: 18, dmg: 1.5, fin: 14, fwd: 100, up: 30, range: 16, orbit: true, color: 0xd0213f })],
