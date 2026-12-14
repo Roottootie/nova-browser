@@ -222,6 +222,50 @@ export const STYLES = {
     ],
     awaken: { name: "Spectrum", ult: "Supernova Prism", desc: "Light moves. Ult: rise inside a giant crystal while six rainbow lasers sweep all around." },
   },
+  thief: {
+    name: "Phantom Thief", color: "#4ff0c8", glow: 0x18b890, aura: 0xa8ffe8, tag: "What's yours is mine.",
+    passive: "Sticky Fingers: every hit steals a little of their Awakening bar and adds it to yours.",
+    moves: [
+      { id: "th_steal", name: "Steal", cd: 7, desc: "Swipe one of their moves. Press again within 10s to use it." },
+      { id: "th_smoke", name: "Smoke Bomb", cd: 9, desc: "Blind everyone close and slip away unseen." },
+      { id: "th_decoy", name: "Decoy", cd: 8, desc: "Leave a fake you that explodes while you dash ahead." },
+      { id: "th_pick", name: "Pickpocket Dash", cd: 7, desc: "Dash through them, stealing a chunk of their Awakening." },
+    ],
+    awaken: { name: "Master Thief", ult: "Grand Heist", desc: "Thief moves. Ult: steal the nearest enemy's ultimate and use it on them." },
+  },
+  beast: {
+    name: "Beastmaster", color: "#ffae42", glow: 0xd47a00, aura: 0xffe0a0, tag: "You never fight alone.",
+    passive: "Pack Leader: a spirit wolf runs with you and bites whoever you're fighting every few seconds.",
+    moves: [
+      { id: "bm_wolves", name: "Wolf Pack", cd: 7, desc: "Three spirit wolves sprint out and bite the first enemy they reach." },
+      { id: "bm_hawk", name: "Hawk Dive", cd: 7, desc: "A hawk dives out of the sky onto them, blinding them." },
+      { id: "bm_bear", name: "Bear Slam", cd: 9, desc: "A giant spirit bear rears up behind you and slams the ground." },
+      { id: "bm_snake", name: "Snake Bind", cd: 9, desc: "A spirit snake coils around them, roots them and poisons them." },
+    ],
+    awaken: { name: "Call of the Wild", ult: "Stampede", desc: "Beast moves. Ult: a herd of spirit wolves, bears and stags charges across the arena." },
+  },
+  sound: {
+    name: "Soundwave", color: "#d6ff3b", glow: 0x8acc00, aura: 0xf2ffb0, tag: "Hit them on the beat.",
+    passive: "Rhythm: hits that land on the beat deal 30% more. The beat pulses at your feet, and it follows your battle song if it's one you made in the Song Maker.",
+    moves: [
+      { id: "sw_drop", name: "Bass Drop", cd: 8, desc: "Hop up and slam down a wall of bass." },
+      { id: "sw_echo", name: "Echo Pulse", cd: 6, desc: "A ring of sound flies out and comes back, hitting on both passes." },
+      { id: "sw_scream", name: "Sonic Scream", cd: 9, desc: "A cone of sound that blasts everyone in front of you away." },
+      { id: "sw_combo", name: "Rhythm Combo", cd: 7, desc: "Four hits that land right on the beat (so they all get the bonus)." },
+    ],
+    awaken: { name: "Headliner", ult: "Encore", desc: "Sound moves. Ult: giant speakers rise behind you and the whole arena shakes to the beat." },
+  },
+  glacier: {
+    name: "Glacier Knight", color: "#9fe8ff", glow: 0x3aa8e0, aura: 0xe0f8ff, tag: "A wall of ice that hits back.",
+    passive: "Permafrost Plate: takes 10% less damage. Anyone who hits your block gets chilled.",
+    moves: [
+      { id: "gk_bash", name: "Ice Shield Bash", cd: 7, desc: "Charge behind a shield of ice and smash through their guard." },
+      { id: "gk_lance", name: "Frozen Lance", cd: 8, desc: "Hurl a lance of ice straight through them, chilling them." },
+      { id: "gk_avalanche", name: "Avalanche", cd: 9, desc: "A line of ice spikes bursts out of the ground." },
+      { id: "gk_fortress", name: "Crystal Fortress", cd: 13, desc: "A ring of ice walls: inside, you take 60% less damage and slowly heal." },
+    ],
+    awaken: { name: "Frozen Crown", ult: "Ice Age", desc: "Ice moves. Ult: the whole area freezes solid, then shatters." },
+  },
   stormfire: { // secret: only unlocked with its code
     name: "Stormfire", color: "#ff7a1a", glow: 0xff6a10, aura: 0xfff27a, secret: true, tag: "Fire in one hand, lightning in the other.",
     passive: "Stormfire: 1 in 4 hits sets them on fire (burns for 3s), 1 in 5 arcs lightning into someone nearby. Hits 20% harder and takes 15% less damage. E: Storm Step (blink forward in a flash of lightning, leaving fire behind).",
@@ -547,6 +591,14 @@ const TIER_MOVES = {
     aw0: [M("Magma Beam", 9, "beam", { len: 70, width: 4, dur: 1.1, dmg: 21, color: 0xff5a1f }), M("Ash Rain", 9, "rain", { n: 9, dmg: 9, r: 8, spread: 12, color: 0xd42a00 }), M("Fissure Line", 10, "fissure", { n: 10, dmg: 12, size: 9, color: 0xff5a1f }), M("Lava Pillars", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0xffa060 })],
   },  prism: {
     aw0: [M("Spectrum Beam", 9, "beam", { len: 90, width: 3, dur: 1, dmg: 20, color: 0xc8f6ff }), M("Shard Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0x7ad8ff }), M("Crystal Pillars", 9, "pillar", { n: 3, dmg: 14, r: 6, color: 0xffffff }), M("Light Chain", 8, "chain", { n: 6, dmg: 7, range: 45, color: 0xc8f6ff })],
+  },  thief: {
+    aw0: [M("Shadow Heist", 10, "clones", { n: 5, dmg: 7, color: 0x4ff0c8 }), M("Coin Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0xffd23b }), M("Thief's Chain", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0x4ff0c8 }), M("Vanishing Rush", 7, "rush", { hits: 14, dmg: 1.4, fin: 10, fwd: 60, up: 20, range: 14, orbit: true, color: 0x18b890 })],
+  },  beast: {
+    aw0: [M("Spirit Howl", 9, "nova", { r: 18, dmg: 13, charge: 0.35, crater: 0, up: 28, color: 0xffae42 }), M("Feather Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0xffe0a0 }), M("Pack Hunt", 10, "clones", { n: 5, dmg: 7, color: 0xffae42 }), M("Stampede Rush", 7, "rush", { hits: 14, dmg: 1.4, fin: 11, fwd: 70, up: 24, range: 14, color: 0xd47a00 })],
+  },  sound: {
+    aw0: [M("Sub Woofer", 9, "nova", { r: 18, dmg: 14, charge: 0.3, crater: 0, up: 26, color: 0xd6ff3b }), M("Note Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0xff4ad6 }), M("Feedback Loop", 8, "chain", { n: 6, dmg: 7, range: 42, color: 0xd6ff3b }), M("Drum Roll", 7, "rush", { hits: 16, dmg: 1.3, fin: 10, fwd: 60, up: 22, range: 14, color: 0x8acc00 })],
+  },  glacier: {
+    aw0: [M("Blizzard Beam", 9, "beam", { len: 80, width: 3.6, dur: 1.1, dmg: 19, color: 0x9fe8ff }), M("Hailstorm", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0xe0f8ff }), M("Ice Pillars", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0x9fe8ff }), M("Frost Chain", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0x3aa8e0 })],
   },  umbra: {
     aw3: [M("Abyss Cannon", 8, "beam", { len: 140, width: 6, dur: 1.5, dmg: 40, color: 0xff1f4b }), M("Eclipse Rain", 8, "rain", { n: 14, dmg: 10, r: 8, spread: 14, color: 0xb3002a }), M("Sovereign Chain", 7, "chain", { n: 9, dmg: 12, range: 70, color: 0xff4a6a }), M("Dread Onslaught", 6, "rush", { hits: 24, dmg: 1.7, fin: 18, fwd: 130, up: 35, range: 20, orbit: true, color: 0xff1f4b })],
     aw0: [M("Void Cannon", 9, "beam", { len: 110, width: 4.5, dur: 1.2, dmg: 30, color: 0xd0213f }), M("Dark Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0x8a0f2a }), M("Shadow Chain", 8, "chain", { n: 6, dmg: 9, range: 55, color: 0xff4a6a }), M("Dread Rush", 7, "rush", { hits: 18, dmg: 1.5, fin: 14, fwd: 100, up: 30, range: 16, orbit: true, color: 0xd0213f })],

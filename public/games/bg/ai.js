@@ -8,6 +8,7 @@ import { SF_RANGE } from "./stormfire.js";
 import { UM_RANGE } from "./umbra.js";
 import { STYLE_A_RANGE } from "./styles-a.js";
 import { STYLE_B_RANGE } from "./styles-b.js";
+import { STYLE_C_RANGE } from "./styles-c.js";
 
 const RANGE = {
   meteor: [6, 38], sky: [0, 4], clap: [3, 20], toss: [0, 4],
@@ -78,7 +79,7 @@ export class Brain {
     // special moves
     if (!I.awakenP && f.canAct() && Math.random() < dt * 1.6 * D.moves) {
       const opts = [];
-      f.moveSet().forEach((m, i) => { const r = RANGE[m.id] || NEW_STYLE_RANGE[m.id] || STYLE2_RANGE[m.id] || ASC3_RANGE[m.id] || SF_RANGE[m.id] || UM_RANGE[m.id] || STYLE_A_RANGE[m.id] || STYLE_B_RANGE[m.id] || TIER_RANGE[m.id] || [0, 10]; if (f.cds[i] <= 0 && d3 >= r[0] && d3 <= r[1]) opts.push(i); });
+      f.moveSet().forEach((m, i) => { const r = RANGE[m.id] || NEW_STYLE_RANGE[m.id] || STYLE2_RANGE[m.id] || ASC3_RANGE[m.id] || SF_RANGE[m.id] || UM_RANGE[m.id] || STYLE_A_RANGE[m.id] || STYLE_B_RANGE[m.id] || STYLE_C_RANGE[m.id] || TIER_RANGE[m.id] || [0, 10]; if (f.cds[i] <= 0 && d3 >= r[0] && d3 <= r[1]) opts.push(i); });
       if (opts.length) I.skillP = opts[(Math.random() * opts.length) | 0] + 1;
     }
 

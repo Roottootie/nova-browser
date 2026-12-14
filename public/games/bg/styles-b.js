@@ -1,7 +1,8 @@
 // Neon Battlegrounds — new styles, batch B: Verdant, Chronomancer, Magma Golem, Prism. All original.
 import * as THREE from "three";
 import { ATK } from "./avatar.js";
-import { MOVES, ULT, STYLE_HOOKS, timeStopUlt, V, rand } from "./combat.js";
+import { MOVES, ULT, STYLE_HOOKS, timeStopUlt, rand } from "./combat.js";
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); // (combat.js's V() takes no numbers)
 import { T } from "./tiers.js";
 import { temp } from "./asc3.js";
 

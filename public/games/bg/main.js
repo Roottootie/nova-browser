@@ -20,6 +20,7 @@ import "./stormfire.js"; // Stormfire: secret fire + lightning style
 import "./umbra.js"; // Umbra: secret dark-energy style
 import "./styles-a.js"; // Gravity Warden, Tidecaller, Blade Dancer, Mech Pilot
 import "./styles-b.js"; // Verdant, Chronomancer, Magma Golem, Prism
+import "./styles-c.js"; // Phantom Thief, Beastmaster, Soundwave, Glacier Knight
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
