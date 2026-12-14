@@ -138,6 +138,8 @@ export class UI {
     if (s.obots == null) s.obots = 2;
     this.seg($('#online [data-k="obots"]'), [[0, "No bots"], [2, "2 bots"], [4, "4 bots"]], s.obots, (v) => { s.obots = +v; g.persist(); });
     this.seg($('#online [data-k="oteam"]'), [["none", "No team"], ["blue", "🔵 Blue"], ["red", "🔴 Red"]], s.oteam || "none", (v) => { s.oteam = v; g.persist(); });
+    this.seg($('#online [data-k="qc"]'), [[1, "Show"], [0, "Hide"]], s.qc === false ? 0 : 1, (v) => { s.qc = !!+v; g.persist(); });
+    { const R = g.online.rank, i = ["Bronze", "Silver", "Gold", "Platinum", "Diamond", "Neon Master"], ri = [0, 200, 500, 900, 1400, 2000].filter((x) => R.rp >= x).length - 1, el = $("#online .rankinfo"); if (el) el.innerHTML = `${["🥉", "🥈", "🥇", "💠", "💎", "👑"][ri]} <b>${i[ri]}</b> · ${R.rp} RP · ${R.wins} round wins`; }
     this.seg($('#online [data-k="npref"]'), [["auto", "Auto"], ["cf", "Cloudflare"], ["ws", "Nova server"], ["sb", "Supabase"]], s.netPref || "auto", (v) => { s.netPref = v; g.persist(); });
     this.onlineStatus("");
     const code = $("#online .code");
@@ -147,6 +149,8 @@ export class UI {
       const b = e.target.closest("[data-on]"); if (!b || g.connecting) return;
       g.sfx.init(); g.sfx.play("ui");
       if (b.dataset.on === "quick") g.startOnline({});
+      if (b.dataset.on === "ranked") g.startOnline({ ranked: true });
+      if (b.dataset.on === "watch") { if (code.value.length !== 4) return this.onlineStatus("Type the room code you want to watch.", true); g.startOnline({ room: code.value, spectate: true }); }
       if (b.dataset.on === "create") g.startOnline({ create: true, bots: s.obots, diff: s.diff });
       if (b.dataset.on === "join") { if (code.value.length !== 4) return this.onlineStatus("Codes are 4 letters/numbers.", true); g.startOnline({ room: code.value }); }
     };
@@ -363,7 +367,7 @@ export class UI {
       const SK = g.mode.scoreKey, list = [...g.fighters].filter((f) => !f.hideScore).sort((a, b) => (SK ? SK(b) - SK(a) : 0) || b.kills - a.kills || a.deaths - b.deaths).slice(0, 8);
       const TC = { blue: "#3b8bff", red: "#ff3b4e" }, teams = g.modes.usesTeams();
       const head = g.mode.head ? `<div class="goal" style="display:flex;gap:10px">${g.mode.head()}</div>` : teams ? `<div class="goal" style="display:flex;gap:10px"><span style="color:${TC.blue}">BLUE ${g.modes.teamScore("blue")}</span><span style="color:${TC.red}">RED ${g.modes.teamScore("red")}</span></div>` : "";
-      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${f.av && f.av.desc && f.av.desc.lv > 1 ? `<small style="color:${levelColor(f.av.desc.lv)};font-weight:800">${f.av.desc.lv}</small> ` : ""}${esc(f.name)}${(() => { const T = f.av && f.av.desc && g.fun.titleOf(f.av.desc.title); return T ? ` <small title="${esc(T.name)}">${T.b}</small>` : ""; })()}</span><span>${g.mode.scoreOf ? g.mode.scoreOf(f) : f.kills + " / " + f.deaths}</span></div>`).join("");
+      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${f.av && f.av.desc && f.av.desc.lv > 1 ? `<small style="color:${levelColor(f.av.desc.lv)};font-weight:800">${f.av.desc.lv}</small> ` : ""}${g.mode.ranked && f.av && f.av.desc && f.av.desc.rank != null ? `${["🥉", "🥈", "🥇", "💠", "💎", "👑"][f.av.desc.rank] || ""} ` : ""}${esc(f.name)}${(() => { const T = f.av && f.av.desc && g.fun.titleOf(f.av.desc.title); return T ? ` <small title="${esc(T.name)}">${T.b}</small>` : ""; })()}</span><span>${g.mode.scoreOf ? g.mode.scoreOf(f) : f.kills + " / " + f.deaths}</span></div>`).join("");
     }
     // name plates
     const seen = new Set();

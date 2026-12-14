@@ -50,7 +50,13 @@ export class Net {
     }
     if (pref === "cf") throw Object.assign(new Error("The Cloudflare server isn't set up yet."), { code: "unreachable" });
     if (pref !== "sb") {
-      try { return await this.connectWs(join, onStatus, pref === "ws" ? 90 : 25); }
+      try {
+        if (join.ranked) { // ranked rooms RNK1..RNK6 (made on demand, like a reconnect)
+          for (let n = 1; n <= 6; n++) { try { return await this.connectWs(Object.assign({}, join, { room: "RNK" + n, rejoin: true, bots: 2, diff: "normal" }), onStatus, pref === "ws" ? 90 : 25); } catch (e) { if (e.code !== "full") throw e; } }
+          throw Object.assign(new Error("All ranked rooms are full. Try again soon."), { code: "full" });
+        }
+        return await this.connectWs(join, onStatus, pref === "ws" ? 90 : 25);
+      }
       catch (e) {
         if (pref === "ws" || e.code === "full" || e.code === "busy") throw e;
         if (e.code === "noroom") { onStatus && onStatus("Checking the backup server for that room…"); }
@@ -65,6 +71,10 @@ export class Net {
     const CH = "BCDFGHJKLMNPQRSTVWXZ23456789", code = () => Array.from({ length: 4 }, () => CH[(Math.random() * CH.length) | 0]).join("");
     const go = (room, j) => this.connectWs(j, onStatus, 10, CF_URL + "/ws?room=" + room, "cf");
     if (join.create) { for (let k = 0; k < 4; k++) { try { return await go(code(), join); } catch (e) { if (e.code !== "taken") throw e; } } }
+    if (join.ranked) {
+      for (let n = 1; n <= 6; n++) { try { return await go("RNK" + n, Object.assign({}, join, { rejoin: true, bots: 2, diff: "normal" })); } catch (e) { if (e.code !== "full") throw e; } }
+      throw Object.assign(new Error("All ranked rooms are full. Try again soon."), { code: "full" });
+    }
     if (join.room) return go(String(join.room).toUpperCase(), join);
     for (let n = 1; n <= 6; n++) { try { return await go("PUB" + n, join); } catch (e) { if (e.code !== "full") throw e; } }
     throw Object.assign(new Error("All public rooms are full. Try a private room."), { code: "full" });
@@ -158,6 +168,10 @@ export class Net {
       });
     });
     const CH = "BCDFGHJKLMNPQRSTVWXZ23456789";
+    if (join.ranked) {
+      for (let n = 1; n <= 6; n++) { try { onStatus && onStatus("Finding a ranked room (backup)…"); return await tryRoom("RNK" + n, true, false); } catch (e) { if (e.code !== "full") throw e; } }
+      throw Object.assign(new Error("All ranked rooms are full. Try again soon."), { code: "full" });
+    }
     if (join.create) { const code = Array.from({ length: 4 }, () => CH[(Math.random() * CH.length) | 0]).join(""); return tryRoom(code, false, true); }
     if (join.room) {
       try { const rc = String(join.room).toUpperCase(); return await tryRoom(rc, /^PUB/.test(rc), !!join.rejoin); }

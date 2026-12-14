@@ -26,6 +26,7 @@ import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
 import { koFx, applyGunSkin, AURAS, PETS, KOFX, BANNERS, GUNSKINS, cosById } from "./cosmetics.js"; // auras, pets, KO effects, banners, revolver skins
+import { Online, RANKS } from "./online.js"; // ranked, quick chat, room settings, rounds, spectators
 import { Feel } from "./feel.js"; // parry, wall-run, hazards, throwable props, combo trials, move customizer
 import { Progress } from "./progress.js"; // coins, challenges, mastery, shop, achievements, reward track, prestige
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
@@ -88,7 +89,7 @@ class Game {
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.music = new Music(this); // before the UI, which lists your songs in Settings
-    this.levels = new Levels(this); this.progress = new Progress(this); this.feel = new Feel(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
+    this.levels = new Levels(this); this.progress = new Progress(this); this.feel = new Feel(this); this.online = new Online(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
     this.ui = new UI(this);
     this.musicUI = new MusicUI(this);
     this.destruct = new Destruct(this);
@@ -352,7 +353,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose(); this.modes2.clear(); this.story.clear(); this.feel.clear(); this.fighters.forEach((f) => (f.held = null)); this.gravMul = 1; this.speedAll = 1;
+    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose(); this.modes2.clear(); this.story.clear(); this.feel.clear(); this.fighters.forEach((f) => (f.held = null)); this.online.toggleWheel(false); { const b = document.querySelector("#hud .bottom"); if (b) b.hidden = false; } this.gravMul = 1; this.speedAll = 1;
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -488,7 +489,8 @@ class Game {
     pick("build", AV.builds); pick("face", AV.faces); pick("hair", AV.hairs); pick("hat", AV.hats); pick("shirt", AV.shirts); pick("legs", AV.legs);
     pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs); pick("trail", AV.trails);
     if (SKIN_IDS.includes(a.ultSkin)) d.ultSkin = a.ultSkin;
-    if (Number.isInteger(a.lv) && a.lv >= 1 && a.lv <= 100) d.lv = a.lv; // level (shown on your name plate)
+    if (Number.isInteger(a.lv) && a.lv >= 1 && a.lv <= 100) d.lv = a.lv;
+    if (Number.isInteger(a.rank) && a.rank >= 0 && a.rank < RANKS.length) d.rank = a.rank; // ranked tier badge // level (shown on your name plate)
     for (const [k, list] of [["aura", AURAS], ["pet", PETS], ["kofx", KOFX], ["banner", BANNERS], ["gunskin", GUNSKINS]]) if (list.some((x) => x.id === a[k])) d[k] = a[k]; // cosmetics
     if (TITLE_IDS.includes(a.title)) d.title = a.title; // title + badge // ult skin (unlocks are checked when you pick one)
     return d;
@@ -501,8 +503,9 @@ class Game {
     this.connecting = true;
     const net = new Net(this), s = this.save;
     if (!this.styleUnlocked(s.style)) s.style = "brawler";
+    let welcome = null;
     try {
-      await net.connect(Object.assign({ name: this.playerName(), style: s.style }, join), (msg) => this.ui.onlineStatus(msg), s.netPref || "auto");
+      welcome = await net.connect(Object.assign({ name: this.playerName(), style: s.style }, join), (msg) => this.ui.onlineStatus(msg), s.netPref || "auto");
     } catch (e) { this.connecting = false; this.ui.onlineStatus(e.message || "Couldn't connect.", true); return; }
     this.connecting = false;
     this.clearMatch();
@@ -510,7 +513,8 @@ class Game {
     this.mode = { name: "Online · Room " + net.room + (net.kind === "sb" ? " (Supabase)" : net.kind === "cf" ? " (Cloudflare)" : ""), respawn: true, online: true };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, owner: net.id, idx: 0, key: net.id + ".0", team: s.oteam === "blue" || s.oteam === "red" ? s.oteam : null }, 0, 1);
     this.player.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
-    net.send({ t: "e", d: net.spawnInfo(this.player) });
+    if (!join.spectate) net.send({ t: "e", d: net.spawnInfo(this.player) });
+    this.online.start(net, join, welcome || {}); // ranked / room settings / spectating (online.js)
     if (net.host === net.id) this.spawnHostBots();
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
     this.ui.setupHud(this.player);
@@ -556,8 +560,8 @@ class Game {
   netMessage(m) {
     if (!this.net || !this.mode.online) return;
     const n = this.net;
-    if (m.t === "join") { for (const f of this.fighters) if (!f.remote && f.key) n.to(m.p.id, n.spawnInfo(f)); this.music.share(m.p.id); return; }
-    if (m.t === "leave") { this.removeOwner(m.id); if (m.host === n.id && (n.opts.bots | 0) > 0) this.spawnHostBots(); return; }
+    if (m.t === "join") { for (const f of this.fighters) if (!f.remote && f.key) n.to(m.p.id, n.spawnInfo(f)); this.music.share(m.p.id); this.online.onJoin(m.p); return; }
+    if (m.t === "leave") { this.removeOwner(m.id); this.online.onLeave(m.id); if (m.host === n.id && (n.opts.bots | 0) > 0) this.spawnHostBots(); return; }
     if (m.t === "s" && Array.isArray(m.d)) {
       const now = performance.now() / 1000;
       // Line their send times up with our clock: the quickest-arriving snapshot sets the offset, so a burst of
@@ -597,6 +601,7 @@ class Game {
     const n = this.net;
     if (d.k === "b" && Array.isArray(d.l)) { for (const x of d.l.slice(0, 60)) if (x && typeof x === "object" && x.k !== "b") this.netEvent(from, x); return; } // one frame's worth of events
     if (d.k === "mus") return this.music.fromHost(from, d); // the host's music for the room
+    if (d.k === "qc" || d.k === "rset" || d.k === "spec" || d.k === "rm") return this.online.event(from, d); // quick chat, room settings, spectators (online.js)
     if (d.k === "need") { for (const f of this.fighters) if (!f.remote && f.key) n.to(from, n.spawnInfo(f)); return; }
     if (d.k === "sp") return this.addRemote(from, d);
     if (d.k === "w" && Array.isArray(d.ops)) {
@@ -790,7 +795,7 @@ class Game {
 
   pause() {
     if (this.state !== "play") return;
-    this.state = "paused"; this.unlockMouse(); this.ui.show("pause"); this.ctl.keys.clear();
+    this.state = "paused"; this.unlockMouse(); this.ui.show("pause"); this.ctl.keys.clear(); this.online.renderPanel();
     if (this.mode.online && this.player) Object.assign(this.player.in, { mx: 0, mz: 0, jump: false, jumpP: false, m1P: false, block: false, dashP: false, skillP: 0, awakenP: false, down: false }); // online keeps running
   }
   // first fight ever: a quick card with the controls (the game waits for you)
@@ -916,7 +921,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", grab: "KeyV", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", grab: "KeyV", qc: "KeyY", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -948,6 +953,9 @@ class Game {
       for (let k = 1; k <= 9; k++) if (pr.has("Digit" + k) && EMOTES[k - 1]) { pr.delete("Digit" + k); P.emote(k - 1); this.ui.toggleEmotes(false); }
       if (pr.has("Escape")) this.ui.toggleEmotes(false);
     }
+    if (pr.has("KeyY")) this.online.toggleWheel(); // quick chat wheel
+    if (this.online.wheelOpen) { for (let k = 1; k <= 8; k++) if (pr.has("Digit" + k)) { pr.delete("Digit" + k); this.online.say(k - 1); } if (pr.has("Escape")) this.online.toggleWheel(false); }
+    if (pr.has("KeyJ") && P.spectator && this.net) this.online.makeSpectator(false); // spectator joins the fight
     I.skillP = pr.has("Digit1") ? 1 : pr.has("Digit2") ? 2 : pr.has("Digit3") ? 3 : pr.has("Digit4") ? 4 : 0;
     I.awakenP = pr.has("KeyG");
     if (pr.has("KeyR")) { // walk / run toggle
@@ -1056,7 +1064,7 @@ class Game {
     el.hidden = false; const P = this.player, n = el.querySelector(".n"), r = el.querySelector(".r");
     if (this._specShown !== S) { this._specShown = S; n.textContent = S.name; n.style.color = S.S.color; el.querySelector(".s").textContent = S.S.name; }
     const left = this.mode.respawn && !P.noRespawn ? Math.max(0, 4 - P.koT) : -1;
-    const t = left >= 0 ? `Respawning in ${Math.ceil(left)}` : "Waiting for the fight to end"; if (r.textContent !== t) r.textContent = t;
+    const t = P.spectator ? "Spectating · J to join the fight" : left >= 0 ? `Respawning in ${Math.ceil(left)}` : "Waiting for the fight to end"; if (r.textContent !== t) r.textContent = t;
   }
 
   isNear(p, d) { return this.camera.position.distanceTo(p) < d; }
@@ -1092,6 +1100,7 @@ class Game {
       if (this.mode.survival) this.modes.survivalTick(gdt);
       if (this.mode.tick) this.mode.tick(gdt); // More Modes (modes2.js)
       this.feel.tick(gdt); // hazards, props, combo trials
+      if (this.mode.online) this.online.tick(gdt); // rounds + ranked
       if (this.mode.training) this.modes.labTick(gdt);
       this.killcam.record(gdt);
       this.modes.teamRings();
