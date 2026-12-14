@@ -145,6 +145,7 @@ export class Avatar {
   }
 
   dispose() {
+    if (this.cosAura) this.cosAura.dispose(); if (this.cosPet) this.cosPet.dispose();
     this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) { m.map.dispose(); m.dispose(); } }); });
   }
 
@@ -219,6 +220,7 @@ export class Avatar {
     if (d.shirt === "hoodie") { const hood = new THREE.Mesh(box(HS * 0.9, 0.5, 0.5), shirtM); hood.position.set(0, TH - 0.05, -TD / 2 - 0.12); torso.add(hood); }
 
     this.root.traverse((o) => { if (o.isMesh) { o.castShadow = this.shadows; o.receiveShadow = false; } });
+    if (Avatar.cos) Avatar.cos(this); // aura + pet (cosmetics.js)
     this.apply();
   }
 
@@ -366,7 +368,7 @@ export class Avatar {
     const wf = Math.sin(this.time * (4 + this.capeSwing * 8)) * (0.12 + this.capeSwing * 0.35);
     for (const w of this.wingL) w.rotation.y = -0.95 - wf; for (const w of this.wingR) w.rotation.y = 0.95 + wf;
     for (const f of this.flames) f.scale.set(1, 0.7 + Math.random() * 0.5 + this.capeSwing * 0.8, 1);
-    this.apply();
+    this.apply();    if (Avatar.cosU) Avatar.cosU(this, dt, speed);
   }
 }
 

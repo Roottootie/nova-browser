@@ -25,6 +25,7 @@ import "./styles-d.js"; // Inkblade, Comet Knight, Sandstorm, Plasma Ninja
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
+import { koFx, applyGunSkin, AURAS, PETS, KOFX, BANNERS, GUNSKINS, cosById } from "./cosmetics.js"; // auras, pets, KO effects, banners, revolver skins
 import { Feel } from "./feel.js"; // parry, wall-run, hazards, throwable props, combo trials, move customizer
 import { Progress } from "./progress.js"; // coins, challenges, mastery, shop, achievements, reward track, prestige
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
@@ -33,6 +34,7 @@ import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victor
 import { Story } from "./story.js"; // Story Mode: The Blackout
 import { Modes2 } from "./modes2.js"; // King of the Hill, Capture the Flag, Last Fighter Standing, Boss Rush, Gauntlet, Mirror Match, Chaos
 import { STYLE_HOOKS, A3 } from "./combat.js";
+A3.gunSkin = (f, rv) => applyGunSkin(f, rv);
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
@@ -362,6 +364,11 @@ class Game {
   }
 
   addFighter(o, i, n) {
+    if (o.bot && !o.isPlayer && o.avatar && !o.avatar.aura && !(this.mode && this.mode.online)) { // some bots show off cosmetics too
+      o.avatar = Object.assign({}, o.avatar);
+      if (Math.random() < (o.boss ? 0.8 : 0.22)) o.avatar.aura = AURAS[1 + ((Math.random() * (AURAS.length - 1)) | 0)].id;
+      if (Math.random() < 0.18) o.avatar.pet = PETS[(Math.random() * PETS.length) | 0].id;
+    }
     const f = new Fighter(this, o);
     const p = this.spawnPoint(i, n); f.pos.copy(p); f.yaw = Math.atan2(ARENA.x - p.x, ARENA.z - p.z);
     if (o.diff) f.brain = new Brain(f, DIFFICULTY[o.diff]);
@@ -482,6 +489,7 @@ class Game {
     pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs); pick("trail", AV.trails);
     if (SKIN_IDS.includes(a.ultSkin)) d.ultSkin = a.ultSkin;
     if (Number.isInteger(a.lv) && a.lv >= 1 && a.lv <= 100) d.lv = a.lv; // level (shown on your name plate)
+    for (const [k, list] of [["aura", AURAS], ["pet", PETS], ["kofx", KOFX], ["banner", BANNERS], ["gunskin", GUNSKINS]]) if (list.some((x) => x.id === a[k])) d[k] = a[k]; // cosmetics
     if (TITLE_IDS.includes(a.title)) d.title = a.title; // title + badge // ult skin (unlocks are checked when you pick one)
     return d;
   }
@@ -712,6 +720,7 @@ class Game {
 
   onKO(f, killer) {
     this.fun.onKO(f, killer); // finishers + stats
+    if (killer && killer !== f && killer.av && killer.av.desc.kofx && this.isNear(f.pos, 200)) koFx(this, killer.av.desc.kofx, f, killer); // KO effect cosmetic
     if (this.mode.onKO && this.state === "play") this.mode.onKO(f, killer); // More Modes (modes2.js)
     if (f.isPlayer && killer && killer !== f) this.lastKiller = killer; // spectate them while you wait
     if (f.isPlayer && killer && killer !== f && this.mode.respawn && !f.noRespawn && !this.mode.training) setTimeout(() => { if (this.state === "play" && f.ko && !this.extras.cut) this.killcam.start(killer, f); }, 700); // kill cam (not over the final-KO slow-mo)
@@ -760,6 +769,18 @@ class Game {
       : winner.isPlayer ? "You win!" : winner.name + " wins";
     e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
     const again = e.querySelector('[data-a="again"]'); if (again) again.textContent = "Play again";
+    { // your win banner (cosmetic)
+      const T = e.querySelector(".t"), bn = cosById("banner", this.save.avatar && this.save.avatar.banner), won = winner && P && (M.raid ? !winner.boss : M.teams ? winner.team === P.team : winner === P);
+      T.style.cssText = "";
+      if (bn && won) {
+        T.style.cssText = `background:${bn.bg};color:${bn.fg};padding:12px 18px;border-radius:14px;text-align:center;box-shadow:0 0 34px rgba(255,255,255,.18);text-shadow:none`; T.textContent = `${bn.icon} ${T.textContent} ${bn.icon}`;
+        let w = document.getElementById("winBanner"); if (!w) { w = document.createElement("div"); w.id = "winBanner"; document.body.appendChild(w); }
+        w.style.cssText = `position:fixed;left:50%;top:16%;transform:translateX(-50%) scale(.6);opacity:0;z-index:45;padding:14px 40px;border-radius:16px;font:900 34px/1.1 system-ui,sans-serif;letter-spacing:.04em;background:${bn.bg};color:${bn.fg};box-shadow:0 0 50px rgba(255,255,255,.25);transition:transform .35s cubic-bezier(.2,1.6,.4,1),opacity .3s;pointer-events:none;white-space:nowrap`;
+        w.textContent = `${bn.icon} ${winner.isPlayer || M.raid || !M.teams ? "VICTORY" : "TEAM VICTORY"} ${bn.icon}`;
+        requestAnimationFrame(() => { w.style.opacity = "1"; w.style.transform = "translateX(-50%) scale(1)"; });
+        setTimeout(() => { w.style.opacity = "0"; }, 3200);
+      }
+    }
     this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
     this.levels.matchEnd(winner); this.levels.renderEnd(e.querySelector(".xp")); this.progress.matchEnd(winner); this.progress.renderEnd(e.querySelector(".prog")); this.ui.refreshMe(); // XP for the fight
     if (this.modes.victory(winner)) setTimeout(() => { if (this.state === "ended") this.ui.show("end"); }, 3400); // your victory pose first

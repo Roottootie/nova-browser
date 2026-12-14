@@ -122,6 +122,7 @@ export class Fighter {
 
   update(dt) {
     { const SH = STYLE_HOOKS[this.style]; if (SH && SH.tick) SH.tick(this, dt); } // per-style passives and effects (style files)
+    if (this.av) { this.av.hype = this.awakened; this.av.hideAura = (this.isPlayer && this.game.fp) || this.invisible > 0 || (this.ko && this.koT > 1); } // cosmetic aura + pet
     if (this.remote) return this.remoteUpdate(dt);
     if (A3.feelTick) A3.feelTick(this, dt); // wall-run timers, held props (feel.js)
     const g = this.game, I = this.in;

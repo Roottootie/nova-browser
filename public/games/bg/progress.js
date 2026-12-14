@@ -1,6 +1,7 @@
 // Neon Battlegrounds — progression: coins, daily + weekly challenges, style mastery, a coin shop,
 // achievements, a free reward track and prestige. Coins are earned by playing only (no real money, no random boxes).
 import { STYLES } from "./config.js";
+import { COS_ITEMS, KIND_NAME } from "./cosmetics.js";
 
 const esc = (s) => String(s).replace(/[<>&]/g, "");
 const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -60,7 +61,7 @@ export class Progress {
     return p;
   }
   get coins() { return this.p.coins; }
-  owns(id) { return this.p.owned.includes(id); }
+  owns(id) { return this.p.owned.includes(id) || COS_ITEMS.some((x) => x.sid === id && x.price === 0); }
   get tier() { return Math.min(TRACK_TIERS, Math.floor(this.p.trackPts / TIER_PTS)); }
   masteryLv(style) { const x = this.p.mastery[style] || 0; let n = 0; while (n < MASTERY_MAX && x >= mreq(n + 1)) n++; return n; }
   get maxMastery() { return Math.max(0, ...Object.keys(this.p.mastery).map((k) => this.masteryLv(k))); }
@@ -155,11 +156,14 @@ export class Progress {
 
   // ---------------------------------------------------------------- shop + prestige
   buy(id) {
-    const it = SHOP.find((x) => x.id === id), p = this.p; if (!it || this.owns(id)) return;
-    if (p.coins < it.price) { this.g.ui.toast("Not enough coins yet", "#ff5a6e", 1.4); return; }
-    p.coins -= it.price; p.owned.push(id); this.g.persist(); this.g.sfx.play("awaken");
-    this.g.ui.toast(`Bought the ${it.b} ${it.name} title! Pick it on the Fighting Styles page.`, "#ffd23b", 2.8);
+    const it = SHOP.find((x) => x.id === id), ci = COS_ITEMS.find((x) => x.sid === id), p = this.p, item = it || ci; if (!item || this.owns(id)) return;
+    if (p.coins < item.price) { this.g.ui.toast(`Not enough coins yet (${item.price - p.coins} more)`, "#ff5a6e", 1.6); return; }
+    p.coins -= item.price; p.owned.push(id); this.g.sfx.play("awaken");
+    if (ci) { this.equip(ci.kind, ci.id); this.g.ui.toast(`Bought ${ci.icon} ${ci.name}! It's equipped (change it in the Locker).`, "#ffd23b", 2.8); }
+    else this.g.ui.toast(`Bought the ${it.b} ${it.name} title! Pick it on the Fighting Styles page.`, "#ffd23b", 2.8);
+    this.g.persist();
   }
+  equip(kind, id) { const a = this.g.save.avatar || (this.g.save.avatar = {}); if (id) a[kind] = id; else delete a[kind]; this.g.persist(); }
   canPrestige() { return this.g.levels.lv >= 50 && this.p.prestige < 10; }
   prestige() {
     if (!this.canPrestige()) return; const g = this.g, p = this.p;
@@ -174,7 +178,7 @@ export class Progress {
     if (!el) return; const p = this.p, T = this.tab;
     this.checkAch(); const S = this.sets();
     const bar = (v, n) => `<i class="pbar"><em style="width:${Math.min(100, Math.round((v / n) * 100))}%"></em></i>`;
-    const tabs = [["challenges", "📅 Challenges"], ["mastery", "⭐ Mastery"], ["shop", "🛒 Shop"], ["ach", "🏆 Achievements"], ["track", "🎁 Reward Track"], ["prestige", "★ Prestige"]];
+    const tabs = [["challenges", "📅 Challenges"], ["mastery", "⭐ Mastery"], ["shop", "🛒 Shop"], ["locker", "🎽 Locker"], ["ach", "🏆 Achievements"], ["track", "🎁 Reward Track"], ["prestige", "★ Prestige"]];
     let body = "";
     if (T === "challenges") {
       const d = new Date(), mid = new Date(d); mid.setHours(24, 0, 0, 0); const hrs = Math.ceil((mid - d) / 3600000);
@@ -184,7 +188,14 @@ export class Progress {
       const ids = this.g.pickStyles(true).sort((a, b) => (p.mastery[b] || 0) - (p.mastery[a] || 0));
       body = `<p class="pnote">Play a style to raise its mastery (up to ${MASTERY_MAX}). Every mastery level gives coins.</p><div class="pgrid">${ids.map((id) => { const lv = this.masteryLv(id), x = p.mastery[id] || 0, into = x - mreq(lv), need = mreq(lv + 1) - mreq(lv); return `<div class="pcard" style="border-left-color:${STYLES[id].color}"><b>${esc(STYLES[id].name)}</b><small>${"★".repeat(lv)}${"☆".repeat(MASTERY_MAX - lv)}</small>${lv >= MASTERY_MAX ? "<small>MAX</small>" : bar(into, need)}</div>`; }).join("")}</div>`;
     } else if (T === "shop") {
-      body = `<p class="pnote">Spend coins you earn by playing. Everything here is a title you can wear under your name.</p><div class="pgrid">${SHOP.map((it) => { const own = this.owns(it.id); return `<button class="btn pcard shop" data-buy="${it.id}" ${own ? "disabled" : ""}><b>${it.b} ${esc(it.name)}</b><small>${own ? "✓ Owned" : `🪙 ${it.price}`}</small></button>`; }).join("")}</div>`;
+      const card = (sid, icon, name, desc, price) => { const own = this.owns(sid), can = p.coins >= price; return `<button class="btn pcard shop ${own ? "ok" : ""}" data-buy="${sid}" ${own ? "disabled" : ""}><b>${icon} ${esc(name)}</b>${desc ? `<small>${esc(desc)}</small>` : ""}<small style="${!own && !can ? "opacity:.55" : "color:var(--gold);opacity:1"}">${own ? "✓ Owned" : `🪙 ${price}`}</small></button>`; };
+      body = `<p class="pnote">Spend coins you earn by playing. New cosmetics are equipped as soon as you buy them. Swap them in the 🎽 Locker.</p>` +
+        Object.keys(KIND_NAME).map((k) => `<h3>${KIND_NAME[k]}</h3><div class="pgrid">${COS_ITEMS.filter((x) => x.kind === k && x.price > 0).map((x) => card(x.sid, x.icon, x.name, x.desc, x.price)).join("")}</div>`).join("") +
+        `<h3>Titles</h3><div class="pgrid">${SHOP.map((it) => card(it.id, it.b, it.name, "", it.price)).join("")}</div>`;
+    } else if (T === "locker") {
+      const av = this.g.save.avatar || {};
+      body = `<p class="pnote">Equip what you own. Other players see your aura, pet, KO effect, win banner and revolver skin online too.</p><button class="btn" data-preview style="margin-bottom:10px">👀 Preview on my fighter</button>` +
+        Object.keys(KIND_NAME).map((k) => { const own = COS_ITEMS.filter((x) => x.kind === k && this.owns(x.sid)); return `<h3>${KIND_NAME[k]}</h3><div class="pgrid"><button class="btn pcard ${!av[k] ? "ok" : ""}" data-equip="${k}:"><b>🚫 None</b>${!av[k] ? "<small>Equipped</small>" : ""}</button>${own.map((x) => `<button class="btn pcard ${av[k] === x.id ? "ok" : ""}" data-equip="${k}:${x.id}"><b>${x.icon} ${esc(x.name)}</b><small>${av[k] === x.id ? "✓ Equipped" : "Equip"}</small></button>`).join("")}${own.length ? "" : `<small style="opacity:.6;align-self:center">Buy some in the 🛒 Shop</small>`}</div>`; }).join("");
     } else if (T === "ach") {
       body = `<p class="pnote">${p.ach.length} / ${ACHIEVEMENTS.length} unlocked</p><div class="pgrid">${ACHIEVEMENTS.map((a) => { const ok = p.ach.includes(a.id); return `<div class="pcard ${ok ? "ok" : "lock"}"><b>${ok ? "🏆" : "🔒"} ${esc(a.name)}</b><small>${esc(a.desc)} · 🪙 ${a.coins}</small></div>`; }).join("")}</div>`;
     } else if (T === "track") {
@@ -199,7 +210,9 @@ export class Progress {
     }
     el.innerHTML = `<div class="ptop"><b class="coins">🪙 ${p.coins}</b>${p.prestige ? `<span>★${p.prestige}</span>` : ""}</div><div class="ptabs">${tabs.map(([k, n]) => `<button class="btn ${k === T ? "primary" : ""}" data-tab="${k}">${n}</button>`).join("")}</div><div class="pbody">${body}</div>`;
     el.onclick = (e) => {
-      const t = e.target.closest("[data-tab]"), b = e.target.closest("[data-buy]"), pr = e.target.closest("[data-prestige]");
+      const t = e.target.closest("[data-tab]"), b = e.target.closest("[data-buy]"), pr = e.target.closest("[data-prestige]"), eq = e.target.closest("[data-equip]");
+      if (eq) { const [k, id] = eq.dataset.equip.split(":"); this.equip(k, id || null); this.g.sfx.play("ui"); this.render(el); return; }
+      if (e.target.closest("[data-preview]")) { this.g.ui.openAvatar(); return; }
       if (t) { this.tab = t.dataset.tab; this.confirmP = false; this.g.sfx.play("ui"); this.render(el); }
       if (b) { this.buy(b.dataset.buy); this.render(el); }
       if (pr && !pr.disabled) { if (!this.confirmP) this.confirmP = true; else { this.confirmP = false; this.prestige(); this.g.ui.refreshMe(); } this.render(el); }

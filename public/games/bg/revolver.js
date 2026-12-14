@@ -54,7 +54,7 @@ function gunParts(pouch) {
 }
 function parts(f) {
   if (!proto) { loadModel(); return null; }
-  if (!f._rv) f._rv = { hand: gunParts(false), hip: gunParts(true) };
+  if (!f._rv) { f._rv = { hand: gunParts(false), hip: gunParts(true) }; if (A3.gunSkin) A3.gunSkin(f, f._rv); } // revolver skin (cosmetics.js)
   const r = f._rv, av = f.av, AL = av.dims.AL, LW = av.dims.LW;
   // the avatar's armL / legL are on the fighter's real right side (the side on the right of your screen when you look forward)
   if (r.hand.holder.parent !== av.armL) { av.armL.add(r.hand.holder); r.hand.holder.position.set(0, 0.35 - AL + 0.16, 0); } // in the right hand
