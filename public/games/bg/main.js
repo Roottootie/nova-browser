@@ -28,6 +28,7 @@ import { Levels } from "./levels.js"; // XP + level rewards
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
+import { Modes2 } from "./modes2.js"; // King of the Hill, Capture the Flag, Last Fighter Standing, Boss Rush, Gauntlet, Mirror Match, Chaos
 import { STYLE_HOOKS, A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
@@ -89,7 +90,7 @@ class Game {
     this.space = new Space(this);
     this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
     this.fun = new Fun(this);
-    this.modes = new Modes(this);
+    this.modes = new Modes(this); this.modes2 = new Modes2(this);
     this.killcam = new KillCam(this); // after the ult-skin wrappers, so replays keep their colours
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
@@ -346,7 +347,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose();
+    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose(); this.modes2.clear(); this.gravMul = 1; this.speedAll = 1;
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -395,6 +396,7 @@ class Game {
     else if (kind === "raid") this.mode = { name: "Boss Raid", respawn: true, raid: true, timeLeft: 300, specT: 7 };
     else if (kind === "tourney") { if (!this.fun.t) this.fun.newTourney(); this.mode = this.fun.tourneyMode(); }
     else if (kind === "survival") this.mode = this.modes.survivalMode();
+    else if (this.modes2.has(kind)) this.mode = this.modes2.mode(kind);
     else if (["2", "3", "4"].includes(String(s.tmode))) this.mode = this.modes.teamMode(+s.tmode); // Team Battle
     else this.mode = { name: "Free-for-all", respawn: true, goal: s.goal };
     this.player = this.addFighter({ name: this.playerName(), style: s.style, asc: this.ascOn(s.style), avatar: s.avatar, isPlayer: true, team: kind === "raid" ? "heroes" : null }, 0, 1);
@@ -404,6 +406,7 @@ class Game {
     else if (kind === "raid") this.setupRaid();
     else if (kind === "tourney") this.fun.setupTourneyMatch();
     else if (kind === "survival") this.modes.setupSurvival();
+    else if (this.mode.more) this.modes2.setup(kind);
     else if (this.mode.teams) this.modes.setupTeams(this.mode.teamSize);
     else this.botSet(s.bots, s.diff, false);
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
@@ -693,7 +696,7 @@ class Game {
 
   respawn(f) {
     if (this.mode.training && f.dummy) { const p = this.player ? this.player.pos : ARENA; f.pos.copy(this.world.flatSpot(p.x + (Math.random() - 0.5) * 30, p.z + (Math.random() - 0.5) * 30, 4)); }
-    else f.pos.copy(this.spawnPoint((Math.random() * 8) | 0, 8));
+    else f.pos.copy((this.mode.spawnFor && this.mode.spawnFor(f)) || this.spawnPoint((Math.random() * 8) | 0, 8));
     f.reset(); f.invuln = 2; f.av.root.visible = true;
     if (this.mode.training && f.isPlayer) f.awaken = 100;
     this.fx.flip("charged", f.chestV(_v), { size: 7, tint: f.color, bright: 1.2 });
@@ -703,6 +706,7 @@ class Game {
 
   onKO(f, killer) {
     this.fun.onKO(f, killer); // finishers + stats
+    if (this.mode.onKO && this.state === "play") this.mode.onKO(f, killer); // More Modes (modes2.js)
     if (f.isPlayer && killer && killer !== f) this.lastKiller = killer; // spectate them while you wait
     if (f.isPlayer && killer && killer !== f && this.mode.respawn && !f.noRespawn && !this.mode.training) setTimeout(() => { if (this.state === "play" && f.ko && !this.extras.cut) this.killcam.start(killer, f); }, 700); // kill cam (not over the final-KO slow-mo)
     const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
@@ -744,7 +748,7 @@ class Game {
     $("#hud").hidden = true; $("#touch").hidden = true;
     const e = $("#end");
     const M = this.mode, P = this.player;
-    e.querySelector(".t").textContent = M.raid ? (winner.boss ? winner.name + " wins…" : "Boss defeated!")
+    e.querySelector(".t").textContent = M.endTitle ? M.endTitle(winner) : M.raid ? (winner.boss ? winner.name + " wins…" : "Boss defeated!")
       : M.survival ? `You survived ${Math.max(0, M.wave - 1)} wave${M.wave - 1 === 1 ? "" : "s"} · best ${Math.max(this.save.stats.bestWave || 0, M.wave - 1)}`
       : M.teams ? (winner.team === (P && P.team) ? `Your team wins! (${TEAM_NAME[winner.team]})` : `${TEAM_NAME[winner.team] || winner.name} team wins`)
       : winner.isPlayer ? "You win!" : winner.name + " wins";
@@ -1058,6 +1062,7 @@ class Game {
       this.ascTick(gdt);
       if (this.mode.raid) this.raidTick(gdt);
       if (this.mode.survival) this.modes.survivalTick(gdt);
+      if (this.mode.tick) this.mode.tick(gdt); // More Modes (modes2.js)
       if (this.mode.training) this.modes.labTick(gdt);
       this.killcam.record(gdt);
       this.modes.teamRings();

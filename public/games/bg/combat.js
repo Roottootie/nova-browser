@@ -181,6 +181,7 @@ export class Fighter {
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
       const sov = (this.asc && this.style === "powerhouse") || (this.asc3 && (this.style === "shadow" || this.style === "umbra")); // Void Emperor flies like Overlord
       let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 400 : 320) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
+      if (this.game.speedAll) sp *= this.game.speedAll; // Chaos Mode
       if (this.speedMul) sp *= this.speedMul; // style passives (Blade Dancer's Flow, Overclock...)
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
@@ -418,7 +419,7 @@ export class Fighter {
     if ((this.tumble || this.ko) && this.flying && !this.remote) this.flying = false; // knocked out of the air: fall, land and get back up
     const noGrav = (a && a.noGrav) || (this.flying && !this.tumble && !this.ko && this.stun <= 0) || this.grabbedBy;
     const onMoon = g.space && g.space.nearBody(this.pos), inSpace = this.pos.y > SPACE_Y && !onMoon;
-    if (!noGrav) this.vel.y -= (inSpace ? 0 : onMoon ? 26 : this.tumble || this.ko ? 70 : 80) * dt; // low gravity on the Moon
+    if (!noGrav) this.vel.y -= (inSpace ? 0 : onMoon ? 26 : this.tumble || this.ko ? 70 : 80) * (g.gravMul || 1) * dt; // low gravity on the Moon (and Chaos Mode)
     if (inSpace && (this.tumble || this.ko || this.stun > 0)) { this.vel.multiplyScalar(1 - Math.min(1, dt * 0.6)); if (this.tumble && this.tumbleT > 1.5 && !this.ko) this.tumble = false; }
     if (this.vel.y < -140 && !(a && a.noGrav)) this.vel.y = -140; // falling speed cap (powered dives go faster)
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);

@@ -51,8 +51,10 @@ export class Brain {
     this.t += dt; this.next -= dt; this.blockT -= dt; this.retreatT -= dt;
     if (this.next <= 0 || !this.target || this.target.ko) { this.pickTarget(); this.next = 0.6 + Math.random() * 0.6; if (Math.random() < 0.15) this.strafe *= -1; }
     const t = this.target;
+    const og = f.game.mode && f.game.mode.goalFor ? f.game.mode.goalFor(f) : null; // mode objective (hill, flag...)
     if (!t) { // nobody to fight: an Void Emperor's soldier walks back to them
       I.mx = I.mz = 0; I.block = false;
+      if (og) { const gx = og.p.x - f.pos.x, gz = og.p.z - f.pos.z, gd = Math.hypot(gx, gz); if (gd > (og.r || 3)) { I.mx = gx / gd; I.mz = gz / gd; I.faceYaw = Math.atan2(gx, gz); } return; }
       const e = f.armyOf; if (e && !e.ko) { const ex = e.pos.x - f.pos.x, ez = e.pos.z - f.pos.z, ed = Math.hypot(ex, ez); if (ed > 10) { I.mx = ex / ed; I.mz = ez / ed; I.faceYaw = Math.atan2(ex, ez); } }
       return;
     }
@@ -92,6 +94,7 @@ export class Brain {
     else if (d > 3.3) { const k = Math.min(1, (d - 2.6) / 4); mx = nx * k; mz = nz * k; mx += -nz * this.strafe * 0.25; mz += nx * this.strafe * 0.25; }
     else { mx = -nz * this.strafe * 0.35; mz = nx * this.strafe * 0.35; if (Math.random() < dt * 4 * D.aggro) this.wantM1 = 0.6; }
     if (t.tumble && d < 30) { mx = nx; mz = nz; }
+    if (og) { const gx = og.p.x - f.pos.x, gz = og.p.z - f.pos.z, gd = Math.hypot(gx, gz); if (gd > (og.r || 3) && (og.urgent || d > 8)) { mx = gx / gd; mz = gz / gd; if (gd > 14 && f.dashCd <= 0 && Math.random() < dt * 0.8) I.dashP = true; } }
     const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     I.mx = mx; I.mz = mz;
 

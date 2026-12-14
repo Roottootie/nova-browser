@@ -37,6 +37,7 @@ export class UI {
     if (id === "roam") { this.g.startMatch("roam"); return; }
     if (id === "raid") { this.g.startMatch("raid"); return; }
     if (id === "survival") { this.g.startMatch("survival"); return; }
+    if (id === "modes") this.g.modes2.renderMenu($("#modes .mgrid"));
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
@@ -49,7 +50,7 @@ export class UI {
   }
 
   show(id) {
-    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music"]) $("#" + s).hidden = s !== id;
+    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music", "modes"]) $("#" + s).hidden = s !== id;
     this.cur = id;
   }
   hideAll() { if (this.cur === "music") this.g.musicUI.close(); this.show(null); }
@@ -354,10 +355,10 @@ export class UI {
     // scoreboard
     if ((this._sbT = (this._sbT || 0) - dt) <= 0) {
       this._sbT = 0.25;
-      const list = [...g.fighters].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).slice(0, 8);
+      const SK = g.mode.scoreKey, list = [...g.fighters].filter((f) => !f.hideScore).sort((a, b) => (SK ? SK(b) - SK(a) : 0) || b.kills - a.kills || a.deaths - b.deaths).slice(0, 8);
       const TC = { blue: "#3b8bff", red: "#ff3b4e" }, teams = g.modes.usesTeams();
-      const head = teams ? `<div class="goal" style="display:flex;gap:10px"><span style="color:${TC.blue}">BLUE ${g.modes.teamScore("blue")}</span><span style="color:${TC.red}">RED ${g.modes.teamScore("red")}</span></div>` : "";
-      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${f.av && f.av.desc && f.av.desc.lv > 1 ? `<small style="color:${levelColor(f.av.desc.lv)};font-weight:800">${f.av.desc.lv}</small> ` : ""}${esc(f.name)}${(() => { const T = f.av && f.av.desc && g.fun.titleOf(f.av.desc.title); return T ? ` <small title="${esc(T.name)}">${T.b}</small>` : ""; })()}</span><span>${f.kills} / ${f.deaths}</span></div>`).join("");
+      const head = g.mode.head ? `<div class="goal" style="display:flex;gap:10px">${g.mode.head()}</div>` : teams ? `<div class="goal" style="display:flex;gap:10px"><span style="color:${TC.blue}">BLUE ${g.modes.teamScore("blue")}</span><span style="color:${TC.red}">RED ${g.modes.teamScore("red")}</span></div>` : "";
+      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${f.av && f.av.desc && f.av.desc.lv > 1 ? `<small style="color:${levelColor(f.av.desc.lv)};font-weight:800">${f.av.desc.lv}</small> ` : ""}${esc(f.name)}${(() => { const T = f.av && f.av.desc && g.fun.titleOf(f.av.desc.title); return T ? ` <small title="${esc(T.name)}">${T.b}</small>` : ""; })()}</span><span>${g.mode.scoreOf ? g.mode.scoreOf(f) : f.kills + " / " + f.deaths}</span></div>`).join("");
     }
     // name plates
     const seen = new Set();
