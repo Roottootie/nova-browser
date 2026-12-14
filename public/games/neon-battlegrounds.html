@@ -434,6 +434,7 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
       <div class="lbl">Kill cam (replay when you're KO'd)</div><div class="row seg" data-k="killcam" style="margin:0"></div>
       <div class="lbl">Ragdoll KOs</div><div class="row seg" data-k="ragdoll" style="margin:0"></div>
       <div class="lbl">Spectate when KO'd</div><div class="row seg" data-k="spectate" style="margin:0"></div>
+      <div class="lbl">Colourblind mode <small style="opacity:.6;font-weight:500">makes hard-to-tell colours easier to see</small></div><div class="row seg" data-k="cb" style="margin:0"></div>
       <div class="lbl">Weather</div><div class="row seg" data-k="weather" style="margin:0"></div>
       <div class="lbl">Time of day</div><div class="row seg" data-k="tod" style="margin:0"></div>
     </div>
@@ -446,7 +447,7 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
     <div class="keys">
       <div><kbd>WASD</kbd>Move</div><div><kbd>Mouse</kbd>Camera (click to lock the mouse)</div>
       <div><kbd>Left click</kbd>M1 combo</div><div><kbd>Space</kbd>Jump · hold with M1 = uppercut</div>
-      <div><kbd>F</kbd>Block (hold)</div><div><kbd>Q</kbd>Dash</div>
+      <div><kbd>F</kbd>Block (hold) · tap just before a hit to parry</div><div><kbd>Q</kbd>Dash</div>
       <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd>Moves</div><div><kbd>G</kbd>Awaken · press again for Ultimate</div>
       <div><kbd>Tab</kbd>Lock on to the nearest enemy</div><div><kbd>Shift</kbd>Shift-lock (lock / unlock the mouse)</div>
       <div><kbd>Space ×2</kbd>Fly (Powerhouse, or anyone in Free Roam)</div><div><kbd>Ctrl</kbd>/<kbd>C</kbd>Fly down</div>
@@ -462,6 +463,16 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
       <div><kbd>Scroll</kbd>Zoom</div><div><kbd>Right drag</kbd>Turn camera when the mouse is unlocked</div>
       <div><kbd>Esc</kbd>Pause (the game also pauses by itself if you switch tabs, except online)</div>
       <div><kbd>R</kbd> / <kbd>Enter</kbd>Rematch, on the results screen</div>
+    </div>
+    <h3 style="margin:14px 0 6px">🎮 Controller</h3>
+    <div class="keys">
+      <div><kbd>Left stick</kbd>Move</div><div><kbd>Right stick</kbd>Camera</div>
+      <div><kbd>A</kbd>Jump</div><div><kbd>X / RT</kbd>M1 combo</div>
+      <div><kbd>B</kbd>Dash</div><div><kbd>Y</kbd>Awaken / ultimate</div>
+      <div><kbd>LB / LT</kbd>Block (tap right as a hit lands to parry)</div><div><kbd>RB</kbd>Grab / throw a crate</div>
+      <div><kbd>D-pad</kbd>Moves 1-4 (up 1, right 2, down 3, left 4)</div><div><kbd>R3</kbd>Lock on</div>
+      <div><kbd>L3</kbd>Walk / run</div><div><kbd>Back</kbd>Emotes</div>
+      <div><kbd>Start</kbd>Pause</div><div><kbd>Menus</kbd>D-pad to move, A to press, B to go back</div>
     </div>
   </div>
 </div>
@@ -609,6 +620,7 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
     <div class="prog" hidden></div>
     <table><thead><tr><th>Fighter</th><th>KOs</th><th>Falls</th><th>Damage</th></tr></thead><tbody></tbody></table>
     <button class="btn big primary" data-a="again">Play again</button>
+    <button class="btn big" data-a="replay" hidden>🎬 Watch replay</button>
     <button class="btn big" data-a="quit">Menu</button>
   </div>
 </div>

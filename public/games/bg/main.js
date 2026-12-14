@@ -27,6 +27,8 @@ import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
 import { koFx, applyGunSkin, AURAS, PETS, KOFX, BANNERS, GUNSKINS, cosById } from "./cosmetics.js"; // auras, pets, KO effects, banners, revolver skins
 import { Online, RANKS } from "./online.js"; // ranked, quick chat, room settings, rounds, spectators
+import { Pad, applyColourblind } from "./polish.js"; // controller + colourblind mode
+import { PERS } from "./ai.js";
 import { Feel } from "./feel.js"; // parry, wall-run, hazards, throwable props, combo trials, move customizer
 import { Progress } from "./progress.js"; // coins, challenges, mastery, shop, achievements, reward track, prestige
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
@@ -89,7 +91,7 @@ class Game {
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.music = new Music(this); // before the UI, which lists your songs in Settings
-    this.levels = new Levels(this); this.progress = new Progress(this); this.feel = new Feel(this); this.online = new Online(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
+    this.levels = new Levels(this); this.progress = new Progress(this); this.feel = new Feel(this); this.online = new Online(this); this.pad = new Pad(this); applyColourblind(this.save.cb || "off"); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
     this.ui = new UI(this);
     this.musicUI = new MusicUI(this);
     this.destruct = new Destruct(this);
@@ -741,7 +743,11 @@ class Game {
     if (f.isPlayer && this.state === "play") this.ui.toast(killer ? "KO'd by " + killer.name : "KO'd", "#ff5a6e", 2.2);
     if (this.mode.goal && killer && (this.mode.teams ? this.modes.teamScore(killer.team) : killer.kills) >= this.mode.goal && this.state === "play") { const slow = !!this.extras.cut || this.finalKO(f, killer); setTimeout(() => this.endMatch(killer), slow ? 2700 : 1200); } // your own winning hit gets the "GAME!" finisher (fun.js)
     if (this.mode.raid && f.boss && this.state === "play") { this.finalKO(f, this.player); this.extras.bossDown(f); this.ui.toast(f.name.toUpperCase() + " IS DOWN!", "#ffd23b", 2.4); this.fx.flash = 0.6; this.fx.flashColor = "#ffd23b"; setTimeout(() => this.endMatch(this.player), 2600); }
-    if (killer && killer.bot && !killer.boss && !killer.remote && this.state === "play" && Math.random() < 0.3) setTimeout(() => { if (!killer.ko && killer.canAct() && !killer.nearestEnemy(14)) killer.emote((Math.random() * 6) | 0); }, 700);
+    if (this.state === "play" && !this.mode.online) { // bot personalities talk a little (preset lines, offline only)
+      if (killer && killer.pers === "showoff" && !killer.remote && Math.random() < 0.7) setTimeout(() => this.state === "play" && !killer.ko && this.online.show(killer, killer.name, [0, 3, 1][(Math.random() * 3) | 0]), 500);
+      else if (f.bot && !f.remote && f.pers && Math.random() < 0.12) setTimeout(() => this.state === "play" && this.online.show(f, f.name, 4), 400);
+    }
+    if (killer && killer.bot && !killer.boss && !killer.remote && this.state === "play" && Math.random() < (killer && killer.pers === "showoff" ? 0.9 : 0.3)) setTimeout(() => { if (!killer.ko && killer.canAct() && !killer.nearestEnemy(14)) killer.emote((Math.random() * 6) | 0); }, 700);
   }
   // the match-winning hit: slow motion, the camera circles the ragdoll as it flies (offline; online it's just the camera)
   finalKO(f, killer) {
@@ -787,6 +793,7 @@ class Game {
       }
     }
     this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
+    { const rb = e.querySelector('[data-a="replay"]'); if (rb) rb.hidden = !this.killcam.snapshot(); } // 🎬 Watch replay
     this.levels.matchEnd(winner); this.levels.renderEnd(e.querySelector(".xp")); this.progress.matchEnd(winner); this.progress.renderEnd(e.querySelector(".prog")); this.ui.refreshMe(); // XP for the fight
     if (this.modes.victory(winner)) setTimeout(() => { if (this.state === "ended") this.ui.show("end"); }, 3400); // your victory pose first
     else this.ui.show("end");
@@ -940,6 +947,7 @@ class Game {
     let fx = 0, fz = 0;
     if (K.has("KeyW")) fz += 1; if (K.has("KeyS")) fz -= 1; if (K.has("KeyD")) fx += 1; if (K.has("KeyA")) fx -= 1;
     if (this.tStick && (this.tStick.x || this.tStick.y)) { fx = this.tStick.x; fz = -this.tStick.y; }
+    else if (this.padStick) { fx = this.padStick.x; fz = -this.padStick.y; } // controller left stick
     const fw = _v.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)), rt = _v2.set(-Math.cos(c.yaw), 0, Math.sin(c.yaw));
     let mx = fw.x * fz + rt.x * fx, mz = fw.z * fz + rt.z * fx; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
     I.mx = mx; I.mz = mz;
@@ -1078,6 +1086,7 @@ class Game {
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 0.5) { this.fps = this.fpsN / this.fpsAcc; this.fpsAcc = 0; this.fpsN = 0; if (this.save.fps) $("#hud .fps").textContent = Math.round(this.fps) + " fps · " + this.gfx.label; }
 
+    this.pad.poll(dt); // controller (every frame, so it works in menus too)
     if (this.state === "avatar") { this.renderAvatar(dt); return; }
 
     const sim = this.state === "play" || this.state === "attract" || this.state === "ended" || ((this.state === "paused" || this.state === "photo") && this.mode.online); // photo mode freezes the action offline

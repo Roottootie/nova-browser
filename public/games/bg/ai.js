@@ -26,8 +26,20 @@ const RANGE = {
 };
 const ATTACKS = new Set(["m1", "meteor", "rush", "charge", "upper", "phantom", "step", "slam", "spin", "skyfall", "finalround", "clap", "grabTry", "blur", "slip", "cyclone", "drag", "timestop", "lariat", "gravity", "fists", "jet", "hurricane", "cross", "pounce", "split", "whirl", "chain", "lance", "lightpunch", "worldbreaker", "titlefight", "extinction", "storm", "supernova", "sf_flare", "sf_lance", "sf_clap", "um_grasp", "um_spear", "um_pulse", "us_hands", "us_spears"]);
 
+// bot personalities: each bot fights a little differently
+export const PERS = {
+  aggro: { name: "Aggressive", icon: "🔥", mod: { aggro: 1.5, block: 0.5, dash: 1.3, moves: 1.1 } },
+  turtle: { name: "Defensive", icon: "🛡️", mod: { block: 1.7, aggro: 0.6, react: 0.75 } },
+  sniper: { name: "Sniper", icon: "🎯", mod: { moves: 1.35 }, keep: [12, 26] },
+  trick: { name: "Trickster", icon: "🌀", mod: { dash: 2.2 } },
+  showoff: { name: "Show-off", icon: "😎", mod: { moves: 1.15 } },
+};
+const PERS_IDS = Object.keys(PERS);
 export class Brain {
   constructor(f, diff) {
+    const pid = f.boss || f.dummy ? null : f.pers && PERS[f.pers] ? f.pers : PERS_IDS[(Math.random() * PERS_IDS.length) | 0];
+    if (pid) { const m = PERS[pid].mod, d = Object.assign({}, diff); for (const k in m) if (typeof d[k] === "number") d[k] = Math.min(k === "block" ? 0.95 : 4, d[k] * m[k]); diff = d; f.pers = pid; }
+    this.pers = pid;
     this.f = f; this.d = diff; this.t = 0; this.next = 0; this.target = null;
     this.strafe = Math.random() < 0.5 ? 1 : -1; this.blockT = 0; this.stuckT = 0; this.lastPos = f.pos.clone(); this.wantM1 = 0; this.retreatT = 0;
   }
@@ -77,12 +89,13 @@ export class Brain {
 
     // awakening + ultimate
     if (f.awaken >= 100 && !f.awakened && Math.random() < dt * 0.8) I.awakenP = true;
-    if (f.awakened && !f.ultUsed && d3 < 14 && Math.random() < dt * 0.6 * D.moves) I.awakenP = true;
+    if (f.awakened && !f.ultUsed && d3 < 14 && Math.random() < dt * 0.6 * D.moves * (this.pers === "showoff" ? 3 : 1)) I.awakenP = true;
 
     // special moves
     if (!I.awakenP && f.canAct() && Math.random() < dt * 1.6 * D.moves) {
       const opts = [];
       f.moveSet().forEach((m, i) => { const r = RANGE[m.id] || NEW_STYLE_RANGE[m.id] || STYLE2_RANGE[m.id] || ASC3_RANGE[m.id] || SF_RANGE[m.id] || UM_RANGE[m.id] || STYLE_A_RANGE[m.id] || STYLE_B_RANGE[m.id] || STYLE_C_RANGE[m.id] || STYLE_D_RANGE[m.id] || TIER_RANGE[m.id] || [0, 10]; if (f.cds[i] <= 0 && d3 >= r[0] && d3 <= r[1]) opts.push(i); });
+      if (this.pers === "sniper" && opts.length > 1) { const far = opts.filter((i) => { const id = f.moveSet()[i].id, r = RANGE[id] || NEW_STYLE_RANGE[id] || STYLE2_RANGE[id] || STYLE_A_RANGE[id] || STYLE_B_RANGE[id] || STYLE_C_RANGE[id] || STYLE_D_RANGE[id] || TIER_RANGE[id] || [0, 10]; return r[0] >= 5; }); if (far.length) opts.splice(0, opts.length, ...far); } // snipers like long-range moves
       if (opts.length) I.skillP = opts[(Math.random() * opts.length) | 0] + 1;
     }
 
@@ -90,7 +103,10 @@ export class Brain {
     const low = f.hp < 30 && Math.random() < 0.002 * (1 - D.aggro) * 60;
     if (low) this.retreatT = 1.2;
     let mx = 0, mz = 0;
+    const keep = this.pers === "sniper" && f.hp > 25 ? PERS.sniper.keep : null;
     if (this.retreatT > 0) { mx = -nx; mz = -nz; }
+    else if (keep && d < keep[0]) { mx = -nx * 0.9 - nz * this.strafe * 0.5; mz = -nz * 0.9 + nx * this.strafe * 0.5; } // snipers back off to their range
+    else if (keep && d < keep[1]) { mx = -nz * this.strafe * 0.7; mz = nx * this.strafe * 0.7; }
     else if (d > 3.3) { const k = Math.min(1, (d - 2.6) / 4); mx = nx * k; mz = nz * k; mx += -nz * this.strafe * 0.25; mz += nx * this.strafe * 0.25; }
     else { mx = -nz * this.strafe * 0.35; mz = nx * this.strafe * 0.35; if (Math.random() < dt * 4 * D.aggro) this.wantM1 = 0.6; }
     if (t.tumble && d < 30) { mx = nx; mz = nz; }
@@ -101,7 +117,8 @@ export class Brain {
     this.wantM1 -= dt;
     if (this.wantM1 > 0 && d3 < 4.2 && !I.block && t.grabbedBy == null) I.m1P = true;
     // gap close
-    if (d > 9 && d < 22 && f.dashCd <= 0 && Math.random() < dt * D.dash * 2) I.dashP = true;
+    if (d > 9 && d < 22 && f.dashCd <= 0 && Math.random() < dt * D.dash * 2 && !keep) I.dashP = true;
+    if (this.pers === "trick" && f.dashCd <= 0 && d < 14 && Math.random() < dt * 1.2) { I.dashP = true; this.strafe *= -1; I.mx = -nz * this.strafe; I.mz = nx * this.strafe; } // tricksters zip around you
 
     // flying (Powerhouse) and vertical chasing
     if (f.style === "powerhouse") {
