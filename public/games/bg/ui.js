@@ -21,7 +21,7 @@ export class UI {
       const sp = e.target.closest("#spec [data-spec]"); if (sp) this.g.specCycle(+sp.dataset.spec);
     });
     $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "photo") this.g.modes.enterPhoto(); if (a.dataset.a === "quit") this.g.toMenu(); });
-    $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
+    $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "story") this.g.story.again(); else if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
     $(".credits").innerHTML = CREDITS.map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join("");
     this.buildSetup(); this.buildSettings(); this.buildAvatarEditor(); this.musicLock();
     $("#tourney").addEventListener("click", (e) => { const b = e.target.closest("[data-tgo]"); if (!b) return; this.g.sfx.init(); if (b.dataset.tgo === "fight") this.g.startMatch("tourney"); else { this.g.fun.newTourney(); this.g.fun.renderTourney(); } });
@@ -38,6 +38,7 @@ export class UI {
     if (id === "raid") { this.g.startMatch("raid"); return; }
     if (id === "survival") { this.g.startMatch("survival"); return; }
     if (id === "modes") this.g.modes2.renderMenu($("#modes .mgrid"));
+    if (id === "story") this.g.story.renderMenu($("#story .slist"));
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
@@ -50,7 +51,7 @@ export class UI {
   }
 
   show(id) {
-    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music", "modes"]) $("#" + s).hidden = s !== id;
+    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music", "modes", "story"]) $("#" + s).hidden = s !== id;
     this.cur = id;
   }
   hideAll() { if (this.cur === "music") this.g.musicUI.close(); this.show(null); }

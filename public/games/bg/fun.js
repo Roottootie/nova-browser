@@ -146,6 +146,7 @@ export const TITLES = [
   { id: "raider", name: "Raid Slayer", b: "👹", req: "Beat the Boss Raid", test: (s) => s.raids >= 1 },
   { id: "survivor", name: "Survivor", b: "🌊", req: "Reach wave 10 in Survival", test: (s) => s.bestWave >= 10 },
   { id: "champion", name: "Champion", b: "🏆", req: "Win a Tournament", test: (s) => s.cups >= 1 },
+  { id: "lightbringer", name: "Lightbringer", b: "💡", req: "Finish Story Mode", test: (s, g) => !!(g.save.story && (g.save.story.done || []).length >= 8) },
   { id: "photographer", name: "Photographer", b: "📷", req: "Take a photo in Photo mode", test: (s) => s.photos >= 1 },
   { id: "veteran", name: "Veteran", b: "🎖️", req: "Reach level 10", test: (s, g) => g.levels && g.levels.lv >= 10 },
   { id: "elite", name: "Elite", b: "💠", req: "Reach level 25", test: (s, g) => g.levels && g.levels.lv >= 25 },

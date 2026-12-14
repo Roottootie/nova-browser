@@ -58,6 +58,7 @@ export class Levels {
     if (won && !M.survival) lines.push([M.raid ? "Boss defeated" : "Victory", M.raid ? 80 : 40]);
     if (M.survival) { const w = Math.max(0, (M.wave || 1) - 1); if (w) lines.push([`Waves survived ×${w}`, w * 8]); }
     if (M.online) lines.push(["Online fight", 15]);
+    if (M.storyXP) lines.push(["Story chapter cleared", M.storyXP]);
     if ((s.cups || 0) > snap.cups) lines.push(["Tournament won", 120]);
     let total = lines.reduce((a, l) => a + l[1], 0); total = Math.min(450, total);
     const before = this.info, newXp = g.save.xp + total; g.save.xp = newXp;
