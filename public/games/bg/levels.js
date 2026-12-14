@@ -40,7 +40,8 @@ export class Levels {
   constructor(g) { this.g = g; if (typeof g.save.xp !== "number") g.save.xp = 0; }
   get info() { return levelInfo(this.g.save.xp); }
   get lv() { return this.info.lv; }
-  has(kind, id) { const need = lockLv(kind, id); return !need || this.lv >= need; }
+  get best() { return Math.max(this.lv, this.g.save.unlockLv || 0); } // prestige keeps what you unlocked
+  has(kind, id) { const need = lockLv(kind, id); return !need || this.best >= need; }
 
   // remember where the stats were when the fight started, to see what happened in it
   matchStart() { const s = this.g.save.stats || {}; this.snap = { ults: s.ults || 0, cups: s.cups || 0 }; this.gained = null; }

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { ULT } from "./combat.js";
 import { DIFFICULTY, STYLES, randomAvatar } from "./config.js";
+import { SHOP, TRACK_TITLES } from "./progress.js";
 const styleName = (id) => (STYLES[id] && STYLES[id].name) || id;
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -148,10 +149,13 @@ export const TITLES = [
   { id: "champion", name: "Champion", b: "🏆", req: "Win a Tournament", test: (s) => s.cups >= 1 },
   { id: "lightbringer", name: "Lightbringer", b: "💡", req: "Finish Story Mode", test: (s, g) => !!(g.save.story && (g.save.story.done || []).length >= 8) },
   { id: "photographer", name: "Photographer", b: "📷", req: "Take a photo in Photo mode", test: (s) => s.photos >= 1 },
-  { id: "veteran", name: "Veteran", b: "🎖️", req: "Reach level 10", test: (s, g) => g.levels && g.levels.lv >= 10 },
-  { id: "elite", name: "Elite", b: "💠", req: "Reach level 25", test: (s, g) => g.levels && g.levels.lv >= 25 },
-  { id: "master", name: "Master", b: "🏅", req: "Reach level 50", test: (s, g) => g.levels && g.levels.lv >= 50 },
-  { id: "legendary", name: "Legendary", b: "🌟", req: "Reach level 100", test: (s, g) => g.levels && g.levels.lv >= 100 },
+  { id: "veteran", name: "Veteran", b: "🎖️", req: "Reach level 10", test: (s, g) => g.levels && g.levels.best >= 10 },
+  { id: "elite", name: "Elite", b: "💠", req: "Reach level 25", test: (s, g) => g.levels && g.levels.best >= 25 },
+  { id: "master", name: "Master", b: "🏅", req: "Reach level 50", test: (s, g) => g.levels && g.levels.best >= 50 },
+  { id: "legendary", name: "Legendary", b: "🌟", req: "Reach level 100", test: (s, g) => g.levels && g.levels.best >= 100 },
+  ...SHOP.map((it) => ({ id: it.id, name: it.name, b: it.b, req: `Buy in the Shop (${it.price} coins)`, test: (s, g) => !!(g.progress && g.progress.owns(it.id)) })),
+  ...TRACK_TITLES.map((t) => ({ id: t.id, name: t.name, b: t.b, req: `Reward Track tier ${t.tier}`, test: (s, g) => !!(g.progress && g.progress.tier >= t.tier) })),
+  { id: "grandmaster", name: "Grandmaster", b: "🎓", req: "Reach max mastery with a style", test: (s, g) => !!(g.progress && g.progress.maxMastery >= 10) },
   { id: "emperor", name: "Void Emperor", b: "🌌", req: "Secret", test: (s, g) => !!(g.save.asc && g.save.asc.shadow && g.save.asc.shadow.done3), secret: true },
   { id: "stormbringer", name: "Stormbringer", b: "⛈️", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("stormfire"), secret: true },
   { id: "umbral", name: "Umbral", b: "🌑", req: "Secret", test: (s, g) => (g.save.secrets || []).includes("umbra"), secret: true },
@@ -269,6 +273,7 @@ export class Fun {
       if (n !== this.lastCombo) { el.querySelector(".n").textContent = n; el.querySelector(".r").textContent = tier[0]; el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
       el.querySelector(".d").textContent = `${Math.round(P.comboDmg || 0)} damage`;
       el.querySelector(".t i").style.width = (clamp(P.comboT / 1.6, 0, 1) * 100).toFixed(0) + "%";
+      if (n > (P.matchCombo || 0)) P.matchCombo = n; // for challenges
       if (n > (g.save.stats.maxCombo || 0) && n >= 5) this.stat("maxCombo", n, true);
     } else el.hidden = true;
     this.lastCombo = n;

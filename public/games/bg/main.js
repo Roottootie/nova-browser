@@ -25,6 +25,7 @@ import "./styles-d.js"; // Inkblade, Comet Knight, Sandstorm, Plasma Ninja
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
+import { Progress } from "./progress.js"; // coins, challenges, mastery, shop, achievements, reward track, prestige
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
@@ -84,7 +85,7 @@ class Game {
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.music = new Music(this); // before the UI, which lists your songs in Settings
-    this.levels = new Levels(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
+    this.levels = new Levels(this); this.progress = new Progress(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
     this.ui = new UI(this);
     this.musicUI = new MusicUI(this);
     this.destruct = new Destruct(this);
@@ -388,7 +389,7 @@ class Game {
   startMatch(kind) {
     this.sfx.init();
     this.clearMatch();
-    this.music.matchStart(); this.levels.matchStart(); this.spec = null;
+    this.music.matchStart(); this.levels.matchStart(); this.progress.matchStart(); this.spec = null;
     this.lastMode = kind;
     const s = this.save;
     if (!this.styleUnlocked(s.style)) s.style = "brawler"; // the secret style is still locked
@@ -758,7 +759,7 @@ class Game {
     e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
     const again = e.querySelector('[data-a="again"]'); if (again) again.textContent = "Play again";
     this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
-    this.levels.matchEnd(winner); this.levels.renderEnd(e.querySelector(".xp")); this.ui.refreshMe(); // XP for the fight
+    this.levels.matchEnd(winner); this.levels.renderEnd(e.querySelector(".xp")); this.progress.matchEnd(winner); this.progress.renderEnd(e.querySelector(".prog")); this.ui.refreshMe(); // XP for the fight
     if (this.modes.victory(winner)) setTimeout(() => { if (this.state === "ended") this.ui.show("end"); }, 3400); // your victory pose first
     else this.ui.show("end");
     this.sfx.play(winner.isPlayer || (this.mode.raid && !winner.boss) ? "awaken" : "ko");

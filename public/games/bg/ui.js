@@ -39,6 +39,7 @@ export class UI {
     if (id === "survival") { this.g.startMatch("survival"); return; }
     if (id === "modes") this.g.modes2.renderMenu($("#modes .mgrid"));
     if (id === "story") this.g.story.renderMenu($("#story .slist"));
+    if (id === "progress") this.g.progress.render($("#progress .pwrap"));
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
@@ -51,7 +52,7 @@ export class UI {
   }
 
   show(id) {
-    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music", "modes", "story"]) $("#" + s).hidden = s !== id;
+    for (const s of ["loading", "menu", "setup", "online", "styles", "avatar", "settings", "controls", "credits", "pause", "end", "tourney", "music", "modes", "story", "progress"]) $("#" + s).hidden = s !== id;
     this.cur = id;
   }
   hideAll() { if (this.cur === "music") this.g.musicUI.close(); this.show(null); }
@@ -64,7 +65,8 @@ export class UI {
     $("#menu .me .sw").style.background = s.color; $("#menu .me .sw").style.boxShadow = `0 0 14px ${s.color}`;
     $("#menu .me .nm").textContent = g.playerName();
     { const L = g.levels.info, lvEl = $("#menu .me .lvl") || (() => { const x = document.createElement("div"); x.className = "lvl"; $("#menu .me .st").after(x); return x; })();
-      lvEl.innerHTML = `<b style="color:${levelColor(L.lv)}">Lv ${L.lv}</b><i><em style="width:${L.need ? Math.round((L.into / L.need) * 100) : 100}%"></em></i>`; }
+      const PR = g.progress ? g.progress.p : { prestige: 0, coins: 0 };
+      lvEl.innerHTML = `<b style="color:${levelColor(L.lv)}">${PR.prestige ? `<span style="color:#ffd23b">★${PR.prestige}</span> ` : ""}Lv ${L.lv}</b><span class="coins" style="margin-left:auto;font-weight:700;color:#ffd23b">🪙 ${PR.coins}</span><i><em style="width:${L.need ? Math.round((L.into / L.need) * 100) : 100}%"></em></i>`; }
     $("#menu .me .st").textContent = s.name + " · " + s.tag;
   }
 

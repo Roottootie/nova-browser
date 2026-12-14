@@ -290,6 +290,15 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
 #tips { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: rgba(6,5,20,.55); }
 #tips .panel { width: min(520px, 92vw); padding: 22px 24px; }
 #tips h2 { margin: 0 0 4px; } #tips p { color: var(--dim); margin: 0 0 14px; font-size: 14px; }
+#progress .ptop { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; font-size: 18px; } #progress .ptop .coins { color: var(--gold); }
+#progress .ptabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; } #progress .ptabs .btn { padding: 8px 12px; font-size: 13px; }
+#progress h3 { margin: 12px 0 6px; font-size: 15px; } #progress h3 small { opacity: .6; font-weight: 500; font-size: 12px; margin-left: 6px; }
+#progress .pnote { opacity: .8; font-size: 13px; margin: 2px 0 10px; }
+#progress .prow { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.04); border-radius: 10px; padding: 10px 12px; margin-bottom: 6px; } #progress .prow > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; } #progress .prow small { opacity: .7; font-size: 12px; } #progress .prow.ok b { color: #7bff9a; }
+.pbar { display: block; width: 120px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; flex: none; } .pbar em { display: block; height: 100%; background: linear-gradient(90deg, #ffd23b, #ff6ad5); }
+#progress .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; } #progress .pcard { display: flex; flex-direction: column; gap: 4px; text-align: left; background: rgba(255,255,255,.04); border-radius: 10px; padding: 10px 12px; border-left: 4px solid rgba(255,255,255,.15); } #progress .pcard small { opacity: .75; font-size: 12px; } #progress .pcard .pbar { width: 100%; } #progress .pcard.ok { border-left-color: #ffd23b; } #progress .pcard.lock { opacity: .55; } #progress .pcard.shop { border-left-color: #ffd23b; }
+#progress .ptrack { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; margin-top: 8px; } #progress .tt { background: rgba(255,255,255,.04); border-radius: 8px; padding: 7px; text-align: center; display: flex; flex-direction: column; gap: 2px; opacity: .6; } #progress .tt.ok { opacity: 1; background: rgba(255,210,59,.14); } #progress .tt.big { outline: 1px solid rgba(255,210,59,.5); } #progress .tt small { font-size: 11px; }
+#end .prog { margin: 8px 0 12px; padding: 10px 12px; background: rgba(255,255,255,.04); border-radius: 10px; font-size: 13px; } #end .prog .pgh { display: flex; justify-content: space-between; color: var(--gold); margin-bottom: 6px; } #end .prog .pgm { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; } #end .prog .pgm i { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; } #end .prog .pgm em { display: block; height: 100%; background: #ffd23b; } #end .prog .pgl { color: #7bff9a; font-size: 12.5px; }
 #modes .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
 #modes .mcard { text-align: left; padding: 14px 14px 12px; display: flex; flex-direction: column; gap: 5px; border-left: 4px solid var(--mc, #4ff0c8); }
 #modes .mcard b { font-size: 16px; } #modes .mcard small { opacity: 0.78; line-height: 1.35; font-size: 12.5px; }
@@ -330,6 +339,7 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
     <div class="btns2">
       <button class="btn" data-go="avatar">🧍 Avatar</button>
       <button class="btn" data-go="styles">⚡ Fighting Styles</button>
+      <button class="btn" data-go="progress">🎁 Progress</button>
       <button class="btn" data-go="music" hidden>🎵 Music</button>
       <button class="btn" data-go="settings">⚙ Settings</button>
       <button class="btn" data-go="controls">⌨ Controls</button>
@@ -447,6 +457,13 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
       <div><kbd>Esc</kbd>Pause (the game also pauses by itself if you switch tabs, except online)</div>
       <div><kbd>R</kbd> / <kbd>Enter</kbd>Rematch, on the results screen</div>
     </div>
+  </div>
+</div>
+
+<div id="progress" class="screen page" hidden>
+  <div class="panel">
+    <div class="head"><h2>🎁 Progress</h2><span class="sp"></span><button class="btn" data-go="menu">Back</button></div>
+    <div class="pwrap"></div>
   </div>
 </div>
 
@@ -580,6 +597,7 @@ body.touch #spec { bottom: auto; top: 30%; } body.touch #spec em { display: none
   <div class="panel">
     <h2 class="t"></h2>
     <div class="xp" hidden></div>
+    <div class="prog" hidden></div>
     <table><thead><tr><th>Fighter</th><th>KOs</th><th>Falls</th><th>Damage</th></tr></thead><tbody></tbody></table>
     <button class="btn big primary" data-a="again">Play again</button>
     <button class="btn big" data-a="quit">Menu</button>
