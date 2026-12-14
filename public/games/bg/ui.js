@@ -1,6 +1,7 @@
 // Neon Battlegrounds — menus, avatar creator, settings and HUD.
 import * as THREE from "three";
 import { EMOTES } from "./avatar.js";
+import { emoteLevel, trailLevel, levelColor } from "./levels.js";
 import { STYLES, STYLE_IDS, AV, GRAPHICS, CREDITS, randomAvatar, ASCENSIONS, ASCENSIONS2, ASCENSIONS3, ASTRAL_REQ, styleDef } from "./config.js";
 import { MOON, BH, EARTH_C, SPACE_Y, CITY } from "./space.js";
 
@@ -17,6 +18,7 @@ export class UI {
       const go = e.target.closest("[data-go]"); if (go) { this.g.sfx.init(); this.g.sfx.play("ui"); this.nav(go.dataset.go); }
       const st = e.target.closest("[data-start]"); if (st) { this.g.sfx.init(); this.g.startMatch(st.dataset.start); this.g.maybeTips(); }
       if (e.target.closest("#tips [data-a=tipsok]")) this.g.closeTips();
+      const sp = e.target.closest("#spec [data-spec]"); if (sp) this.g.specCycle(+sp.dataset.spec);
     });
     $("#pause").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "resume") this.g.resume(); if (a.dataset.a === "photo") this.g.modes.enterPhoto(); if (a.dataset.a === "quit") this.g.toMenu(); });
     $("#end").addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; if (a.dataset.a === "again") { if (this.g.lastMode === "tourney") { this.g.toMenu(); this.nav("tourney"); } else this.g.startMatch(this.g.lastMode || "ffa"); } if (a.dataset.a === "quit") this.g.toMenu(); });
@@ -38,7 +40,7 @@ export class UI {
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
-    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); this.g.fun.renderTitles($("#styles .titles")); }
+    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); this.g.fun.renderTitles($("#styles .titles")); this.g.levels.renderRoad($("#styles .levels")); }
     if (id === "tourney") this.g.fun.openTourney();
     if (id === "music") { if (!this.musicLock()) return; this.g.musicUI.open(); }
     if (this.cur === "music" && id !== "music") this.g.musicUI.close();
@@ -59,6 +61,8 @@ export class UI {
     const g = this.g, s = styleDef(g.save.style, g.ascOn(g.save.style));
     $("#menu .me .sw").style.background = s.color; $("#menu .me .sw").style.boxShadow = `0 0 14px ${s.color}`;
     $("#menu .me .nm").textContent = g.playerName();
+    { const L = g.levels.info, lvEl = $("#menu .me .lvl") || (() => { const x = document.createElement("div"); x.className = "lvl"; $("#menu .me .st").after(x); return x; })();
+      lvEl.innerHTML = `<b style="color:${levelColor(L.lv)}">Lv ${L.lv}</b><i><em style="width:${L.need ? Math.round((L.into / L.need) * 100) : 100}%"></em></i>`; }
     $("#menu .me .st").textContent = s.name + " · " + s.tag;
   }
 
@@ -150,7 +154,7 @@ export class UI {
     const gfxSeg = () => this.seg($('#settings [data-k="gfx"]'), [["auto", "Auto"], ...Object.entries(GRAPHICS).map(([k, v]) => [k, v.label])], s.gfx, (v) => { s.gfx = v; gn.textContent = notes[v]; g.persist(); g.applyGraphics(); });
     gfxSeg(); gn.textContent = notes[s.gfx];
     const yn = (k) => this.seg($(`#settings [data-k="${k}"]`), [[1, "On"], [0, "Off"]], s[k] ? 1 : 0, (v) => { s[k] = !!+v; g.persist(); g.applySettings(); });
-    yn("shake"); yn("invY"); yn("fps"); yn("flash"); yn("cutscenes"); yn("killcam"); yn("ragdoll");
+    yn("shake"); yn("invY"); yn("fps"); yn("flash"); yn("cutscenes"); yn("killcam"); yn("ragdoll"); yn("spectate");
     this.seg($('#settings [data-k="weather"]'), [["auto", "Changes"], ["clear", "Clear"], ["rain", "Rain"], ["storm", "Storm"], ["snow", "Snow"], ["fog", "Fog"]], s.weather || "auto", (v) => { s.weather = v; g.persist(); });
     this.seg($('#settings [data-k="tod"]'), [["cycle", "Day/night cycle"], ["day", "Day"], ["sunset", "Sunset"], ["night", "Night"]], s.tod || "cycle", (v) => { s.tod = v; g.persist(); });
     const en = { auto: "Picks by graphics mode: 1K on Low/Medium, 4K on High, 8K on Ultra/Insane.", "1k": "1K Earth and 1K Moon (about 2 MB). Fastest.", "4k": "4K Earth and 2K Moon (about 15 MB, ~150 MB of graphics memory).", "8k": "4K Earth with 8K clouds and 2K Moon (about 29 MB, ~290 MB of graphics memory). Strong graphics card needed." };
@@ -204,7 +208,7 @@ export class UI {
       case "shirt": h = grid("shirt", AV.shirts, "Top") + sw("shirtColor", AV.colors, "Main colour") + sw("shirt2", AV.colors, "Second colour"); break;
       case "pants": h = grid("legs", AV.legs, "Pants style") + sw("pants", AV.colors, "Pants") + grid("shoeStyle", AV.shoeStyles, "Shoes") + sw("shoes", AV.colors, "Shoe colour") + grid("gloves", AV.gloves, "Gloves") + sw("gloveColor", AV.colors, "Glove colour"); break;
       case "acc": h = grid("acc", AV.accs, "Extra") + sw("accColor", AV.colors, "Colour") + grid("acc2", AV.accs, "Second extra (wear two at once)") + sw("acc2Color", AV.colors, "Colour"); break;
-      case "trail": h = grid("trail", AV.trails, "Trail") + sw("trailColor", AV.colors, "Colour") + `<p style="color:var(--dim);font-size:12.5px;margin:8px 0 0">Your trail shows up when you run fast, dash, swing or fly. Rainbow ignores the colour.</p>`; break;
+      case "trail": h = grid("trail", AV.trails, "Trail").replace(/data-v="(\w+)">([^<]+)</g, (m, v, nm) => { const need = trailLevel(v); return need && this.g.levels.lv < need ? `data-v="${v}" style="opacity:.5" title="Unlocks at level ${need}">${nm} 🔒${need}<` : m; }) + sw("trailColor", AV.colors, "Colour") + `<p style="color:var(--dim);font-size:12.5px;margin:8px 0 0">Your trail shows up when you run fast, dash, swing or fly. Rainbow ignores the colour.</p>`; break;
       case "outfits": {
         const o = this.g.save.outfits || [];
         h = `<div><div class="lbl">Outfits</div><p style="color:var(--dim);font-size:12.5px;margin:0 0 8px">Save up to three looks and switch between them any time.</p>` + [0, 1, 2].map((i) => {
@@ -226,6 +230,7 @@ export class UI {
         this.g.sfx.play("ui"); this.renderAvatarTab(); return;
       }
       const c = e.target.closest("[data-c]"), v = e.target.closest("[data-v]"); const box = e.target.closest("[data-key]"); if (!box) return;
+      if (v && box.dataset.key === "trail" && !this.g.levels.has("trail", v.dataset.v)) { this.toast(`🔒 That trail unlocks at level ${trailLevel(v.dataset.v)}`, "#ff5a6e", 1.8); return; }
       if (c) d[box.dataset.key] = c.dataset.c; else if (v) d[box.dataset.key] = v.dataset.v; else return;
       this.g.sfx.play("ui"); this.renderAvatarTab(); this.g.previewAvatar(d);
     };
@@ -236,9 +241,11 @@ export class UI {
   toggleEmotes(on) {
     const el = $("#hud .emotes"); this.emotesOpen = on ?? !this.emotesOpen;
     if (this.emotesOpen && !el.childElementCount) {
-      el.innerHTML = EMOTES.map((e, i) => `<button data-emo="${i}"><kbd>${i < 9 ? i + 1 : "·"}</kbd>${e.name}</button>`).join("");
+      el.innerHTML = EMOTES.map((e, i) => { const need = emoteLevel(e.id), locked = need && this.g.levels.lv < need; return `<button data-emo="${i}"${locked ? ` class="locked" title="Unlocks at level ${need}"` : ""}><kbd>${i < 9 ? i + 1 : "·"}</kbd>${e.name}${locked ? ` <small>🔒 Lv ${need}</small>` : ""}</button>`; }).join("");
+      this._emoLv = this.g.levels.lv;
       el.onclick = (ev) => { const b = ev.target.closest("[data-emo]"); if (!b || !this.g.player) return; this.g.player.emote(+b.dataset.emo); this.toggleEmotes(false); };
     }
+    if (this.emotesOpen && this._emoLv !== this.g.levels.lv) { el.innerHTML = ""; this.emotesOpen = false; return this.toggleEmotes(true); } // levelled up: redraw
     el.hidden = !this.emotesOpen;
   }
 
@@ -350,7 +357,7 @@ export class UI {
       const list = [...g.fighters].sort((a, b) => b.kills - a.kills || a.deaths - b.deaths).slice(0, 8);
       const TC = { blue: "#3b8bff", red: "#ff3b4e" }, teams = g.modes.usesTeams();
       const head = teams ? `<div class="goal" style="display:flex;gap:10px"><span style="color:${TC.blue}">BLUE ${g.modes.teamScore("blue")}</span><span style="color:${TC.red}">RED ${g.modes.teamScore("red")}</span></div>` : "";
-      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${esc(f.name)}${(() => { const T = f.av && f.av.desc && g.fun.titleOf(f.av.desc.title); return T ? ` <small title="${esc(T.name)}">${T.b}</small>` : ""; })()}</span><span>${f.kills} / ${f.deaths}</span></div>`).join("");
+      $(".score", hud).innerHTML = `<div class="goal">${g.mode.name}${g.mode.goal ? " · first to " + g.mode.goal : ""}</div>` + head + list.map((f) => `<div class="${f.isPlayer ? "me" : ""}"><span${TC[f.team] ? ` style="color:${TC[f.team]}"` : ""}>${f.av && f.av.desc && f.av.desc.lv > 1 ? `<small style="color:${levelColor(f.av.desc.lv)};font-weight:800">${f.av.desc.lv}</small> ` : ""}${esc(f.name)}${(() => { const T = f.av && f.av.desc && g.fun.titleOf(f.av.desc.title); return T ? ` <small title="${esc(T.name)}">${T.b}</small>` : ""; })()}</span><span>${f.kills} / ${f.deaths}</span></div>`).join("");
     }
     // name plates
     const seen = new Set();
@@ -358,7 +365,8 @@ export class UI {
       if (f === P) continue;
       seen.add(f);
       let pl = this.plates.get(f);
-      if (!pl) { pl = document.createElement("div"); pl.className = "plate"; pl.innerHTML = `<span></span><i><em></em></i>`; $(".plates", hud).appendChild(pl); this.plates.set(f, pl); pl.firstChild.textContent = f.name; { const tt = f.av && f.av.desc && f.av.desc.title, T = tt && tt !== "rookie" && g.fun.titleOf(tt); if (T) { const sm = document.createElement("small"); sm.className = "ttl"; sm.textContent = T.b + " " + T.name; pl.insertBefore(sm, pl.children[1]); } } pl.firstChild.style.color = ({ blue: "#3b8bff", red: "#ff3b4e" })[f.team] || f.S.color; }
+      if (!pl) { pl = document.createElement("div"); pl.className = "plate"; pl.innerHTML = `<span></span><i><em></em></i>`; $(".plates", hud).appendChild(pl); this.plates.set(f, pl); pl.firstChild.textContent = f.name; { const lv = f.av && f.av.desc && f.av.desc.lv; if (lv > 1) { const b = document.createElement("b"); b.className = "lv"; b.textContent = lv; b.style.background = levelColor(lv); pl.insertBefore(b, pl.firstChild); } }
+        { const tt = f.av && f.av.desc && f.av.desc.title, T = tt && tt !== "rookie" && g.fun.titleOf(tt); if (T) { const sm = document.createElement("small"); sm.className = "ttl"; sm.textContent = T.b + " " + T.name; pl.insertBefore(sm, pl.children[1]); } } pl.firstChild.style.color = ({ blue: "#3b8bff", red: "#ff3b4e" })[f.team] || f.S.color; }
       const away = f.remote && (f.netAway || performance.now() / 1000 - (f.lastNet || f.addedAt || 0) > 3); // tabbed out or lagging
       if (away !== pl._away) { pl._away = away; pl.firstChild.textContent = f.name + (away ? " · AFK" : ""); pl.classList.toggle("afk", away); }
       const d = f.pos.distanceTo(cam.position);

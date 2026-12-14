@@ -20,6 +20,7 @@ import "./stormfire.js"; // Stormfire: secret fire + lightning style
 import "./umbra.js"; // Umbra: secret dark-energy style
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
+import { Levels } from "./levels.js"; // XP + level rewards
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
@@ -77,6 +78,7 @@ class Game {
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.music = new Music(this); // before the UI, which lists your songs in Settings
+    this.levels = new Levels(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
     this.ui = new UI(this);
     this.musicUI = new MusicUI(this);
     this.destruct = new Destruct(this);
@@ -120,7 +122,7 @@ class Game {
   load() {
     let s = {};
     try { s = JSON.parse(localStorage.getItem(SKEY) || "{}"); } catch (e) { s = {}; }
-    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true, killcam: true, ragdoll: true, music: true, musicVol: 0.6, musicLoop: false, musicShuffle: false }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
+    return Object.assign({ avatar: Object.assign({}, DEFAULT_AVATAR), style: "powerhouse", bots: 3, diff: "normal", goal: 10, gfx: "auto", autoPick: null, rscale: 1, sens: 0.0022, vol: 0.7, shake: true, invY: false, fps: false, flash: true, earth: "auto", cutscenes: true, killcam: true, ragdoll: true, spectate: true, music: true, musicVol: 0.6, musicLoop: false, musicShuffle: false }, s, { avatar: this.fixAvatar(Object.assign({}, DEFAULT_AVATAR, s.avatar || {})) });
   }
   persist() { try { localStorage.setItem(SKEY, JSON.stringify(this.save)); } catch (e) { /* ignore */ } }
 
@@ -380,7 +382,7 @@ class Game {
   startMatch(kind) {
     this.sfx.init();
     this.clearMatch();
-    this.music.matchStart();
+    this.music.matchStart(); this.levels.matchStart(); this.spec = null;
     this.lastMode = kind;
     const s = this.save;
     if (!this.styleUnlocked(s.style)) s.style = "brawler"; // the secret style is still locked
@@ -466,6 +468,7 @@ class Game {
     pick("build", AV.builds); pick("face", AV.faces); pick("hair", AV.hairs); pick("hat", AV.hats); pick("shirt", AV.shirts); pick("legs", AV.legs);
     pick("shoeStyle", AV.shoeStyles); pick("gloves", AV.gloves); pick("acc", AV.accs); pick("acc2", AV.accs); pick("trail", AV.trails);
     if (SKIN_IDS.includes(a.ultSkin)) d.ultSkin = a.ultSkin;
+    if (Number.isInteger(a.lv) && a.lv >= 1 && a.lv <= 100) d.lv = a.lv; // level (shown on your name plate)
     if (TITLE_IDS.includes(a.title)) d.title = a.title; // title + badge // ult skin (unlocks are checked when you pick one)
     return d;
   }
@@ -492,7 +495,7 @@ class Game {
     this.ui.setupHud(this.player);
     this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
     this.state = "play";
-    this.music.matchStart(); // the room is joined: start the music (the host shares theirs)
+    this.music.matchStart(); this.levels.matchStart(); this.spec = null; // the room is joined: start the music (the host shares theirs)
     this.ui.toast("Room " + net.room, STYLES[s.style].color, 2.2);
     setTimeout(() => this.state === "play" && this.mode.online && this.ui.toast(net.pub ? "Public room · others can join anytime" : "Share code " + net.room + " with friends", "#9fd8ff", 2.6), 2300);
   }
@@ -696,6 +699,7 @@ class Game {
 
   onKO(f, killer) {
     this.fun.onKO(f, killer); // finishers + stats
+    if (f.isPlayer && killer && killer !== f) this.lastKiller = killer; // spectate them while you wait
     if (f.isPlayer && killer && killer !== f && this.mode.respawn && !f.noRespawn && !this.mode.training) setTimeout(() => { if (this.state === "play" && f.ko && !this.extras.cut) this.killcam.start(killer, f); }, 700); // kill cam (not over the final-KO slow-mo)
     const nm = (x) => `<b style="color:${x.S.color}">${x.name.replace(/[<>&]/g, "")}</b>`;
     if (this.state === "play") this.ui.feed(killer ? `${nm(killer)} KO'd ${nm(f)}` : `${nm(f)} fell`);
@@ -743,6 +747,7 @@ class Game {
     e.querySelector("tbody").innerHTML = [...this.fighters].sort((a, b) => b.kills - a.kills).map((f) => `<tr style="${f.isPlayer ? "color:var(--gold)" : ""}"><td>${f.name.replace(/[<>&]/g, "")} <small style="color:${f.S.color}">${f.S.name}</small></td><td>${f.kills}</td><td>${f.deaths}</td><td>${Math.round(f.dmgDone)}</td></tr>`).join("");
     const again = e.querySelector('[data-a="again"]'); if (again) again.textContent = "Play again";
     this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
+    this.levels.matchEnd(winner); this.levels.renderEnd(e.querySelector(".xp")); this.ui.refreshMe(); // XP for the fight
     if (this.modes.victory(winner)) setTimeout(() => { if (this.state === "ended") this.ui.show("end"); }, 3400); // your victory pose first
     else this.ui.show("end");
     this.sfx.play(winner.isPlayer || (this.mode.raid && !winner.boss) ? "awaken" : "ko");
@@ -783,6 +788,7 @@ class Game {
       if (e.target && e.target.tagName === "INPUT") return;
       const k = e.code;
       if (this.state === "tips") { if (k === "Enter" || k === "Space" || k === "Escape") { e.preventDefault(); this.closeTips(); } return; }
+      if (this.spec && this.state === "play" && (k === "KeyA" || k === "ArrowLeft" || k === "KeyD" || k === "ArrowRight")) this.specCycle(k === "KeyA" || k === "ArrowLeft" ? -1 : 1);
       if (this.state === "ended" && this.ui.cur === "end" && (k === "Enter" || k === "KeyR")) { const b = document.querySelector('#end [data-a="again"]'); if (b) b.click(); return; } // quick rematch
       if (this.state === "photo") { this.modes.photoKey(k); if (k === "Escape") return; }
       if (k === "Escape") { if (this.state === "paused") this.resume(); else if (this.state === "play") this.pause(); return; }
@@ -800,6 +806,7 @@ class Game {
     cv.addEventListener("contextmenu", (e) => e.preventDefault());
     cv.addEventListener("mousedown", (e) => {
       this.sfx.init();
+      if (this.spec && this.state === "play" && e.button === 0 && document.pointerLockElement) { this.specCycle(1); return; } // spectating: click = next player
       if (this.state === "avatar") { c.avDrag = true; return; }
       if (!isGame() || this.touch) return;
       if (this.state === "photo") { c.rmb = true; return; } // photo mode: drag to look
@@ -946,8 +953,9 @@ class Game {
       return;
     }
     if (this.extras.cameraOverride(dt)) { this.applyFP(P, false); return; } // a cutscene or a beam clash has the camera
+    const S = this.specTarget(), F = S || P; // knocked out: watch someone else
     if (this.lockTarget && (this.lockTarget.ko || this.lockTarget.pos.distanceTo(P.pos) > 90)) this.lockTarget = null;
-    if (this.lockTarget) {
+    if (this.lockTarget && !S) {
       const T = this.lockTarget, want = Math.atan2(T.pos.x - P.pos.x, T.pos.z - P.pos.z);
       let d = want - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 6);
     }
@@ -975,7 +983,7 @@ class Game {
       if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
       return;
     }
-    const focus = _v.copy(P.pos).setY(P.pos.y + 4.4);
+    const focus = _v.copy(F.pos).setY(F.pos.y + 4.4);
     const dir = _v2.set(Math.sin(c.yaw) * Math.cos(c.pitch), -Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));
     if (c.locked) focus.addScaledVector(new THREE.Vector3(-Math.cos(c.yaw), 0, Math.sin(c.yaw)), -1.8);
     // pull in if a mountain is in the way
@@ -985,9 +993,34 @@ class Game {
     cam.position.copy(focus).addScaledVector(dir, -this.camDist);
     if (this.save.shake && this.fx.shake > 0) { const s = this.fx.shake * this.fx.shake * 0.7; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.position.z += (Math.random() - 0.5) * s; }
     cam.lookAt(focus);
-    const sp = Math.hypot(P.vel.x, P.vel.z);
+    const sp = Math.hypot(F.vel.x, F.vel.z);
     const fov = 70 + Math.min(12, Math.max(0, sp - 25) * 0.2) + (P.warp || 0) * 14 + this.fx.fovKick;
     if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
+  }
+
+  // ---------------- spectating while you're knocked out ----------------
+  specTarget() {
+    const P = this.player;
+    if (!P || !P.ko || this.state !== "play" || this.save.spectate === false || this.killcam.on) { this.spec = null; return null; }
+    const ok = (f) => f && f !== P && !f.ko && this.fighters.includes(f) && f.av && f.av.root.visible;
+    if (!ok(this.spec)) {
+      const live = this.fighters.filter(ok);
+      this.spec = ok(this.lastKiller) ? this.lastKiller : live.find((f) => P.team && f.team === P.team) || live.sort((a, b) => b.kills - a.kills)[0] || null;
+    }
+    return this.spec;
+  }
+  specCycle(dir) {
+    const P = this.player; if (!this.spec) return;
+    const live = this.fighters.filter((f) => f !== P && !f.ko && f.av && f.av.root.visible); if (live.length < 2) return;
+    const i = live.indexOf(this.spec); this.spec = live[(i + dir + live.length) % live.length]; this.sfx.play("ui");
+  }
+  specHud() {
+    const el = this._specEl || (this._specEl = document.getElementById("spec")); if (!el) return;
+    const S = this.state === "play" ? this.specTarget() : null; if (!S) { if (!el.hidden) el.hidden = true; return; }
+    el.hidden = false; const P = this.player, n = el.querySelector(".n"), r = el.querySelector(".r");
+    if (this._specShown !== S) { this._specShown = S; n.textContent = S.name; n.style.color = S.S.color; el.querySelector(".s").textContent = S.S.name; }
+    const left = this.mode.respawn && !P.noRespawn ? Math.max(0, 4 - P.koT) : -1;
+    const t = left >= 0 ? `Respawning in ${Math.ceil(left)}` : "Waiting for the fight to end"; if (r.textContent !== t) r.textContent = t;
   }
 
   isNear(p, d) { return this.camera.position.distanceTo(p) < d; }
@@ -1049,6 +1082,7 @@ class Game {
     if (this.aoPass) { this.aoCam.copy(this.camera); this.aoCam.layers.set(0); }
     this.killcam.tick(dt);
     this.music.tick(dt);
+    this.specHud();
     if (this.composer) this.composer.render(); else this.renderer.render(this.scene, this.camera);
     this.modes.afterRender(); // photo mode: save the picture right after it's drawn
   }

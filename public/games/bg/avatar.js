@@ -454,6 +454,14 @@ export const EMOTES = [
   { id: "pointsky",  name: "Point Up",    dur: 4, pose: (t) => P({ rax: -3.05, raz: -0.15, lax: -0.25, laz: 0.4, hx: -0.45, tx: -0.14, bh: 0.05 }) },
   { id: "kneel",     name: "Kneel",       dur: 4, pose: (t) => P({ bh: -0.95, llx: -1.55, rlx: 0.35, lax: -0.45, rax: -1.25, raz: 0.15, tx: 0.12, hx: 0.25 }) },
   { id: "float",     name: "Levitate",    dur: 4, pose: (t) => P({ bh: 0.9 + Math.sin(t * 2) * 0.25, llx: -1.45, rlx: -1.45, llz: 0.55, rlz: -0.55, lax: -0.5, rax: -0.5, laz: 0.55, raz: -0.55, hx: -0.1 }) },
+  // unlocked by levelling up (levels.js)
+  { id: "bow",        name: "Bow",        dur: 2.6, pose: (t) => { const k = Math.min(1, t * 2.5) * (t > 1.9 ? Math.max(0, 1 - (t - 1.9) * 2.5) : 1); return P({ tx: 0.8 * k, hx: 0.35 * k, rax: -0.25 - 0.9 * k, raz: 0.6 * k, lax: 0.15, laz: 0.12 }); } },
+  { id: "shadowbox",  name: "Shadowbox",  dur: 3.5, pose: (t) => { const s = Math.sin(t * 11), c = Math.cos(t * 11); return P({ rax: -1.55 + (s > 0 ? 0 : 0.85), raz: 0.25, lax: -1.55 + (s > 0 ? 0.85 : 0), laz: -0.25, bh: Math.abs(c) * 0.12 - 0.15, by: s * 0.18, tx: 0.12, llx: 0.25, rlx: -0.25, hy: -s * 0.1 }); } },
+  { id: "robot",      name: "Robot",      dur: 4,   pose: (t) => { const k = Math.floor(t * 2.5) % 4; return P({ rax: [-1.57, -2.6, -1.57, 0][k], lax: [0, -1.57, -2.6, -1.57][k], raz: -0.1, laz: 0.1, hy: [0.5, 0, -0.5, 0][k], by: [0, 0.35, 0, -0.35][k], bh: -0.05 }); } },
+  { id: "cheer",      name: "Cheer",      dur: 3,   pose: (t) => { const s = Math.sin(t * 9); return P({ rax: -2.85 + s * 0.2, raz: -0.45, lax: -2.85 - s * 0.2, laz: 0.45, bh: Math.abs(Math.sin(t * 5.5)) * 0.55, hx: -0.25, llx: Math.abs(s) * 0.3, rlx: Math.abs(s) * 0.3 }); } },
+  { id: "breakdance", name: "Breakdance", dur: 4,   pose: (t) => { const s = Math.sin(t * 10); return P({ bh: -1.25, by: t * 9, tx: 0.35, lax: -0.35, laz: 1.25, rax: -0.35, raz: -1.25, llx: -1.2 + s * 0.9, rlx: -1.2 - s * 0.9, llz: 0.4, rlz: -0.4 }); } },
+  { id: "meditate",   name: "Meditate",   dur: 6,   pose: (t) => P({ bh: 0.55 + Math.sin(t * 1.6) * 0.18, llx: -1.5, rlx: -1.5, llz: 0.85, rlz: -0.85, lax: -0.55, rax: -0.55, laz: 0.95, raz: -0.95, hx: 0.12, tx: -0.04 }) },
+  { id: "throne",     name: "Throne",     dur: 6,   pose: (t) => P({ bh: -1.35 + Math.sin(t * 1.2) * 0.06, llx: -1.5, rlx: -1.2, llz: 0.15, rlz: -0.05, lax: -1.05, rax: -0.6, laz: 0.35, raz: -0.75, tx: -0.18, hx: -0.12, hy: Math.sin(t * 0.6) * 0.35 }) },
 ];
 
 export { ease, lerp };

@@ -1,6 +1,7 @@
 // Neon Battlegrounds — fighters, physics, hits, and every move for all five styles.
 import * as THREE from "three";
 import { Avatar, POSE, ATK, lerp, EMOTES } from "./avatar.js";
+import { emoteLevel } from "./levels.js";
 import { STYLES, ASCENSIONS, ASCENSIONS3, styleDef } from "./config.js";
 import { LIMIT } from "./world.js";
 const OUTER = 9000; // how far you can fly out past the map at low altitude
@@ -799,6 +800,7 @@ export class Fighter {
   // play an emote (cancelled by moving or attacking)
   emote(i, fromNet) {
     const E = EMOTES[i]; if (!E || (!fromNet && !this.canAct()) || this.flying) return;
+    if (this.isPlayer && !fromNet && this.game.levels && !this.game.levels.has("emote", E.id)) { this.game.ui.toast(`🔒 ${E.name} unlocks at level ${emoteLevel(E.id)}`, "#ff5a6e", 1.8); return; } // level reward
     this.act({ name: "emote", dur: E.dur, lockMove: false, anim: (u, a) => E.pose(a.t), tick: () => { this.vel.x *= 0.7; this.vel.z *= 0.7; } });
     if (!fromNet) this.emit({ k: "emo", e: i });
   }

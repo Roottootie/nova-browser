@@ -503,7 +503,7 @@ export const AV = {
   gloves: ["none", "gloves", "fingerless", "gauntlets"],
   accs: ["none", "scarf", "cape", "headband", "horns", "halo", "backpack", "goggles", "wings", "jetpack", "sword", "mask", "chain", "bowtie", "shoulderpads", "shield"],
   builds: ["classic", "slim", "buff"],
-  trails: ["none", "neon", "fire", "rainbow", "sparkle", "smoke", "lightning", "bubbles", "stars", "ghost"],
+  trails: ["none", "neon", "fire", "rainbow", "sparkle", "smoke", "lightning", "bubbles", "stars", "ghost", "comet", "embers", "aurora", "galaxy", "storm", "dragon", "legend"], // the last 7 unlock with levels
 };
 
 export const DEFAULT_AVATAR = {
@@ -526,7 +526,7 @@ export function randomAvatar(seed) {
     shirt: p(AV.shirts), shirtColor: p(AV.colors), shirt2: p(AV.colors), legs: p(AV.legs), pants: p(AV.colors), shoeStyle: p(AV.shoeStyles), shoes: p(AV.colors),
     gloves: maybe(AV.gloves, 0.35), gloveColor: p(AV.colors),
     acc: p(AV.accs), accColor: p(AV.colors), acc2: maybe(AV.accs, 0.25), acc2Color: p(AV.colors), neon: p(AV.colors.slice(0, 8)),
-    trail: maybe(AV.trails, 0.35), trailColor: p(AV.colors.slice(0, 9)),
+    trail: maybe(AV.trails.slice(0, 10), 0.35), trailColor: p(AV.colors.slice(0, 9)),
   };
 }
 

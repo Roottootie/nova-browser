@@ -206,6 +206,7 @@ export class Extras {
       const sp = f.vel.length(); if (sp < (f.flying ? 40 : 34) && !(f.action && /dash|swing|slide|rush|bjump|charge/.test(f.action.name))) { f._tp = null; continue; }
       const col = new THREE.Color(d.trailColor || "#2fd8ff").getHex(), p = f.chestV(_a).addScaledVector(f.vel, -0.015);
       if (d.trail === "lightning") { f._tT = (f._tT || 0) - dt; if (f._tT <= 0) { f._tT = 0.045; if (f._tp) g.fx.bolt(f._tp, p.clone(), { color: col, width: 0.12, dur: 0.18, segs: 4 }); f._tp = p.clone(); } continue; }
+      if (d.trail === "storm") { f._tT = (f._tT || 0) - dt; if (f._tT <= 0) { f._tT = 0.04; if (f._tp) { for (const o of [-0.7, 0.7]) g.fx.bolt(f._tp.clone().setY(f._tp.y + o), p.clone().setY(p.y + o), { color: col, width: 0.16, dur: 0.22, segs: 5, jag: 0.6 }); g.fx.burst({ pos: p, n: 2, cell: "spark4", color: 0xffffff, color2: col, size: [1.6, 0.2], speed: [2, 6], life: [0.15, 0.3], bright: 2 }); } f._tp = p.clone(); } continue; }
       if (Math.random() > dt * 45 * k) continue;
       const o = { pos: p, n: 1, radius: 0.6, speed: [0, 1.2], life: [0.3, 0.5], bright: 1.8 };
       switch (d.trail) {
@@ -217,6 +218,13 @@ export class Extras {
         case "bubbles": Object.assign(o, { cell: "circle", color: col, size: [0.8, 1.4], radius: 1.2, life: [0.4, 0.8], bright: 1.4 }); break;
         case "stars": Object.assign(o, { cell: "star8", color: 0xffffff, color2: col, size: [2.2, 0.4], radius: 1, bright: 2 }); break;
         case "ghost": if (Math.random() < 0.3) g.fx.ghost(f.av, col, 0.12); continue;
+        // level rewards
+        case "comet": g.fx.burst({ pos: p, n: 1, cell: "circle", color: 0xffffff, color2: col, size: [3.2, 0.4], life: [0.25, 0.4], bright: 2.4 }); Object.assign(o, { cell: "spark", color: col, size: [2.4, 0.2], life: [0.4, 0.6] }); break;
+        case "embers": Object.assign(o, { cell: Math.random() < 0.6 ? "flame" : "spark4", color: 0xffe0a0, color2: col, size: [1.3, 0.2], up: 1.4, speed: [1, 3.5], radius: 1.1, life: [0.5, 0.9] }); break;
+        case "aurora": Object.assign(o, { cell: "smoke", color: new THREE.Color().setHSL(0.36 + 0.42 * (0.5 + 0.5 * Math.sin(g.time * 1.3 + f.idx)), 1, 0.55).getHex(), size: [3, 5.5], life: [0.6, 1], bright: 0.7, radius: 1 }); break;
+        case "galaxy": if (Math.random() < 0.5) Object.assign(o, { cell: "star8", color: 0xffffff, color2: 0xb48cff, size: [1.8, 0.2], radius: 1.6, bright: 2.2 }); else Object.assign(o, { cell: "circle", color: Math.random() < 0.5 ? col : 0x5a3cff, size: [1.4, 0.2], radius: 1.4, life: [0.5, 0.8], bright: 1.6 }); break;
+        case "dragon": Object.assign(o, { cell: "flame", color: 0xffffff, color2: col, size: [3.6, 0.5], up: 0.8, radius: 0.9, bright: 2 }); if (Math.random() < 0.3) g.fx.burst({ pos: p, n: 1, cell: "smoke", alpha: true, color: 0x302830, size: [2.5, 4.5], life: [0.5, 0.9], a0: 0.45 }); break;
+        case "legend": Object.assign(o, { cell: Math.random() < 0.5 ? "star8" : "spark", color: 0xffffff, color2: 0xffd23b, size: [2.4, 0.3], radius: 1.2, bright: 2.4 }); if (Math.random() < 0.08) g.fx.ring(p.clone(), { color: 0xffd23b, r1: 3, dur: 0.35 }); break;
         default: continue;
       }
       g.fx.burst(o);
