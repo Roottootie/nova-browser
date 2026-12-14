@@ -134,7 +134,51 @@ export const STYLES = {
       { id: "wburst", name: "Web Burst",   cd: 11,  desc: "A burst of web all around you that snares everyone close." },
     ],
     awaken: { name: "Silk Storm", ult: "Cocoon Barrage", desc: "Every hit snares for a moment and cooldowns recharge 30% faster. Ult: wrap everyone nearby in silk, then reel them in and slam them down." },
-  },  stormfire: { // secret: only unlocked with its code
+  },  gravity: {
+    name: "Gravity Warden", color: "#8f7bff", glow: 0x5a3cff, aura: 0xb9a8ff, tag: "Everything falls toward you.",
+    passive: "Heavy Hand: your hits drag people toward you, so they can't get away.",
+    moves: [
+      { id: "gw_well", name: "Pull Well", cd: 7, desc: "Open a gravity well that drags everyone in, then implodes." },
+      { id: "gw_orbit", name: "Orbit Throw", cd: 8, desc: "Grab someone, swing them around you, and fling them." },
+      { id: "gw_float", name: "Weightless", cd: 9, desc: "Everyone close floats up helplessly." },
+      { id: "gw_crush", name: "Crush", cd: 8, desc: "Slam everyone nearby into the ground (much harder if they're in the air)." },
+    ],
+    awaken: { name: "Singularity", ult: "Event Horizon", desc: "Gravity moves. Ult: a black hole opens and everything spirals into it before it bursts." },
+  },
+  tide: {
+    name: "Tidecaller", color: "#2fb8ff", glow: 0x0a6aff, aura: 0x7ae8ff, tag: "The ocean fights for you.",
+    passive: "Soaked: your hits leave people wet for 3s. Wet fighters are slower, and your hits on them land 15% harder.",
+    moves: [
+      { id: "td_riptide", name: "Riptide Dash", cd: 7, desc: "Ride a wave forward, crashing through everyone in the way." },
+      { id: "td_bubble", name: "Bubble Prison", cd: 8, desc: "Shoot a bubble that traps whoever it hits, then pops." },
+      { id: "td_geyser", name: "Geyser Launch", cd: 9, desc: "Geysers burst up under your enemies." },
+      { id: "td_whirl", name: "Whirlpool", cd: 9, desc: "A whirlpool around you that pulls in and spins everyone close." },
+    ],
+    awaken: { name: "High Tide", ult: "Leviathan Wave", desc: "Water moves. Ult: a giant wave sweeps across the arena and carries everyone with it." },
+  },
+  blade: {
+    name: "Blade Dancer", color: "#ff6ad5", glow: 0xff2a9d, aura: 0xffb3e8, tag: "Never stop moving.",
+    passive: "Flow: keep landing hits to build Flow (up to 5). Each stack = +6% damage and +4% speed. Stop hitting and it fades.",
+    moves: [
+      { id: "bd_crescent", name: "Crescent Slash", cd: 5, desc: "Lunge in with a wide slash." },
+      { id: "bd_thousand", name: "Thousand Cuts", cd: 8, desc: "Dart around them, slashing from every side." },
+      { id: "bd_tornado", name: "Blade Tornado", cd: 8, desc: "Spin forward as a tornado of blades." },
+      { id: "bd_after", name: "Afterimage Step", cd: 7, desc: "Blink behind them and strike. Your afterimage bursts a moment later." },
+    ],
+    awaken: { name: "Crescendo", ult: "Final Flourish", desc: "Blade moves. Ult: dash through up to six enemies, then every slash lands at once." },
+  },
+  mech: {
+    name: "Mech Pilot", color: "#ffb020", glow: 0xff7a00, aura: 0xffd480, tag: "Built, not born.",
+    passive: "Plated: takes 12% less damage. E: Overclock (5s of double-speed cooldowns and faster running).",
+    moves: [
+      { id: "mc_rocket", name: "Rocket Fist", cd: 6, desc: "Launch your fist as a rocket that explodes on impact." },
+      { id: "mc_laser", name: "Laser Sweep", cd: 8, desc: "Sweep a laser across everything in front of you." },
+      { id: "mc_missiles", name: "Missile Swarm", cd: 9, desc: "Eight homing missiles." },
+      { id: "mc_thruster", name: "Thruster Dash", cd: 7, desc: "Blast forward on rocket thrusters, ramming everyone in the way." },
+    ],
+    awaken: { name: "Combat Mode", ult: "Titan Mode", desc: "Weapon systems online. Ult: suit up into a giant mech for 10 seconds: hit harder, take half damage, and a shoulder cannon fires on its own." },
+  },
+  stormfire: { // secret: only unlocked with its code
     name: "Stormfire", color: "#ff7a1a", glow: 0xff6a10, aura: 0xfff27a, secret: true, tag: "Fire in one hand, lightning in the other.",
     passive: "Stormfire: 1 in 4 hits sets them on fire (burns for 3s), 1 in 5 arcs lightning into someone nearby. Hits 20% harder and takes 15% less damage. E: Storm Step (blink forward in a flash of lightning, leaving fire behind).",
     moves: [
@@ -443,6 +487,14 @@ const TIER_MOVES = {
   },
   weaver: {
     aw0: [M("Web Volley", 7, "bolts", { n: 8, dmg: 3.5, r: 3, speed: 110, homing: 1, spread: 0.4, size: 0.8, color: 0xf6d8ff }), M("Tangle Line", 8, "chain", { n: 5, dmg: 6, range: 45, color: 0xe04dff }), M("Silk Cyclone", 10, "vortex", { r: 15, dur: 1.4, dmg: 12, color: 0xe04dff }), M("Swing Kick", 6, "dashline", { dist: 55, dmg: 12, color: 0xf6d8ff })],
+  },  gravity: {
+    aw0: [M("Singularity Beam", 9, "beam", { len: 80, width: 3.5, dur: 1.1, dmg: 20, color: 0x8f7bff }), M("Meteor Pull", 9, "rain", { n: 7, dmg: 10, r: 8, spread: 10, color: 0x5a3cff }), M("Gravity Lash", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0xb9a8ff }), M("Collapse", 10, "vortex", { r: 16, dur: 1.5, dmg: 14, color: 0x8f7bff })],
+  },  tide: {
+    aw0: [M("Hydro Cannon", 9, "beam", { len: 85, width: 3.2, dur: 1.1, dmg: 19, color: 0x2fb8ff }), M("Monsoon", 9, "rain", { n: 9, dmg: 8, r: 7, spread: 12, color: 0x7ae8ff }), M("Tidal Chain", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0x2fb8ff }), M("Torrent Rush", 7, "rush", { hits: 14, dmg: 1.3, fin: 10, fwd: 70, up: 24, range: 14, color: 0x0a6aff })],
+  },  blade: {
+    aw0: [M("Petal Storm", 9, "rain", { n: 10, dmg: 7, r: 6, spread: 11, color: 0xff6ad5 }), M("Moonlit Arc", 8, "beam", { len: 70, width: 2.8, dur: 0.8, dmg: 18, color: 0xffb3e8 }), M("Phantom Blades", 10, "clones", { n: 5, dmg: 7, color: 0xff6ad5 }), M("Ribbon Chain", 8, "chain", { n: 5, dmg: 8, range: 38, color: 0xff2a9d })],
+  },  mech: {
+    aw0: [M("Railgun", 9, "beam", { len: 110, width: 2.4, dur: 0.7, dmg: 22, color: 0xffb020 }), M("Carpet Bomb", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 13, color: 0xff7a00 }), M("Orbital Laser", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0xffd480 }), M("Drone Strike", 10, "clones", { n: 4, dmg: 8, color: 0xffb020 })],
   },  umbra: {
     aw3: [M("Abyss Cannon", 8, "beam", { len: 140, width: 6, dur: 1.5, dmg: 40, color: 0xff1f4b }), M("Eclipse Rain", 8, "rain", { n: 14, dmg: 10, r: 8, spread: 14, color: 0xb3002a }), M("Sovereign Chain", 7, "chain", { n: 9, dmg: 12, range: 70, color: 0xff4a6a }), M("Dread Onslaught", 6, "rush", { hits: 24, dmg: 1.7, fin: 18, fwd: 130, up: 35, range: 20, orbit: true, color: 0xff1f4b })],
     aw0: [M("Void Cannon", 9, "beam", { len: 110, width: 4.5, dur: 1.2, dmg: 30, color: 0xd0213f }), M("Dark Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0x8a0f2a }), M("Shadow Chain", 8, "chain", { n: 6, dmg: 9, range: 55, color: 0xff4a6a }), M("Dread Rush", 7, "rush", { hits: 18, dmg: 1.5, fin: 14, fwd: 100, up: 30, range: 16, orbit: true, color: 0xd0213f })],

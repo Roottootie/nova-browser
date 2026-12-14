@@ -76,6 +76,7 @@ export class Fighter {
     if (this.style === "stormfire" || this.style === "umbra") m *= 1.2;
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
+    { const SH = STYLE_HOOKS[this.style]; if (SH && SH.mult) m *= SH.mult(this); }
     if (this.bot) m *= this.bot.dmg;
     if (this.boss) m *= this.bossDmg || 1.3;
     if (this.style === "ordinary" && this.awakened) m *= 1.25; // Getting Serious
@@ -120,6 +121,7 @@ export class Fighter {
   emit(d) { const n = this.game.net; if (n && !this.remote && this.key) n.ev(this, d); }
 
   update(dt) {
+    { const SH = STYLE_HOOKS[this.style]; if (SH && SH.tick) SH.tick(this, dt); } // per-style passives and effects (style files)
     if (this.remote) return this.remoteUpdate(dt);
     const g = this.game, I = this.in;
     if (this.chill > 0) this.chill -= dt;
@@ -130,7 +132,7 @@ export class Fighter {
     if (this.frozen > 0) { this.frozen -= dt; if (this.iceT > 0) this.iceT = Math.max(0, this.frozen); return; } // caught in a Speedster's frozen second, or frozen solid
     // timers
     const cdr = this.awakened ? (this.style === "speedster" ? 1.5 : ["astral", "deadeye", "ordinary", "weaver"].includes(this.style) ? 1.3 : 1) : 1; // Overdrive / Starborn / Dead Calm recharge faster
-    for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt * cdr);
+    for (let i = 0; i < 4; i++) this.cds[i] = Math.max(0, this.cds[i] - dt * cdr * (this.overT > 0 ? 2 : 1)); // (Mech Pilot's Overclock)
     this.dashCd = Math.max(0, this.dashCd - dt); this.m1Cd = Math.max(0, this.m1Cd - dt); this.m1T += dt;
     this.invuln = Math.max(0, this.invuln - dt); this.superArmor = Math.max(0, this.superArmor - dt); this.dmgBuff = Math.max(0, this.dmgBuff - dt);
     this.counterT = Math.max(0, this.counterT - dt); this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
@@ -179,6 +181,7 @@ export class Fighter {
     if (!locked && this.stun <= 0 && !this.tumble && this.getUpT <= 0) {
       const sov = (this.asc && this.style === "powerhouse") || (this.asc3 && (this.style === "shadow" || this.style === "umbra")); // Void Emperor flies like Overlord
       let sp = this.flying ? (sov ? (this.asc === 2 ? (this.awakened ? 400 : 320) : this.awakened ? 170 : 125) : this.awakened ? 115 : 80) : 19;
+      if (this.speedMul) sp *= this.speedMul; // style passives (Blade Dancer's Flow, Overclock...)
       const mv = Math.hypot(I.mx, I.mz);
       if (this.style === "speedster" && !this.flying) { // Momentum: the longer you run, the faster you go
         this.runT = mv > 0.5 && !this.blocking ? Math.max(this.runT + dt * (this.asc ? 2 : 1), this.asc === 2 ? 2 : 0) : Math.max(0, this.runT - dt * 3); // Zenith: full speed instantly
@@ -552,6 +555,7 @@ export class Fighter {
     if (this.asc) dmg *= this.style === "powerhouse" ? (this.asc === 2 ? 0.45 : 0.75) : (this.asc === 2 ? 0.8 : 0.9); // ascended fighters are tougher
     if (this.asc3) dmg *= this.style === "shadow" ? 0.6 : this.style === "umbra" ? 0.7 : 0.75; // (Umbra already takes 15% less: 0.85 x 0.7 = Void Emperor's 0.6)
     if (this.style === "stormfire" || this.style === "umbra") dmg *= 0.85;
+    { const SH = STYLE_HOOKS[this.style]; if (SH && SH.taken) dmg = SH.taken(this, dmg, src); }
     dmg = Math.round(dmg * 10) / 10;
     this.hp -= dmg;
     this.game.ui.dmgNumber(this.chestV(V()).setY(this.pos.y + 5.5), dmg, src && src.isPlayer ? "#ffd23b" : "#fff");
@@ -638,6 +642,7 @@ export class Fighter {
     if (s.convert && A3.startStruggle) A3.startStruggle(t, this); // Void Claim
     if (this.style === "stormfire" && A3.sfHit && !s.raw) A3.sfHit(this, t, s, dmg); // burns + arcing lightning
     if (this.style === "umbra" && A3.umHit && !s.raw) A3.umHit(this, t, s, dmg); // dark energy: drain + Dread
+    { const SH = STYLE_HOOKS[this.style]; if (SH && SH.hit && !s.raw && !s._sh) SH.hit(this, t, s, dmg); }
     if (this.isPlayer && !this.remote && g.mode.training && g.modes) g.modes.labHit(t, dmg); // Training Lab
     if (s.heavy && dmg >= 10) g.fx.impactFrame();
     if (!this.combo) this.comboDmg = 0; this.comboDmg = (this.comboDmg || 0) + dmg; // combo counter
@@ -750,6 +755,7 @@ export class Fighter {
     if (this.asc3 && A3.onHit) A3.onHit(this, t, s, dmg);
     if (this.style === "stormfire" && A3.sfHit) A3.sfHit(this, t, s, dmg);
     if (this.style === "umbra" && A3.umHit) A3.umHit(this, t, s, dmg);
+    { const SH = STYLE_HOOKS[this.style]; if (SH && SH.hit && !s._sh) SH.hit(this, t, s, dmg); }
     this.dmgDone += dmg; if (!this.awakened) this.awaken = Math.min(100, this.awaken + dmg * 0.9 * this.awakenRate());
     this.lifesteal(dmg);
     if (!this.combo) this.comboDmg = 0; this.comboDmg = (this.comboDmg || 0) + dmg; // combo counter
@@ -1516,4 +1522,6 @@ function timeStopUlt(f, o) {
 }
 
 const A3 = {}; // Ascension III passives, filled in by asc3.js
+// per-style hooks for the newer styles (each style file fills in its own): { hit(f, t, s, dmg), tick(f, dt), taken(f, dmg, src) -> dmg, mult(f) -> x, clear(g) }
+export const STYLE_HOOKS = {};
 export { A3, MOVES, ULT, GRAB_FOLLOW, grabAttempt, release, kbFrom, timeStopUlt, V, rand, clamp, angDiff, UP };

@@ -5,7 +5,7 @@ import { WebSocketServer } from "ws";
 
 const MAX_ROOM = 8, MAX_CLIENTS = 300, MAX_ROOMS = 120, MAX_MSG = 16000;
 const CODE_CHARS = "BCDFGHJKLMNPQRSTVWXZ23456789"; // no vowels, so codes can't spell words
-const STYLES = new Set(["powerhouse", "brawler", "berserker", "shadow", "speedster", "astral", "tectonic", "frostbite", "deadeye", "ordinary", "weaver", "stormfire", "umbra"]);
+const STYLE_OK = /^[a-z]{2,16}$/; // any style name; the game itself checks it against its own list (so new styles need no relay update)
 
 export function createBgRelay() {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MSG, perMessageDeflate: false });
@@ -59,7 +59,7 @@ export function createBgRelay() {
           for (const x of rooms.values()) if (x.pub && x.members.size < MAX_ROOM) { r = x; break; }
           if (!r) { if (rooms.size >= MAX_ROOMS) return send(ws, { t: "err", m: "The server is full right now. Try again soon." }); r = { code: code(), pub: true, members: new Map(), host: ws.id, opts: { bots: 2, diff: "normal" } }; rooms.set(r.code, r); }
         }
-        ws.name = cleanName(m.name); ws.style = STYLES.has(m.style) ? m.style : "brawler";
+        ws.name = cleanName(m.name); ws.style = STYLE_OK.test(m.style) ? m.style : "brawler";
         r.members.set(ws.id, ws); ws.room = r;
         if (!r.members.has(r.host)) r.host = ws.id;
         send(ws, { t: "welcome", id: ws.id, room: r.code, pub: r.pub, host: r.host, opts: r.opts, peers: [...r.members.values()].filter((x) => x !== ws).map((x) => ({ id: x.id, name: x.name, style: x.style })) });

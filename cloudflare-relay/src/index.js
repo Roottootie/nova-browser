@@ -3,7 +3,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 const MAX_ROOM = 8, MAX_MSG = 16000;
-const STYLES = ["powerhouse", "brawler", "berserker", "shadow", "speedster", "astral", "tectonic", "frostbite", "deadeye", "ordinary", "weaver", "stormfire", "umbra"];
+const STYLE_OK = /^[a-z]{2,16}$/; // any style name; the game itself checks it against its own list (so new styles need no relay update)
 const cleanName = (n) => String(n || "").replace(/[^A-Za-z0-9_ .-]/g, "").trim().slice(0, 16) || "Fighter";
 
 export default {
@@ -56,7 +56,7 @@ export class Room extends DurableObject {
       if (list.length >= MAX_ROOM) return this.fail(ws, "full", "That room is full (8 players).");
       const h = this.host(list);
       const opts = m.create || (m.rejoin && !list.length) ? { bots: Math.max(0, Math.min(4, m.bots | 0)), diff: ["easy", "normal", "hard"].includes(m.diff) ? m.diff : "normal" } : (h && h.opts) || { bots: pub ? 2 : 0, diff: "normal" };
-      const a = { room: me.room, id: 1 + Math.floor(Math.random() * 2e9), at: now + Math.random(), name: cleanName(m.name), style: STYLES.includes(m.style) ? m.style : "brawler", opts };
+      const a = { room: me.room, id: 1 + Math.floor(Math.random() * 2e9), at: now + Math.random(), name: cleanName(m.name), style: STYLE_OK.test(m.style) ? m.style : "brawler", opts };
       ws.serializeAttachment(a);
       const host = (h || a).id;
       this.send(ws, { t: "welcome", id: a.id, room: me.room, pub, host, opts, peers: list.map((w) => { const x = this.info(w); return { id: x.id, name: x.name, style: x.style }; }) });

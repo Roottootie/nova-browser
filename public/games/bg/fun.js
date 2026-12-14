@@ -161,7 +161,7 @@ export const TITLE_IDS = TITLES.map((t) => t.id);
 export const titleById = (id) => TITLES.find((t) => t.id === id) || null;
 
 // ================================================================ FINISHERS
-const FINISH = { powerhouse: "CRUSHED", brawler: "KNOCKOUT!", berserker: "RAMPAGE", shadow: "ERASED", speedster: "TOO SLOW", astral: "STARFALL", tectonic: "EARTHSHAKER", frostbite: "SHATTERED", deadeye: "SNIPED", ordinary: "ONE PUNCH.", weaver: "WEBBED UP" };
+const FINISH = { powerhouse: "CRUSHED", brawler: "KNOCKOUT!", berserker: "RAMPAGE", shadow: "ERASED", speedster: "TOO SLOW", astral: "STARFALL", tectonic: "EARTHSHAKER", frostbite: "SHATTERED", deadeye: "SNIPED", ordinary: "ONE PUNCH.", weaver: "WEBBED UP", gravity: "CRUSHED BY GRAVITY", tide: "WASHED OUT", blade: "CUT CLEAN", mech: "SYSTEMS DOWN" };
 
 // ================================================================ the whole thing
 export class Fun {

@@ -18,13 +18,14 @@ import "./revolver.js"; // Liberty's revolver (press E)
 import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Rounds
 import "./stormfire.js"; // Stormfire: secret fire + lightning style
 import "./umbra.js"; // Umbra: secret dark-energy style
+import "./styles-a.js"; // Gravity Warden, Tidecaller, Blade Dancer, Mech Pilot
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
-import { A3 } from "./combat.js";
+import { STYLE_HOOKS, A3 } from "./combat.js";
 import { T } from "./tiers.js";
 import "./tiers.js"; // awakened move sets + Ascension II
 import { World, ARENA, GROUND } from "./world.js";
@@ -342,7 +343,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); this.killcam.clear(); this.modes.labClose();
+    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose();
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);

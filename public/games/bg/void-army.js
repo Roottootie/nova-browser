@@ -12,13 +12,14 @@ import { Brain } from "./ai.js";
 import { temp, kill } from "./asc3.js";
 import { stormStep } from "./stormfire.js";
 import { darkBarrier } from "./umbra.js";
+import { overclock } from "./styles-a.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const VOID = 0x9a6bff, VOID2 = 0xd9c8ff, PINK = 0xff6ad5, CYAN = 0x7af0ff, GOLD = 0xffd23b;
 const CLAIM_CD = 16, CLAIM_RANGE = 50, STRUGGLE = 2.6, MAX_ARMY = 4, CHOOSE_T = 10;
 const ELITE = { react: 0.07, block: 0.75, aggro: 0.97, moves: 1.0, dmg: 1.1, dash: 0.6 }; // better than Hard
-const E_INFO = { shadow: ["Void Claim", CLAIM_CD], speedster: ["Rewind", 14], brawler: ["Between Rounds", 22], deadeye: ["Revolver", 0], stormfire: ["Storm Step", 7], umbra: ["Dark Barrier", 10] };
-const hasE = (P) => !!(P && (P.asc3 || P.style === "stormfire" || P.style === "umbra") && E_INFO[P.style]);
+const E_INFO = { shadow: ["Void Claim", CLAIM_CD], speedster: ["Rewind", 14], brawler: ["Between Rounds", 22], deadeye: ["Revolver", 0], stormfire: ["Storm Step", 7], umbra: ["Dark Barrier", 10], mech: ["Overclock", 16] };
+const hasE = (P) => !!(P && (P.asc3 || P.style === "stormfire" || P.style === "umbra" || P.style === "mech") && E_INFO[P.style]);
 const isEmperor = (f) => !!(f && f.asc3 && f.style === "shadow");
 const byKey = (g, k) => (k ? g.fighters.find((x) => x.key === k) : null);
 
@@ -42,6 +43,7 @@ A3.eAbility = (P) => {
   if (P.style === "brawler") return betweenRounds(P);
   if (P.style === "stormfire") return stormStep(P);
   if (P.style === "umbra") return darkBarrier(P);
+  if (P.style === "mech") return overclock(P);
   return false;
 };
 
@@ -271,7 +273,7 @@ function eChip(g, P) {
   const info = hasE(P) && E_INFO[P.style];
   if (!chipEl) { chipEl = box("position:fixed;right:18px;bottom:168px;padding:7px 11px;border-radius:10px;background:rgba(10,12,24,.78);border:1px solid rgba(255,255,255,.22);font:800 12px system-ui;color:#fff;pointer-events:none;z-index:25;text-align:right;line-height:1.5"); chipEl.id = "echip"; }
   const show = !!info && g.state === "play" && !(g.extras && g.extras.cut);
-  chipEl.hidden = !show; const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) { tb.hidden = !info; if (info) tb.textContent = { deadeye: "Gun", shadow: "Claim", speedster: "Rewind", brawler: "Corner", stormfire: "Step", umbra: "Barrier" }[P.style] || "E"; }
+  chipEl.hidden = !show; const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) { tb.hidden = !info; if (info) tb.textContent = { deadeye: "Gun", shadow: "Claim", speedster: "Rewind", brawler: "Corner", stormfire: "Step", umbra: "Barrier", mech: "Boost" }[P.style] || "E"; }
   const zb = document.querySelector('#touch [data-t="army"]');
   if (!show) { if (zb) zb.hidden = true; return; }
   const cd = P.eCd > 0 ? ` <span style="color:#9aa0b8">${Math.ceil(P.eCd)}s</span>` : ` <span style="color:#7bff9a">ready</span>`;
