@@ -178,6 +178,50 @@ export const STYLES = {
     ],
     awaken: { name: "Combat Mode", ult: "Titan Mode", desc: "Weapon systems online. Ult: suit up into a giant mech for 10 seconds: hit harder, take half damage, and a shoulder cannon fires on its own." },
   },
+  verdant: {
+    name: "Verdant", color: "#5be37d", glow: 0x1fa84a, aura: 0xb8ffb0, tag: "The wild grows with you.",
+    passive: "Photosynthesis: heal slowly while on the ground and out of the fight for 2s. Your hits sometimes root people in vines.",
+    moves: [
+      { id: "vd_whip", name: "Vine Whip", cd: 6, desc: "Lash them with a vine and yank them to you." },
+      { id: "vd_thorns", name: "Thorn Wall", cd: 9, desc: "A wall of thorns bursts up in front of you. Touching it hurts." },
+      { id: "vd_spores", name: "Spore Cloud", cd: 9, desc: "A cloud of spores that slows and poisons." },
+      { id: "vd_bloom", name: "Healing Bloom", cd: 12, desc: "A flower blooms at your feet: heals you while you stay on it and blasts enemies with petals." },
+    ],
+    awaken: { name: "Overgrowth", ult: "World Tree", desc: "Nature moves. Ult: a giant tree erupts, roots everyone, and its branches smash them. You heal 30%." },
+  },
+  chrono: {
+    name: "Chronomancer", color: "#ffe066", glow: 0xd4a000, aura: 0xfff3b0, tag: "You always have more time than them.",
+    passive: "Borrowed Time: your moves recharge 15% faster.",
+    moves: [
+      { id: "ch_slow", name: "Slow Field", cd: 10, desc: "A dome where time crawls for everyone but you." },
+      { id: "ch_skip", name: "Time Skip", cd: 6, desc: "Skip ahead in time to right next to them, and strike." },
+      { id: "ch_echo", name: "Echo", cd: 9, desc: "Do your last move again, right now." },
+      { id: "ch_age", name: "Age", cd: 9, desc: "A bolt of time: every move they have takes 4s longer to come back." },
+    ],
+    awaken: { name: "Timeless", ult: "Stopwatch", desc: "Time moves. Ult: everyone close freezes for 4 seconds while you hit them from every side." },
+  },
+  magma: {
+    name: "Magma Golem", color: "#ff5a1f", glow: 0xd42a00, aura: 0xffa060, tag: "Slow. Unstoppable. On fire.",
+    passive: "Molten Body: takes 15% less damage but moves a little slower. Running leaves pools of lava behind you.",
+    moves: [
+      { id: "mg_fist", name: "Lava Fist", cd: 6, desc: "One huge molten punch that leaves a lava pool." },
+      { id: "mg_erupt", name: "Eruption", cd: 9, desc: "The ground under you erupts, leaving lava all around." },
+      { id: "mg_armor", name: "Molten Armour", cd: 12, desc: "4s of super armour and much less damage. Anyone touching you burns." },
+      { id: "mg_boulder", name: "Boulder Roll", cd: 8, desc: "Curl into a burning boulder and roll over everyone." },
+    ],
+    awaken: { name: "Magma Core", ult: "Volcano", desc: "Lava moves. Ult: become a walking volcano for 8 seconds: bigger, stronger, and fireballs rain all around you." },
+  },
+  prism: {
+    name: "Prism", color: "#c8f6ff", glow: 0x7ad8ff, aura: 0xffffff, tag: "Light bends to you.",
+    passive: "Refraction: every 4th hit splits off a rainbow bolt at someone else nearby.",
+    moves: [
+      { id: "pr_refract", name: "Refract Beam", cd: 7, desc: "A beam that bounces from enemy to enemy (up to 4)." },
+      { id: "pr_mirror", name: "Mirror Clone", cd: 10, desc: "Glass copies of you strike from all sides." },
+      { id: "pr_flash", name: "Flash Blind", cd: 9, desc: "A burst of pure light that blinds everyone close." },
+      { id: "pr_lance", name: "Rainbow Lance", cd: 8, desc: "A lance of light straight through everyone in a line." },
+    ],
+    awaken: { name: "Spectrum", ult: "Supernova Prism", desc: "Light moves. Ult: rise inside a giant crystal while six rainbow lasers sweep all around." },
+  },
   stormfire: { // secret: only unlocked with its code
     name: "Stormfire", color: "#ff7a1a", glow: 0xff6a10, aura: 0xfff27a, secret: true, tag: "Fire in one hand, lightning in the other.",
     passive: "Stormfire: 1 in 4 hits sets them on fire (burns for 3s), 1 in 5 arcs lightning into someone nearby. Hits 20% harder and takes 15% less damage. E: Storm Step (blink forward in a flash of lightning, leaving fire behind).",
@@ -495,6 +539,14 @@ const TIER_MOVES = {
     aw0: [M("Petal Storm", 9, "rain", { n: 10, dmg: 7, r: 6, spread: 11, color: 0xff6ad5 }), M("Moonlit Arc", 8, "beam", { len: 70, width: 2.8, dur: 0.8, dmg: 18, color: 0xffb3e8 }), M("Phantom Blades", 10, "clones", { n: 5, dmg: 7, color: 0xff6ad5 }), M("Ribbon Chain", 8, "chain", { n: 5, dmg: 8, range: 38, color: 0xff2a9d })],
   },  mech: {
     aw0: [M("Railgun", 9, "beam", { len: 110, width: 2.4, dur: 0.7, dmg: 22, color: 0xffb020 }), M("Carpet Bomb", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 13, color: 0xff7a00 }), M("Orbital Laser", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0xffd480 }), M("Drone Strike", 10, "clones", { n: 4, dmg: 8, color: 0xffb020 })],
+  },  verdant: {
+    aw0: [M("Solar Beam", 9, "beam", { len: 80, width: 3.4, dur: 1.1, dmg: 19, color: 0xd8ff6a }), M("Seed Barrage", 7, "bolts", { n: 6, dmg: 5, r: 3.5, speed: 70, spread: 0.5, size: 1, color: 0x5be37d }), M("Root Chain", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0x1fa84a }), M("Overgrowth", 10, "fissure", { n: 9, dmg: 11, size: 8, color: 0x5be37d })],
+  },  chrono: {
+    aw0: [M("Clockwork Beam", 9, "beam", { len: 80, width: 3, dur: 1, dmg: 19, color: 0xffe066 }), M("Hourglass Rain", 9, "rain", { n: 8, dmg: 9, r: 7, spread: 11, color: 0xd4a000 }), M("Paradox Clones", 10, "clones", { n: 5, dmg: 7, color: 0xffe066 }), M("Rewind Chain", 8, "chain", { n: 5, dmg: 8, range: 40, color: 0xfff3b0 })],
+  },  magma: {
+    aw0: [M("Magma Beam", 9, "beam", { len: 70, width: 4, dur: 1.1, dmg: 21, color: 0xff5a1f }), M("Ash Rain", 9, "rain", { n: 9, dmg: 9, r: 8, spread: 12, color: 0xd42a00 }), M("Fissure Line", 10, "fissure", { n: 10, dmg: 12, size: 9, color: 0xff5a1f }), M("Lava Pillars", 9, "pillar", { n: 3, dmg: 15, r: 6, color: 0xffa060 })],
+  },  prism: {
+    aw0: [M("Spectrum Beam", 9, "beam", { len: 90, width: 3, dur: 1, dmg: 20, color: 0xc8f6ff }), M("Shard Rain", 9, "rain", { n: 10, dmg: 8, r: 6, spread: 12, color: 0x7ad8ff }), M("Crystal Pillars", 9, "pillar", { n: 3, dmg: 14, r: 6, color: 0xffffff }), M("Light Chain", 8, "chain", { n: 6, dmg: 7, range: 45, color: 0xc8f6ff })],
   },  umbra: {
     aw3: [M("Abyss Cannon", 8, "beam", { len: 140, width: 6, dur: 1.5, dmg: 40, color: 0xff1f4b }), M("Eclipse Rain", 8, "rain", { n: 14, dmg: 10, r: 8, spread: 14, color: 0xb3002a }), M("Sovereign Chain", 7, "chain", { n: 9, dmg: 12, range: 70, color: 0xff4a6a }), M("Dread Onslaught", 6, "rush", { hits: 24, dmg: 1.7, fin: 18, fwd: 130, up: 35, range: 20, orbit: true, color: 0xff1f4b })],
     aw0: [M("Void Cannon", 9, "beam", { len: 110, width: 4.5, dur: 1.2, dmg: 30, color: 0xd0213f }), M("Dark Rain", 9, "rain", { n: 10, dmg: 8, r: 7, spread: 12, color: 0x8a0f2a }), M("Shadow Chain", 8, "chain", { n: 6, dmg: 9, range: 55, color: 0xff4a6a }), M("Dread Rush", 7, "rush", { hits: 18, dmg: 1.5, fin: 14, fwd: 100, up: 30, range: 16, orbit: true, color: 0xd0213f })],

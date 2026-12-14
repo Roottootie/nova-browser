@@ -19,6 +19,7 @@ import "./void-army.js"; // E abilities: Void Claim (army), Rewind, Between Roun
 import "./stormfire.js"; // Stormfire: secret fire + lightning style
 import "./umbra.js"; // Umbra: secret dark-energy style
 import "./styles-a.js"; // Gravity Warden, Tidecaller, Blade Dancer, Mech Pilot
+import "./styles-b.js"; // Verdant, Chronomancer, Magma Golem, Prism
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards

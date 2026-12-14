@@ -383,7 +383,7 @@ export class Fighter {
         case "da": this.dash(d.d); break;
         case "sk": { // play the exact move they used (from either of their move sets)
           const R = this.S.revolver, all = this.S.moves.concat(this.S.awakeMoves || [], R ? R.moves.concat(R.awake) : []), m = all.find((x) => x.id === d.id) || this.moveSet()[d.n | 0];
-          if (m && MOVES[m.id]) MOVES[m.id](this); break;
+          if (m && MOVES[m.id]) { MOVES[m.id](this); if (m.id !== "ch_echo") this.lastMove = m.id; } break;
         }
         case "rvs": if (A3.revRemoteShot) A3.revRemoteShot(this, d); break; // a revolver shot
         case "vc": case "vs": case "vfree": case "army": case "acmd": case "rw": case "br": if (A3.armyNet) A3.armyNet(this, d); break;
@@ -940,6 +940,7 @@ export class Fighter {
     const m = this.moveSet()[i]; if (!m) return;
     this.emit({ k: "sk", n: i, id: m.id });
     const ok = MOVES[m.id](this);
+    if (m.id !== "ch_echo" && ok !== false) this.lastMove = m.id; // (Chronomancer's Echo repeats it)
     if (this.isPlayer && this.game.mode.training && this.game.modes && ok !== false) this.game.modes.labMove(m.name);
     if (ok !== false) this.cds[i] = m.cd * (this.awakened ? 0.75 : 1);
   }
