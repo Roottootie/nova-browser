@@ -25,6 +25,7 @@ import "./styles-d.js"; // Inkblade, Comet Knight, Sandstorm, Plasma Ninja
 import { Fun, SKIN_IDS, TITLE_IDS } from "./fun.js";
 import { Music } from "./music.js"; // your own battle songs
 import { Levels } from "./levels.js"; // XP + level rewards
+import { Feel } from "./feel.js"; // parry, wall-run, hazards, throwable props, combo trials, move customizer
 import { Progress } from "./progress.js"; // coins, challenges, mastery, shop, achievements, reward track, prestige
 import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
@@ -85,7 +86,7 @@ class Game {
     this.gfx = GRAPHICS[this.gfxKey];
     this.fx = new FX(this.scene, this.camera, this.world, this.gfx);
     this.music = new Music(this); // before the UI, which lists your songs in Settings
-    this.levels = new Levels(this); this.progress = new Progress(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
+    this.levels = new Levels(this); this.progress = new Progress(this); this.feel = new Feel(this); if (this.save.avatar) this.save.avatar.lv = this.levels.lv;
     this.ui = new UI(this);
     this.musicUI = new MusicUI(this);
     this.destruct = new Destruct(this);
@@ -349,7 +350,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
-    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose(); this.modes2.clear(); this.story.clear(); this.gravMul = 1; this.speedAll = 1;
+    this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose(); this.modes2.clear(); this.story.clear(); this.feel.clear(); this.fighters.forEach((f) => (f.held = null)); this.gravMul = 1; this.speedAll = 1;
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
     this.destruct.build(this.gfx, 7);
@@ -420,6 +421,7 @@ class Game {
     this.autoT = 0;
     this.ui.toast(kind === "training" ? "Training" : kind === "roam" ? "Free Roam" : kind === "raid" ? "BOSS RAID: take down " + this.mode.boss.name + "!" : "Fight!", kind === "raid" ? "#ff5a6e" : this.player.S.color, kind === "raid" ? 2.6 : 1.2);
     if (kind === "roam") setTimeout(() => this.state === "play" && this.mode.freeRoam && this.ui.toast("Double-tap Space to fly · fly up to space, then visit the Moon and the black hole · B spawns a dummy", "#9fd8ff", 4), 1300);
+    this.feel.matchStart(kind);
     if (kind === "training") { this.modes.labOpen(); setTimeout(() => this.state === "play" && this.ui.toast("Training Lab: your numbers are on the right · B spawns a dummy", "#9fd8ff", 2.5), 1300); }
   }
 
@@ -893,7 +895,7 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", grab: "KeyV", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
       b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
@@ -934,6 +936,7 @@ class Game {
     }
     I.walk = !!this.walkMode;
     if (pr.has("KeyB") && this.mode.freeRoam) this.spawnDummy();
+    if (pr.has("KeyV") || (P.held && pr.has("M1"))) { pr.delete("M1"); I.m1P = false; this.feel.grabOrThrow(P); } // pick up / throw a crate or barrel
     if (pr.has("KeyP")) this.setFP(!this.fp);
     const strafe = c.locked || P.rev || this.fp; // face where you look: mouse lock, first person, or a revolver out
     I.shiftLock = strafe;
@@ -1067,6 +1070,7 @@ class Game {
       if (this.mode.raid) this.raidTick(gdt);
       if (this.mode.survival) this.modes.survivalTick(gdt);
       if (this.mode.tick) this.mode.tick(gdt); // More Modes (modes2.js)
+      this.feel.tick(gdt); // hazards, props, combo trials
       if (this.mode.training) this.modes.labTick(gdt);
       this.killcam.record(gdt);
       this.modes.teamRings();

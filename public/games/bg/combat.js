@@ -123,6 +123,7 @@ export class Fighter {
   update(dt) {
     { const SH = STYLE_HOOKS[this.style]; if (SH && SH.tick) SH.tick(this, dt); } // per-style passives and effects (style files)
     if (this.remote) return this.remoteUpdate(dt);
+    if (A3.feelTick) A3.feelTick(this, dt); // wall-run timers, held props (feel.js)
     const g = this.game, I = this.in;
     if (this.chill > 0) this.chill -= dt;
     if (this.snare > 0) this.snare -= dt;
@@ -162,7 +163,8 @@ export class Fighter {
       else if (I.m1P && this.rev && !this.gun) { if (A3.revFire) A3.revFire(this); } // Liberty's revolver (revolver.js)
       else if (I.m1P && this.m1Cd <= 0 && !this.gun) this.m1(); // holding a gun? left click shoots instead (extras.js)
     }
-    if (this.canAct() && I.jumpP && !(this.snare > 0)) {
+    if (this.canAct() && I.jumpP && !(this.snare > 0) && !this.grounded && !this.flying && this.wallT > 0 && A3.wallJump) A3.wallJump(this); // kick off a wall (feel.js)
+    else if (this.canAct() && I.jumpP && !(this.snare > 0)) {
       const now = g.time;
       if ((this.canFly() || g.mode.freeRoam) && now - this.lastJumpP < 0.32) { this.toggleFly(); this.lastJumpP = -9; }
       else { this.lastJumpP = now; if (this.grounded && !this.flying) { this.vel.y = 30; this.grounded = false; g.sfx3("jump", this.pos); g.fx.dust(this.pos, 6, 1.1, 0.4); } }
@@ -217,7 +219,7 @@ export class Fighter {
         }
       } else { this.flyHold = 0; this.warp = 0; }
       const tx = I.mx * sp * hk, tz = I.mz * sp * hk;
-      const k = Math.min(1, dt * (this.grounded || this.flying ? (this.flyBoost > 0.2 ? 5 : 14) : 4));
+      const k = Math.min(1, dt * (this.grounded || this.flying ? (this.flyBoost > 0.2 ? 5 : 14) : this.wallKick > 0 ? 0.6 : 4)); // (just kicked off a wall: keep the push)
       this.vel.x += (tx - this.vel.x) * k; this.vel.z += (tz - this.vel.z) * k;
       if (this.flying) this.vel.y += (ty - this.vel.y) * Math.min(1, dt * (this.flyBoost > 0.2 ? 4 : 8));
       if (I.faceYaw != null && (this.blocking || I.shiftLock)) this.yaw += angDiff(this.yaw, I.faceYaw) * Math.min(1, dt * 18);
@@ -383,7 +385,7 @@ export class Fighter {
         case "m1": this.m1({ i: d.n | 0, air: !!d.a, up: !!d.u }); break;
         case "da": this.dash(d.d); break;
         case "sk": { // play the exact move they used (from either of their move sets)
-          const R = this.S.revolver, all = this.S.moves.concat(this.S.awakeMoves || [], R ? R.moves.concat(R.awake) : []), m = all.find((x) => x.id === d.id) || this.moveSet()[d.n | 0];
+          const R = this.S.revolver, all = this.S.moves.concat(this.S.awakeMoves || [], R ? R.moves.concat(R.awake) : []), m = all.find((x) => x.id === d.id) || (A3.uniMove && A3.uniMove(d.id)) || this.moveSet()[d.n | 0];
           if (m && MOVES[m.id]) { MOVES[m.id](this); if (m.id !== "ch_echo") this.lastMove = m.id; } break;
         }
         case "rvs": if (A3.revRemoteShot) A3.revRemoteShot(this, d); break; // a revolver shot
@@ -614,6 +616,7 @@ export class Fighter {
     if (t.asc3 && A3.defend && A3.defend(t, this, s)) return false; // Tachyon afterimage dodge / Undisputed slip
     if (t.umShield > 0 && A3.umDefend && A3.umDefend(t, this, s)) return false; // Umbra's Dark Barrier
     if (t.blocking && t.style === "astral" && g.time - (t.blockStart || -9) < 0.25 && !s.grab && !s.unblockable && !s.raw && !t.remote) { t.starstep(this); return false; } // Astral: a perfectly timed block warps you behind them
+    if (t.blocking && facing && !s.grab && !s.unblockable && !s.raw && t.style !== "astral" && g.time - (t.blockStart || -9) < 0.2 && A3.parry) { A3.parry(t, this, s); return false; } // a perfectly timed block: PARRY (feel.js)
     if (t.blocking && facing && !s.guardBreak && !s.grab && !s.unblockable) {
       t.blockHP -= s.dmg * 5;
       const p = t.chestV(V()).addScaledVector(_a, 1.2);
@@ -786,7 +789,9 @@ export class Fighter {
   // the four moves you have right now: awakening swaps in a different set
   moveSet() {
     if (this.rev && this.S.revolver) return this.awakened ? this.S.revolver.awake : this.S.revolver.moves; // Liberty's revolver (press E)
-    return this.awakened && this.S.awakeMoves ? this.S.awakeMoves : this.S.moves;
+    if (this.awakened && this.S.awakeMoves) return this.S.awakeMoves;
+    if (this.isPlayer && A3.loadout) { const L = A3.loadout(this); if (L) return L; } // your custom loadout (feel.js)
+    return this.S.moves;
   }
 
   doCounter(attacker) {
@@ -815,7 +820,7 @@ export class Fighter {
 
   // ---------------- basic moves ----------------
   m1(force) {
-    const g = this.game;
+    const g = this.game; if (this.isPlayer && A3.rec) A3.rec(this, "M1");
     if (this.m1T > 0.85) this.m1i = 0;
     const i = force ? force.i : this.m1i % 4; this.m1i = i + 1; this.m1T = 0;
     const fast = this.style === "brawler" ? (this.asc ? (this.awakened ? 0.55 : 0.68) : this.awakened ? 0.68 : 0.82) : 1;
@@ -856,7 +861,7 @@ export class Fighter {
   }
 
   dash(force) {
-    const g = this.game, I = this.in;
+    const g = this.game, I = this.in; if (this.isPlayer && A3.rec) A3.rec(this, "DASH");
     if (this.asc && this.style === "shadow") return this.blink(force);
     const shadow = this.style === "shadow", speedy = this.style === "speedster";
     this.dashCd = shadow ? 1.3 : speedy ? (this.awakened ? 0.45 : 1.1) : 1.8;
@@ -941,6 +946,7 @@ export class Fighter {
     const m = this.moveSet()[i]; if (!m) return;
     this.emit({ k: "sk", n: i, id: m.id });
     const ok = MOVES[m.id](this);
+    if (this.isPlayer && A3.rec && ok !== false) A3.rec(this, "S" + (i + 1));
     if (m.id !== "ch_echo" && ok !== false) this.lastMove = m.id; // (Chronomancer's Echo repeats it)
     if (this.isPlayer && this.game.mode.training && this.game.modes && ok !== false) this.game.modes.labMove(m.name);
     if (ok !== false) this.cds[i] = m.cd * (this.awakened ? 0.75 : 1);

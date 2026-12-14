@@ -287,6 +287,7 @@ export class Destruct {
       }
       const nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0;
       f.pos.x = p.c.x + nx * R; f.pos.z = p.c.z + nz * R;
+      if (!f.grounded && !f.flying && !f.tumble && p.top > 5) { f.wallT = 0.22; f.wallNx = nx; f.wallNz = nz; } // touching a wall in the air: wall-run / wall-jump (feel.js)
       const vn = f.vel.x * nx + f.vel.z * nz; if (vn < 0) { f.vel.x -= vn * nx; f.vel.z -= vn * nz; }
     }
     if (sp > 30) for (const b of this.bars) if (!b.broken && b.box.containsPoint(_v.copy(f.pos).setY(f.pos.y + 2.5))) this.breakBar(b, f.vel);

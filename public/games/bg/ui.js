@@ -43,7 +43,7 @@ export class UI {
     if (id === "avatar") { this.openAvatar(); return; }
     if (id === "setup") this.buildSetup();
     if (id === "online") this.buildOnline();
-    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); this.g.fun.renderTitles($("#styles .titles")); this.g.levels.renderRoad($("#styles .levels")); }
+    if (id === "styles") { this.renderStyles($("#styles .full"), false); $("#styles .rmsg").textContent = ""; this.g.fun.renderSkins($("#styles .skins")); this.g.modes.renderVictory($("#styles .victory")); this.g.fun.renderTitles($("#styles .titles")); this.g.levels.renderRoad($("#styles .levels")); this.g.feel.renderLoadout($("#styles .loadout")); }
     if (id === "tourney") this.g.fun.openTourney();
     if (id === "music") { if (!this.musicLock()) return; this.g.musicUI.open(); }
     if (this.cur === "music" && id !== "music") this.g.musicUI.close();
@@ -127,6 +127,8 @@ export class UI {
     this.seg($('#setup [data-k="diff"]'), [["easy", "Easy"], ["normal", "Normal"], ["hard", "Hard"]], s.diff, (v) => { s.diff = v; g.persist(); });
     this.seg($('#setup [data-k="goal"]'), [5, 10, 20, 0].map((n) => [n, n || "Endless"]), s.goal, (v) => { s.goal = +v; g.persist(); tm(); });
     const tm = () => { const t = ["2", "3", "4"].includes(String(s.tmode)); $("#setup .botsrow").hidden = t; $("#setup .tnote").textContent = t ? `You + ${+s.tmode - 1} bot teammate${+s.tmode > 2 ? "s" : ""} (blue) vs ${s.tmode} bots (red). KOs count for your whole team${s.goal ? ` · first team to ${s.goal * (+s.tmode >= 3 ? 2 : 1)}` : ""}.` : ""; };
+    this.seg($('#setup [data-k="hazards"]'), [["on", "On"], ["off", "Off"]], s.hazards === false ? "off" : "on", (v) => { s.hazards = v === "on"; g.persist(); });
+    this.seg($('#setup [data-k="props"]'), [["on", "On"], ["off", "Off"]], s.props === false ? "off" : "on", (v) => { s.props = v === "on"; g.persist(); });
     this.seg($('#setup [data-k="tmode"]'), [["ffa", "Free-for-all"], ["2", "2v2"], ["3", "3v3"], ["4", "4v4"]], String(s.tmode || "ffa"), (v) => { s.tmode = v; g.persist(); tm(); }); tm();
   }
 
@@ -286,8 +288,8 @@ export class UI {
   dmgNumber(pos, amount, color) {
     if (!this.g.player || this.g.state !== "play") return;
     if (this.dmgs.length > 30) { const d = this.dmgs.shift(); d.el.remove(); }
-    const el = document.createElement("div"); el.className = "dmg"; el.textContent = amount >= 10 ? Math.round(amount) : amount.toFixed(1).replace(/\.0$/, "");
-    el.style.color = color; el.style.fontSize = Math.min(34, 14 + amount * 1.2) + "px";
+    const el = document.createElement("div"); el.className = "dmg"; const word = typeof amount === "string"; el.textContent = word ? amount : amount >= 10 ? Math.round(amount) : amount.toFixed(1).replace(/\.0$/, "");
+    el.style.color = color; el.style.fontSize = (word ? 28 : Math.min(34, 14 + amount * 1.2)) + "px";
     $("#hud .dmgs").appendChild(el);
     this.dmgs.push({ el, p: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2)), t: 0 });
   }
