@@ -263,6 +263,21 @@ export class UI {
 
   // ---------------- HUD ----------------
   // the four move buttons (they change when you awaken)
+  // space radar: a top-down view around you that turns with the camera (distances squashed so far things still fit)
+  radar(P, items) {
+    if (!this.radarEl) { const c = this.radarEl = document.createElement("canvas"); c.width = c.height = 300; c.className = "radar"; c.style.cssText = "position:absolute;left:16px;bottom:96px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#0b1430cc,#050816ee);border:1px solid #6ad0ff55;box-shadow:0 0 18px #6ad0ff33;pointer-events:none"; $("#hud").appendChild(c); }
+    const c = this.radarEl, x = c.getContext("2d"); c.hidden = false; const yaw = this.g.ctl.yaw, R = 140, sq = (d) => R * Math.log10(1 + d / 400) / Math.log10(1 + 400000 / 400);
+    x.clearRect(0, 0, 300, 300); x.save(); x.translate(150, 150);
+    x.strokeStyle = "#6ad0ff33"; x.lineWidth = 1.5; for (const d of [1000, 10000, 100000]) { x.beginPath(); x.arc(0, 0, sq(d), 0, 7); x.stroke(); }
+    x.font = "700 20px Inter, system-ui, sans-serif"; x.textAlign = "center";
+    for (const it of items) {
+      const dx = it.c.x - P.pos.x, dz = it.c.z - P.pos.z, d = Math.hypot(dx, dz, it.c.y - P.pos.y); if (d < 30) continue;
+      const a = Math.atan2(dx, dz) - yaw, rr = Math.min(R, sq(d)), px = -Math.sin(a) * rr, py = -Math.cos(a) * rr;
+      x.fillStyle = it.color || "#e6e6f2"; x.beginPath(); x.arc(px, py, 6, 0, 7); x.fill();
+      if (rr > 30) x.fillText(it.name.split(" ").map((w) => w[0]).join(""), px, py - 11);
+    }
+    x.fillStyle = "#fff"; x.beginPath(); x.moveTo(0, -10); x.lineTo(7, 8); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
+  }
   renderMoves(P) {
     const hud = $("#hud"); this._hudAw = P.awakened; this._hudRev = !!P.rev;
     $(".moves", hud).innerHTML = P.moveSet().map((m, i) => `<div class="mv${P.awakened ? " awk" : ""}"><b>${i + 1}</b><span>${esc(m.name)}</span><div class="cd" hidden></div></div>`).join("");
@@ -333,21 +348,23 @@ export class UI {
     const nav = $(".nav", hud), navOn = P.pos.y > SPACE_Y - 300;
     if (navOn !== this._navOn) { nav.hidden = !navOn; this._navOn = navOn; }
     if (navOn) {
-      if (!this.navEls) { nav.innerHTML = ["Moon", "Black hole", "Earth", "City Planet"].map((n, i) => `<div class="wp wp${i}"><i></i><span>${n}</span><em></em></div>`).join(""); this.navEls = $$(".wp", nav); }
-      const items = [[MOON.c, MOON.r * 1.4], [BH.c, 0], [EARTH_C, 9000 + 9000], [CITY.c, CITY.r * 1.5]];
-      items.forEach(([c, hideR], i) => {
-        const el = this.navEls[i], d = P.pos.distanceTo(c);
-        if ((i === 0 || i === 2 || i === 3) && d < hideR) { el.style.display = "none"; return; }
+      const extra = g.space.cosmos.built ? g.space.cosmos.waypoints() : [];
+      const items = [{ name: "Moon", c: MOON.c, r: MOON.r, hide: MOON.r * 1.4 }, { name: "Black hole", c: BH.c, r: 0, hide: 0 }, { name: "Earth", c: EARTH_C, r: 9000, hide: 18000 }, { name: "City Planet", c: CITY.c, r: CITY.r, hide: CITY.r * 1.5 }].concat(extra.map((e) => ({ ...e, hide: e.hide || e.r * 1.4 })));
+      if (!this.navEls || this.navEls.length !== items.length) { nav.innerHTML = items.map((it, i) => `<div class="wp wp${i}" style="${it.color ? "color:" + it.color : ""}"><i></i><span>${it.name}</span><em></em></div>`).join(""); this.navEls = $$(".wp", nav); }
+      items.forEach((it, i) => {
+        const el = this.navEls[i], d = P.pos.distanceTo(it.c);
+        if (it.hide && d < it.hide) { el.style.display = "none"; return; }
         el.style.display = "";
-        _p.copy(c).project(cam); let x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H; const behind = _p.z > 1;
+        _p.copy(it.c).project(cam); let x = (_p.x * 0.5 + 0.5) * W, y = (-_p.y * 0.5 + 0.5) * H; const behind = _p.z > 1;
         if (behind) { x = W - x; y = H - y; }
         const m = 48, off = behind || x < m || x > W - m || y < m || y > H - m;
         if (off) { const cx = W / 2, cy = H / 2, dx = x - cx || 0.01, dy = y - cy || 0.01, s = Math.min((W / 2 - m) / Math.abs(dx), (H / 2 - m) / Math.abs(dy)); x = cx + dx * s; y = cy + dy * s; }
         el.style.left = x + "px"; el.style.top = y + "px"; el.classList.toggle("off", off);
-        const dd = i === 2 ? d - 9000 : i === 0 ? d - MOON.r : i === 3 ? d - CITY.r : d;
+        const dd = d - (it.r || 0);
         el.lastChild.textContent = dd >= 1000 ? (dd / 1000).toFixed(dd < 10000 ? 1 : 0) + "k" : Math.round(dd);
       });
-    }
+      this.radar(P, items);
+    } else if (this.radarEl) this.radarEl.hidden = true;
     // boss raid: the boss's health and the clock
     const bb = $(".bossbar", hud), M = g.mode;
     if (M.raid && M.boss) {

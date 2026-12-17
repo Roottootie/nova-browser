@@ -98,7 +98,7 @@ export function buildJade() {
   const skull = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.05, 24, 16), scaleMat); skull.scale.set(1, 0.85, 1.25); head.add(skull);
   const snout = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.1, hr * 0.62, hr * 1.7), scaleMat); snout.position.set(0, -hr * 0.12, hr * 1.35); head.add(snout);
   const jaw = new THREE.Mesh(new THREE.BoxGeometry(hr * 0.95, hr * 0.28, hr * 1.5), pearlM); jaw.position.set(0, -hr * 0.55, hr * 1.2); jaw.rotation.x = 0.22; head.add(jaw);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffe066, toneMapped: false });
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0xffe066, toneMapped: false }); head.userData.q0 = head.quaternion.clone();
   for (const s of [-1, 1]) {
     const eye = new THREE.Mesh(new THREE.SphereGeometry(hr * 0.17, 12, 8), eyeM); eye.position.set(s * hr * 0.58, hr * 0.22, hr * 0.75); head.add(eye);
     // branching antlers
@@ -116,7 +116,7 @@ export function buildJade() {
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0x9fffe0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
   halo.scale.setScalar(hr * 2.6); halo.userData.base = hr * 2.6; pearl.add(halo);
   const light = new THREE.PointLight(0x9fffe0, 3, R * 2.5, 1.2); pearl.add(light);
-  root.userData = { uni, fins, pearl, halo, head };
+  root.userData = { uni, fins, pearl, halo, head, eyeM, curve, radiusAt, frame, pearlHome: pearl.position.clone(), pearlR: hr * 0.38 };
   return root;
 }
 export function tickJade(root, t, sun) {
