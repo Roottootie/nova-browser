@@ -20,7 +20,8 @@ export class Pad {
     const playing = G.state === "play";
     if (down(9)) { if (playing) G.pause(); else if (G.state === "paused") G.resume(); }
     if (playing) {
-      for (const k in MAP) { const code = MAP[k]; if (down(k)) { c.pressed.add(code); c.keys.add(code); if (code === "M1") c.m1Held = true; } else if (!b[k] && was[k]) { c.keys.delete(code); if (code === "M1") c.m1Held = false; } }
+      const P = G.player, sniping = !!(P && P.rev && P.snipe); if (sniping) c.rmb = !!b[6]; else if (was[6] && !b[6]) c.rmb = false; // Liberty's sniper: LT scopes in
+      for (const k in MAP) { if (sniping && +k === 6) continue; const code = MAP[k]; if (down(k)) { c.pressed.add(code); c.keys.add(code); if (code === "M1") c.m1Held = true; } else if (!b[k] && was[k]) { c.keys.delete(code); if (code === "M1") c.m1Held = false; } }
       if (down(11)) G.toggleLock();
       const lx = dz(gp.axes[0] || 0), ly = dz(gp.axes[1] || 0), rx = dz(gp.axes[2] || 0), ry = dz(gp.axes[3] || 0);
       G.padStick = lx || ly ? { x: lx, y: ly } : null;

@@ -870,6 +870,7 @@ class Game {
     cv.addEventListener("wheel", (e) => {
       if (!isGame()) return;
       if (this.state === "photo") { this.modes.photoZoom(e.deltaY); return; }
+      if (this.player && this.player.scoped) { this.scopeZoom = e.deltaY < 0 ? 8 : 4; return; } // scope: 4x / 8x
       if (this.fp) { if (e.deltaY > 0) this.setFP(false); return; } // scroll out of first person
       if (e.deltaY < 0 && c.dist <= 6.05) { this.setFP(true); return; } // scroll all the way in: first person
       c.dist = clamp(c.dist * (e.deltaY > 0 ? 1.1 : 0.9), 6, 40);
@@ -882,7 +883,24 @@ class Game {
     document.addEventListener("pointerlockerror", () => { c.locked = false; });
     this.bindTouch();
   }
-  turn(dx, dy) { const c = this.ctl, s = this.save.sens; c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), this.fp || this.state === "photo" ? -1.45 : -0.9, this.fp || this.state === "photo" ? 1.45 : 1.2); }
+  scopeHud(on) { // the black scope circle with crosshairs
+    let el = this._scopeEl;
+    if (!el && !on) return;
+    if (!el) {
+      el = this._scopeEl = document.createElement("div"); el.id = "scope";
+      el.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:14;background:radial-gradient(circle at 50% 50%,transparent 0 37vmin,rgba(0,0,0,.55) 37.4vmin,#000 38.4vmin)";
+      el.innerHTML = `<div style="position:absolute;left:50%;top:50%;width:76vmin;height:76vmin;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 6vmin rgba(0,0,0,.6)"></div>
+        <div style="position:absolute;left:calc(50% - 38vmin);right:calc(50% - 38vmin);top:50%;height:1.5px;background:#000;margin-top:-.75px"></div>
+        <div style="position:absolute;top:calc(50% - 38vmin);bottom:calc(50% - 38vmin);left:50%;width:1.5px;background:#000;margin-left:-.75px"></div>
+        ${[-4, -3, -2, -1, 1, 2, 3, 4].map((k) => `<i style="position:absolute;left:calc(50% + ${k * 4}vmin);top:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#000"></i><i style="position:absolute;top:calc(50% + ${k * 4}vmin);left:50%;width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#000"></i>`).join("")}
+        <div style="position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#ff2a3a;box-shadow:0 0 6px #ff2a3a"></div>
+        <div class="sl" style="position:absolute;left:50%;bottom:7vh;transform:translateX(-50%);font:900 12px system-ui;letter-spacing:.22em;color:#cfeaff;text-shadow:0 0 8px #000"></div>`;
+      document.body.appendChild(el);
+    }
+    el.hidden = !on;
+    if (on && A3.snHud) el.querySelector(".sl").textContent = A3.snHud(this, true, this.scopeZoom || 4) + " · SCROLL TO ZOOM";
+  }
+  turn(dx, dy) { const c = this.ctl, s = this.save.sens * (this.player && this.player.scoped ? 1 / (this.scopeZoom || 4) : 1); /* slower aim through the scope */ c.yaw -= dx * s; c.pitch = clamp(c.pitch + dy * s * (this.save.invY ? -1 : 1), this.fp || this.state === "photo" ? -1.45 : -0.9, this.fp || this.state === "photo" ? 1.45 : 1.2); }
   // first person: P, scroll all the way in, or the touch button
   setFP(on, quiet) {
     on = !!on; if (on === !!this.fp) return;
@@ -928,10 +946,10 @@ class Game {
     stick.addEventListener("pointermove", move);
     const end = (e) => { if (e.pointerId !== this.tStick.id) return; this.tStick.id = null; this.tStick.x = this.tStick.y = 0; knob.style.transform = ""; };
     stick.addEventListener("pointerup", end); stick.addEventListener("pointercancel", end);
-    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", grab: "KeyV", qc: "KeyY", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
+    const map = { m1: "M1", jump: "Space", dash: "KeyQ", block: "KeyF", 1: "Digit1", 2: "Digit2", 3: "Digit3", 4: "Digit4", g: "KeyG", down: "KeyC", walk: "KeyR", grab: "KeyV", qc: "KeyY", snipe: "KeyX", emote: "KeyT", gun: "KeyE", fp: "KeyP", army: "KeyZ" };
     t.querySelectorAll(".tb").forEach((b) => {
       const k = map[b.dataset.t];
-      b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
+      b.addEventListener("pointerdown", (e) => { e.stopPropagation(); this.sfx.init(); if (b.dataset.t === "pause") { this.pause(); return; } if (b.dataset.t === "scope") { this.ctl.scopeLatch = !this.ctl.scopeLatch; b.classList.toggle("on", this.ctl.scopeLatch); return; } this.ctl.pressed.add(k); this.ctl.keys.add(k); if (k === "M1") this.ctl.m1Held = true; });
       const up = () => { this.ctl.keys.delete(k); if (k === "M1") this.ctl.m1Held = false; };
       b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("pointerleave", up);
     });
@@ -960,6 +978,12 @@ class Game {
     if (this.ui.emotesOpen) {
       for (let k = 1; k <= 9; k++) if (pr.has("Digit" + k) && EMOTES[k - 1]) { pr.delete("Digit" + k); P.emote(k - 1); this.ui.toggleEmotes(false); }
       if (pr.has("Escape")) this.ui.toggleEmotes(false);
+    }
+    if (pr.has("KeyX") && A3.toggleSniper) A3.toggleSniper(P); // Liberty: swap revolver / sniper rifle
+    { // the sniper scope: hold right-click (or the Scope button on touch)
+      const sc = !!(P.rev && P.snipe && (c.rmb || c.scopeLatch) && !P.ko && !P.vehicle);
+      if (sc !== !!P.scoped) { P.scoped = sc; P.emit({ k: "snp", w: 1, sc: sc ? 1 : 0 }); if (sc) this.sfx.play("click"); }
+      if (!P.snipe) c.scopeLatch = false;
     }
     if (pr.has("KeyY")) this.online.toggleWheel(); // quick chat wheel
     if (this.online.wheelOpen) { for (let k = 1; k <= 8; k++) if (pr.has("Digit" + k)) { pr.delete("Digit" + k); this.online.say(k - 1); } if (pr.has("Escape")) this.online.toggleWheel(false); }
@@ -1012,7 +1036,9 @@ class Game {
       let d = want - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 6);
     }
     // ---- first person: the camera is your eyes
-    const fpOn = !!this.fp && !P.ko && this.state === "play";
+    const scoped = !!(P.scoped && this.state === "play");
+    this.scopeHud(scoped);
+    const fpOn = (!!this.fp || scoped) && !P.ko && this.state === "play";
     this.applyFP(P, fpOn);
     if (fpOn) {
       const look = _v2.set(Math.sin(c.yaw) * Math.cos(c.pitch), -Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));
@@ -1031,8 +1057,8 @@ class Game {
       if (this.save.shake && this.fx.shake > 0) { const s = this.fx.shake * this.fx.shake * 0.35; cam.position.x += (Math.random() - 0.5) * s; cam.position.y += (Math.random() - 0.5) * s; cam.position.z += (Math.random() - 0.5) * s; }
       cam.lookAt(cam.position.x + look.x, cam.position.y + look.y, cam.position.z + look.z);
       const sp = Math.hypot(P.vel.x, P.vel.z);
-      const fov = 80 + Math.min(14, Math.max(0, sp - 25) * 0.22) + (P.warp || 0) * 14 + this.fx.fovKick;
-      if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * 8); cam.updateProjectionMatrix(); }
+      const fov = scoped ? 72 / (this.scopeZoom || 4) + this.fx.fovKick * 0.2 : 80 + Math.min(14, Math.max(0, sp - 25) * 0.22) + (P.warp || 0) * 14 + this.fx.fovKick;
+      if (Math.abs(cam.fov - fov) > 0.05) { cam.fov += (fov - cam.fov) * Math.min(1, dt * (scoped ? 18 : 8)); cam.updateProjectionMatrix(); }
       return;
     }
     const focus = _v.copy(F.pos).setY(F.pos.y + 4.4);

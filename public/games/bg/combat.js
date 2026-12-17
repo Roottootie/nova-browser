@@ -390,6 +390,7 @@ export class Fighter {
           if (m && MOVES[m.id]) { MOVES[m.id](this); if (m.id !== "ch_echo") this.lastMove = m.id; } break;
         }
         case "rvs": if (A3.revRemoteShot) A3.revRemoteShot(this, d); break; // a revolver shot
+        case "snp": if (A3.snipeRemote) A3.snipeRemote(this, d); break; // Liberty's sniper rifle / scope
         case "vc": case "vs": case "vfree": case "army": case "acmd": case "rw": case "br": if (A3.armyNet) A3.armyNet(this, d); break;
         case "ub": if (A3.umNet) A3.umNet(this, d); break; // Umbra's Dark Barrier // E abilities (void-army.js)
         case "aw": this.awaken = 100; this.awakened = false; this.tryAwaken(true); break;
@@ -635,7 +636,7 @@ export class Fighter {
     const ice = s.raw ? { ch: s.chill || 0, fz: s.freeze || 0 } : this.iceSpec(t, s);
     if (s.raw && s.shatter) t.breakIce();
     const third = !s.raw && ((this.asc === 2 && this.style === "shadow" && (this._hitN = (this._hitN || 0) + 1) % (this.asc3 ? 2 : 3) === 0) // Nightlord: every third hit crits (Void Emperor: every other)
-      || (this.asc3 && this.style === "deadeye" && s.shot && (this._shotN = (this._shotN || 0) + 1) % 2 === 0)); // Liberty: every other shot crits
+      || (this.asc3 && this.style === "deadeye" && s.shot && !s.snipe && (this._shotN = (this._shotN || 0) + 1) % 2 === 0)); // Liberty: every other shot crits
     if ((this.critNext || this.nightT > 0 || third) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
     this.lifesteal(dmg);
     t.lastHitBy = this;
@@ -693,7 +694,7 @@ export class Fighter {
   // style bonuses on a hit: Deadeye's long-range shots, Frostbite shattering frozen enemies
   styleBonus(t, s) {
     let m = 1;
-    if (this.style === "deadeye" && s.shot) {
+    if (this.style === "deadeye" && s.shot && !s.snipe) { // (the sniper rifle has its own damage: no long-range bonus on top)
       const d = this.pos.distanceTo(t.pos);
       m *= 1 + clamp(d / (this.asc ? 120 : 150), 0, this.asc ? 0.6 : 0.4); // Steady Aim
       let crit = this.asc === 2 && d >= 80; // Bullseye: long shots always crit

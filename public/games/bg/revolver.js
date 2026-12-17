@@ -133,7 +133,9 @@ function updateHud(g, dt) {
   hmT = Math.max(0, hmT - dt); hsT = Math.max(0, hsT - dt);
   el._hm.style.opacity = hmT > 0 ? 1 : 0; el._hm.style.transform = `scale(${1 + hmT * 3})`;
   el._hs.style.opacity = Math.min(1, hsT * 3).toFixed(2); el._hs.style.transform = `translateY(${(-(0.7 - hsT) * 14).toFixed(1)}px)`;
-  el._lbl.textContent = s.reload > 0 ? "RELOADING" : s.fw > 0 ? `FIREWORK ROUNDS × ${s.fw}` : P.awakened ? "GOLDEN GUN" : "";
+  el._ring.style.display = P.snipe ? "none" : "";
+  el.style.display = P.scoped ? "none" : "";
+  el._lbl.textContent = P.snipe ? A3.snHud(g, false, 0) : s.reload > 0 ? "RELOADING" : s.fw > 0 ? `FIREWORK ROUNDS × ${s.fw}` : P.awakened ? "GOLDEN GUN" : "";
 }
 
 // ---------------------------------------------------------------- shooting
@@ -152,7 +154,7 @@ function shotFx(g, f, from, end, o) {
 function hitWith(f, t, dir, o, head) {
   if (!t || t.ko) return;
   const dmg = o.dmg * (head ? 1.6 : 1) * (o.golden ? 1.2 : 1);
-  const hit = f.applyHit(t, { dmg, stun: o.stun ?? 0.35, shot: true, heavy: !!o.heavy, unblockable: !!o.ub, ignoreInvuln: !!o.ii, kb: V(dir.x, 0, dir.z).normalize().multiplyScalar(o.kb ?? (o.heavy ? 18 : 5)).setY(o.up ?? (o.heavy ? 10 : 2)), quiet: !o.heavy, sound: "hit", color: o.golden ? GOLD : RED });
+  const hit = f.applyHit(t, { dmg, stun: o.stun ?? 0.35, shot: true, snipe: !!o.snipe, heavy: !!o.heavy, unblockable: !!o.ub, ignoreInvuln: !!o.ii, kb: V(dir.x, 0, dir.z).normalize().multiplyScalar(o.kb ?? (o.heavy ? 18 : 5)).setY(o.up ?? (o.heavy ? 10 : 2)), quiet: !o.heavy, sound: "hit", color: o.golden ? GOLD : RED });
   if (f.isPlayer && !f.remote && (hit || t.remote)) hitmarker(head);
   if (o.fw) fwBoom(f, t.chestV(V()), 7, 5, t);
 }
@@ -202,6 +204,7 @@ function aimInfo(f, range) {
 // left click with the revolver out (your fighter only; other screens see it through an event)
 A3.revFire = (f) => {
   const g = f.game, s = st(f); if (!f.rev) return;
+  if (f.snipe) return snipeFire(f); // the sniper rifle is out (X)
   f.m1T = 0;
   if (s.draw > 0.12 || s.reload > 0 || s.cd > 0 || f.action) return;
   if (s.ammo <= 0) { startReload(f); return; }
@@ -223,6 +226,7 @@ A3.revRemoteShot = (f, d) => { // another player's shot: just the look and sound
   if (!Array.isArray(d.e)) return; const s = st(f), end = V(+d.e[0] || 0, +d.e[1] || 0, +d.e[2] || 0), from = muzzlePos(f);
   if (end.distanceTo(from) > 400) return;
   s.aim.copy(V().subVectors(end, from).normalize()); s.aimT = 0.9; s.recoil = 1;
+  if (d.sn) { sniperFx(f.game, f, from, end, { golden: !!d.gd, head: !!d.h }); return; }
   shotFx(f.game, f, from, end, { golden: !!d.gd, head: !!d.h, fw: !!d.fw });
 };
 function startReload(f) {
@@ -238,7 +242,7 @@ A3.toggleRev = (f) => {
   f.rev = !f.rev;
   const other = bank[f.rev ? "r" : "n"]; f.cds = other ? other.cds.map((c) => Math.max(0, c - (now - other.t))) : [0, 0, 0, 0];
   if (f.gun && g.extras) g.extras.unequip(f, true); // put down a Free Roam gun
-  if (!f.rev) { s.ammo = MAG; s.fw = 0; s.reload = 0; }
+  if (!f.rev) { s.ammo = MAG; s.fw = 0; s.reload = 0; f.snipe = false; f.scoped = false; }
   if (f.isPlayer && f.rev && !s.hint) { s.hint = true; g.ui.toast("Revolver out! Click to shoot · aim for the head · E to holster", "#ff4058", 2.6); }
   return true;
 };
@@ -260,8 +264,10 @@ A3.revTick = (g, dt) => {
       if (f.rev) { s.draw = 0.42; g.sfx3("spin", f.pos); setTimeout(() => g.sfx3("click", f.pos), 300); }
       else s.holster = 0.3;
     }
-    const showHand = f.rev || s.holster > 0;
-    r.hand.holder.visible = showHand; r.hip.body.visible = !showHand;
+    const showHand = f.rev || s.holster > 0, rifle = rifleParts(f), sn = !!(f.rev && f.snipe);
+    snTimers(f, s, dt);
+    r.hand.holder.visible = showHand && !sn; r.hip.body.visible = !showHand;
+    if (rifle) { rifle.holder.visible = sn && f.av.root.visible; rifle.glint.visible = sn && !!f.scoped && !(f.isPlayer && !f.remote); if (rifle.glint.visible) { const k = 0.7 + Math.sin(g.time * 9) * 0.3; rifle.glint.scale.setScalar(k * 1.4); } }
     // golden gun while awakened
     const gold = f.awakened && f.rev;
     if (r.hand._gold !== gold) { r.hand._gold = gold; for (const m of r.hand.mats) if (m.color) { m.color.set(gold ? 0xffd36a : 0xffffff); if (m.emissive) m.emissive.set(gold ? 0x4a3000 : 0x000000); } }
@@ -280,10 +286,13 @@ A3.revTick = (g, dt) => {
     s.raise += ((s.reload > 0 ? 0 : 1) - s.raise) * Math.min(1, dt * 12);
     pointArm(gunArm, dir, s.raise);
     if (s.recoil > 0) gunArm.rotateX(-s.recoil * 0.32);
+    if (sn) { pointArm(f.av.armR, dir, s.raise * 0.92); f.av.armR.rotateZ(-0.32); } // the other hand holds up the barrel
     if (f.action && FAN.has(f.action.name)) { const k = Math.sin(g.time * 42), elev = Math.asin(clamp(dir.y, -0.95, 0.95)); f.av.armR.rotation.set(-1.25 - elev, 0, 0.55 + k * 0.22); } // the other hand fans the hammer
   }
   updateHud(g, dt);
   const tb = document.querySelector('#touch [data-t="gun"]'); if (tb) tb.hidden = !isLiberty(g.player);
+  const tsn = document.querySelector('#touch [data-t="snipe"]'); if (tsn) tsn.hidden = !isLiberty(g.player);
+  const tsc = document.querySelector('#touch [data-t="scope"]'); if (tsc) tsc.hidden = !(g.player && g.player.snipe && g.player.rev);
 };
 
 // ---------------------------------------------------------------- revolver moves
@@ -458,3 +467,103 @@ function lastWord(f) {
 }
 
 loadModel();
+
+// ---------------------------------------------------------------- the sniper rifle: press X with Liberty (Deadeye Ascension III)
+// Hold right-click to look down the scope (scroll for 4x / 8x). Big hits, bolt-action, five rounds.
+const SN_MAG = 5, SN_RELOAD = 2.1, SN_BOLT = 1.05, SN_DMG = 12, SN_RANGE = 420;
+function snTimers(f, s, dt) {
+  if (s.snAmmo == null) s.snAmmo = SN_MAG;
+  s.snCd = Math.max(0, (s.snCd || 0) - dt);
+  if (s.snReload > 0) { s.snReload -= dt; if (s.snReload <= 0) { s.snReload = 0; s.snAmmo = SN_MAG; } }
+  if (s.snAuto > 0) { s.snAuto -= dt; if (s.snAuto <= 0) snReload(f); }
+  if (s.bolt > 0) { const b0 = s.bolt; s.bolt -= dt; if (b0 > 0.55 && s.bolt <= 0.55) f.game.sfx3("click", f.pos); }
+}
+function snReload(f) { const s = st(f); if (s.snReload > 0 || s.snAmmo >= SN_MAG) return; s.snReload = SN_RELOAD; f.game.sfx3("reload", f.pos); }
+// a rifle made of simple shapes (no model to load): stock, receiver, long barrel, scope, and a stars-and-stripes stock wrap
+function rifleParts(f) {
+  if (f._snr) { if (f._snr.holder.parent !== f.av.armL) { f.av.armL.add(f._snr.holder); f._snr.holder.position.set(0, 0.35 - f.av.dims.AL + 0.16, 0); } return f._snr; }
+  if (!f.av) return null;
+  const holder = new THREE.Group(), body = new THREE.Group(); holder.add(body); const mats = [];
+  const M = (c, o = {}) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.45, metalness: 0.6 }, o)); mats.push(m); return m; };
+  const metal = M(0x23262e), wood = M(0x4a2f1c, { roughness: 0.7, metalness: 0.1 }), dark = M(0x111216, { roughness: 0.3, metalness: 0.8 });
+  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); body.add(b); return b; };
+  const cyl = (r, h, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 12), m); c.position.set(x, y, z); body.add(c); return c; };
+  box(0.26, 1.35, 0.52, wood, 0, 1.05, -0.08); box(0.24, 0.5, 0.22, wood, 0, 0.3, -0.34).rotation.x = -0.35; // stock + grip
+  box(0.3, 1.25, 0.36, metal, 0, -0.15, 0); box(0.18, 0.42, 0.26, dark, 0, -0.35, -0.3); // receiver + magazine
+  cyl(0.065, 2.7, dark, 0, -2.05, 0.05); cyl(0.11, 0.3, metal, 0, -3.45, 0.05); // barrel + muzzle brake
+  cyl(0.15, 1.35, dark, 0, -0.2, 0.36); cyl(0.19, 0.22, dark, 0, -0.92, 0.36); cyl(0.17, 0.2, dark, 0, 0.5, 0.36); // scope
+  box(0.06, 0.16, 0.2, metal, 0, -0.55, 0.22); box(0.06, 0.16, 0.2, metal, 0, 0.15, 0.22); // scope rings
+  const bh = cyl(0.04, 0.36, metal, 0.2, 0.2, 0.05); bh.rotation.z = Math.PI / 2; // bolt handle
+  const stripes = [RED, WHITE, RED, WHITE, BLUE]; stripes.forEach((c, i) => { const m = new THREE.MeshBasicMaterial({ color: c, toneMapped: false }); mats.push(m); box(0.27, 0.07, 0.53, m, 0, 1.45 - i * 0.075, -0.08); });
+  const lensM = new THREE.MeshBasicMaterial({ color: 0x6ad8ff, toneMapped: false }); mats.push(lensM);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16), lensM); lens.rotation.x = Math.PI / 2; lens.position.set(0, -1.04, 0.36); body.add(lens);
+  const gm = new THREE.SpriteMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }); mats.push(gm);
+  const glint = new THREE.Sprite(gm); glint.position.set(0, -1.1, 0.36); glint.visible = false; body.add(glint); // the scope glints when someone is aiming at you
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, -3.62, 0.05); body.add(muzzle);
+  holder.visible = false;
+  f._snr = { holder, body, muzzle, glint, mats };
+  if (A3.gunSkin) A3.gunSkin(f, { hand: { body } }); // revolver skins work on the rifle too
+  f.av.armL.add(holder); holder.position.set(0, 0.35 - f.av.dims.AL + 0.16, 0);
+  return f._snr;
+}
+const _detach0 = A3.detach;
+A3.detach = (f) => { if (f._snr) { if (f._snr.holder.parent) f._snr.holder.parent.remove(f._snr.holder); f._snr.mats.forEach((m) => m.dispose()); f._snr = null; } return _detach0(f); };
+function snMuzzle(f) { const r = f._snr; if (r && r.holder.visible && f.av.root.visible) { r.holder.updateWorldMatrix(true, true); return r.muzzle.getWorldPosition(V()); } return muzzlePos(f); }
+function sniperFx(g, f, from, end, o) {
+  g.fx.bolt(from, end, { color: o.golden ? GOLD : 0xcff4ff, width: o.golden ? 0.2 : 0.14, dur: 0.32, segs: 1 });
+  g.fx.bolt(from, end, { color: WHITE, width: 0.05, dur: 0.18, segs: 1 });
+  g.fx.flip("explosion", from, { size: 2.8, tint: o.golden ? GOLD : 0xffc070 });
+  g.fx.burst({ pos: from, n: 4, cell: "smoke", alpha: true, color: 0xb8b2c0, speed: [1, 4], size: [1.2, 3.2], life: [0.5, 1], a0: 0.4 });
+  g.fx.burst({ pos: end, n: 10, cell: "spark4", color: WHITE, color2: o.golden ? GOLD : 0x9fe0ff, speed: [6, 18], size: [1.6, 0.2], life: [0.1, 0.3], bright: 2.6 });
+  if (o.head) { g.fx.burst({ pos: end, n: 14, cell: "star", color: WHITE, color2: RED, speed: [5, 14], size: [1.8, 0.2], life: [0.25, 0.5], bright: 2.6 }); g.sfx3("ding", end); }
+  else g.fx.dust(end, 3, 0.6, 0.3);
+  g.sfx3("revolver", from); g.sfx3("boom", from);
+  if (f.isPlayer && !f.remote) { g.fx.shake = Math.max(g.fx.shake, 0.35); g.fx.fovKick = Math.max(g.fx.fovKick || 0, f.scoped ? 0.4 : 2); }
+}
+// what the bullet hits: scoped shots go exactly where the crosshair is; hip-fire wobbles
+function snAim(f) {
+  const g = f.game, cam = g.camera, from = cam.position.clone(), d = cam.getWorldDirection(V());
+  if (!f.scoped) { const sp = 0.075; d.x += rand(-sp, sp); d.y += rand(-sp, sp) * 0.6; d.z += rand(-sp, sp); d.normalize(); }
+  let best = null, bt = 1e9, head = false;
+  for (const e of f.enemies()) {
+    const sc = e.av.root.scale.y, hp = headPos(e), c = e.chestV(V());
+    for (const [p, r, isHead] of [[hp, 0.75 * sc, true], [c, 1.25 * sc, false], [V().lerpVectors(c, e.pos, 0.6), 1.1 * sc, false]]) {
+      const v = V().subVectors(p, from), t = v.dot(d); if (t < 2 || t > SN_RANGE || t > bt + 0.5) continue;
+      if (v.addScaledVector(d, -t).length() < r && (t < bt || isHead)) { if (t < bt || (isHead && best === e)) { best = e; bt = t; head = isHead; } }
+    }
+  }
+  if (best) return { target: best, head, end: from.clone().addScaledVector(d, bt) };
+  let end = from.clone().addScaledVector(d, SN_RANGE);
+  for (let k = 4; k < SN_RANGE; k += 3) { _a.copy(from).addScaledVector(d, k); if (_a.y < ground(g, _a)) { end = _a.clone(); break; } }
+  return { target: null, head: false, end };
+}
+function snipeFire(f) {
+  const g = f.game, s = st(f); f.m1T = 0;
+  if (s.draw > 0.12 || s.snReload > 0 || s.snCd > 0 || f.action) return;
+  if (s.snAmmo <= 0) { snReload(f); return; }
+  s.snAmmo--; s.snCd = SN_BOLT; s.bolt = SN_BOLT;
+  const golden = f.awakened, A = snAim(f), from = snMuzzle(f), dir = V().subVectors(A.end, from).normalize();
+  s.aim.copy(dir); s.aimT = 1.1; s.recoil = 1.4; face(f, A.end);
+  sniperFx(g, f, from, A.end, { golden, head: A.head });
+  if (A.target) hitWith(f, A.target, dir, { dmg: SN_DMG, golden, heavy: true, kb: 22, up: 8, stun: 0.6, snipe: true }, A.head);
+  if (golden) for (const e of f.enemies()) { if (e === A.target) continue; const c = e.chestV(V()), al = _b.subVectors(c, from).dot(dir); if (al > 0 && al < SN_RANGE && c.distanceTo(_a.copy(from).addScaledVector(dir, al)) < 1.8) hitWith(f, e, dir, { dmg: SN_DMG * 0.6, golden, heavy: true, snipe: true }, false); }
+  if (f.isPlayer && !f.remote && f.scoped) g.ctl.pitch = clamp(g.ctl.pitch - 0.035, -1.45, 1.45); // kick
+  const r2 = (v) => Math.round(v * 10) / 10;
+  f.emit({ k: "rvs", sn: 1, e: [r2(A.end.x), r2(A.end.y), r2(A.end.z)], h: A.head ? 1 : 0, gd: golden ? 1 : 0 });
+  if (s.snAmmo <= 0) s.snAuto = 0.6;
+}
+// X: swap between revolver and sniper (draws the gun first if it's holstered)
+A3.toggleSniper = (f) => {
+  if (!isLiberty(f) || f.ko || f.vehicle || f.grabbedBy) return false;
+  if (!f.rev && !A3.toggleRev(f)) return false;
+  f.snipe = !f.snipe; f.scoped = false;
+  const g = f.game, s = st(f); s.draw = 0.3; g.sfx3(f.snipe ? "reload" : "spin", f.pos);
+  f.emit({ k: "snp", w: f.snipe ? 1 : 0, sc: 0 });
+  if (f.isPlayer && f.snipe && !s.snHint) { s.snHint = true; g.ui.toast("Sniper out! Hold right-click to scope in · scroll to zoom · X for the revolver", "#9fe0ff", 3.2); }
+  return true;
+};
+A3.snipeRemote = (f, d) => { f.snipe = !!d.w; f.scoped = !!d.sc; }; // another player's rifle / scope (for the glint)
+A3.snHud = (g, scoped, zoom) => { // ammo + bolt for the HUD label
+  const P = g.player, s = st(P);
+  return s.snReload > 0 ? "RELOADING" : `SNIPER · ${s.snAmmo ?? SN_MAG}/${SN_MAG}${s.snCd > 0 ? " · BOLT" : ""}${scoped ? ` · ${zoom}x` : " · RIGHT-CLICK TO SCOPE"}`;
+};
