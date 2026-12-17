@@ -9,6 +9,9 @@ import { SPACE_Y, MAX_ALT, BOUND_Y } from "./space.js";
 import { Ragdoll } from "./ragdoll.js";
 
 const V = () => new THREE.Vector3();
+// balance pass: small damage tweaks for styles that won far too often / too rarely in 1v1 bot round-robins
+const DEF = { powerhouse: 0.88, brawler: 0.9, tectonic: 0.94, beast: 0.94, berserker: 0.96 }; // melee bruisers that have to get close take a little less damage
+const BAL = { comet: 0.85, tide: 0.94, chrono: 0.94, gravity: 0.96, brawler: 1.12, powerhouse: 1.12, tectonic: 1.1, shadow: 1.1, berserker: 1.06, glacier: 1.06, beast: 1.06 };
 const _a = V(), _b = V(), _c = V(), _d = V();
 const UP = new THREE.Vector3(0, 1, 0);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -66,7 +69,7 @@ export class Fighter {
   enemies() { return this.game.fighters.filter((f) => f !== this && !f.ko && !(this.team && f.team === this.team) && !(A3.sameArmy && A3.sameArmy(this, f))); } // the Void Emperor's army are all on one side
 
   dmgMult() {
-    let m = 1;
+    let m = BAL[this.style] || 1; // balance pass (bot round-robin, Dec 2026)
     if (this.awakened) m *= 1.3;
     if (this.asc) m *= this.asc === 2 ? 1.35 : 1.15;
     if (this.asc3) m *= this.style === "shadow" ? 1.5 : this.style === "umbra" ? 1.25 : 1.3; // Ascension III (Void Emperor strongest; Dread Sovereign matches it with Umbra's own +20%)
@@ -639,6 +642,7 @@ export class Fighter {
     const third = !s.raw && ((this.asc === 2 && this.style === "shadow" && (this._hitN = (this._hitN || 0) + 1) % (this.asc3 ? 2 : 3) === 0) // Nightlord: every third hit crits (Void Emperor: every other)
       || (this.asc3 && this.style === "deadeye" && s.shot && !s.snipe && (this._shotN = (this._shotN || 0) + 1) % 2 === 0)); // Liberty: every other shot crits
     if ((this.critNext || this.nightT > 0 || third) && !s.raw) { dmg *= 1.8; this.critNext = false; g.fx.flip("constel", t.chestV(V()), { size: 6, tint: this.nightT > 0 ? 0x5dffa8 : 0xc9a2ff }); }
+    if (!s.raw) dmg *= DEF[t.style] || 1;
     this.lifesteal(dmg);
     t.lastHitBy = this;
     t.takeRaw(dmg, this);
