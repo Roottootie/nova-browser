@@ -213,6 +213,7 @@
   function addRecent(path) { if (!path || path.startsWith("/.")) return; recent = [path, ...recent.filter((p) => p !== path)].slice(0, 12); store.set("recent", recent); }
   async function openPath(path) {
     const node = await FS.get(path); if (!node) { toast("That file doesn't exist anymore"); return; }
+    if (/\.html?$/i.test(node.name) && APPS.htmlplayer) { addRecent(path); return launch("htmlplayer", path); } // HTML Player (os-html.js)
     const k = kindOf(node);
     if (k !== "dir") addRecent(path);
     if (k === "video" && APPS.video) return launch("video", path);

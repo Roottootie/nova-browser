@@ -361,7 +361,7 @@
     APPS[id] = { name: GAMES[id].name, icon: I[id], group: GRP, single: true, open() {
       const w = gameWin(id, Object.assign({ minW: 520, minH: 360 }, size));
       w.body.classList.add("gframe");
-      w.body.innerHTML = `<div class="gf-bar" hidden><span>⚙ You changed this game's settings.</span><button class="btn primary" data-a="reload">Reload game</button><button class="btn" data-a="later">Later</button></div><iframe src="${file}" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" title="${esc(GAMES[id].name)}"></iframe>`;
+      w.body.innerHTML = `<div class="gf-bar" hidden><span>⚙ You changed this game's settings.</span><button class="btn primary" data-a="reload">Reload game</button><button class="btn" data-a="later">Later</button></div><iframe src="${window.NOVA_VFS ? window.NOVA_VFS.url(file) || file : file}" allow="fullscreen; autoplay; gamepad; clipboard-read; clipboard-write" title="${esc(GAMES[id].name)}"></iframe>`;
       const f = $("iframe", w.body), bar = $(".gf-bar", w.body);
       bar.addEventListener("click", (e) => { const a = e.target.closest("[data-a]"); if (!a) return; bar.hidden = true; if (a.dataset.a === "reload") f.contentWindow.location.reload(); });
       w.restart = () => { bar.hidden = false; };

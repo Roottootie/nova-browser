@@ -12,7 +12,7 @@ export class Pad {
     addEventListener("gamepadconnected", (e) => { this.on = true; g.ui.toast(`🎮 Controller connected${e.gamepad && e.gamepad.id ? "" : ""}`, "#9fd8ff", 2); });
     addEventListener("gamepaddisconnected", () => { this.on = false; g.padStick = null; g.ui.toast("🎮 Controller disconnected", "#ff9f9f", 1.6); });
   }
-  get gp() { const l = navigator.getGamepads ? navigator.getGamepads() : []; for (const p of l) if (p && p.connected) return p; return null; }
+  get gp() { let l = []; try { l = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { return null; } for (const p of l || []) if (p && p.connected) return p; return null; } // (some pages aren't allowed to read controllers)
   poll(dt) {
     const gp = this.gp; if (!gp) { if (this.g.padStick) this.g.padStick = null; return; }
     const G = this.g, c = G.ctl, b = gp.buttons.map((x) => x && (x.pressed || x.value > 0.5)), was = this.prev; this.prev = b;
