@@ -57,7 +57,7 @@ export class Fighter {
 
   get chest() { return _d.copy(this.pos).setY(this.pos.y + 2.9); }
   // ground height under a point, counting buildings, rubble and space ground (used by the ragdoll)
-  groundAt(x, z, y) { const g = this.game, w = g.world, D = g.destruct, S = g.space; let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y), S.cityGround(x, z, y)); return h; }
+  groundAt(x, z, y) { const g = this.game, w = g.world, D = g.destruct, S = g.space; let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y), S.cityGround(x, z, y), S.jadeGround(x, z, y)); return h; }
   chestV(out = V()) { return out.copy(this.pos).setY(this.pos.y + (this.boss ? 4 : 2.9)); }
   fwd(out = V()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   right(out = V()) { return out.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw)); }
@@ -427,7 +427,7 @@ export class Fighter {
     if (inSpace && (this.tumble || this.ko || this.stun > 0)) { this.vel.multiplyScalar(1 - Math.min(1, dt * 0.6)); if (this.tumble && this.tumbleT > 1.5 && !this.ko) this.tumble = false; }
     if (this.vel.y < -140 && !(a && a.noGrav)) this.vel.y = -140; // falling speed cap (powered dives go faster)
     const preVy = this.vel.y, hSpeed = Math.hypot(this.vel.x, this.vel.z);
-    const D = g.destruct, S = g.space, gnd = (x, z, y) => { let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y), S.cityGround(x, z, y)); return h; };
+    const D = g.destruct, S = g.space, gnd = (x, z, y) => { let h = D ? Math.max(w.height(x, z), D.topAt(x, z, y)) : w.height(x, z); if (S && y > SPACE_Y) h = Math.max(h, S.moonGround(x, z, y), S.cityGround(x, z, y), S.jadeGround(x, z, y)); return h; };
     const hCur = gnd(this.pos.x, this.pos.z, this.pos.y);
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt;
     const ny = this.pos.y + this.vel.y * dt;

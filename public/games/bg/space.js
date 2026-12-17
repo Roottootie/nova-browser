@@ -6,6 +6,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { asset } from "./config.js";
 import { GROUND, LIMIT } from "./world.js";
+import { JADE, buildJade, tickJade, jadeGround, nearJade } from "./jade.js";
+export { JADE };
 
 export const CLOUD_Y = 1050, THIN_Y = 700, SPACE_Y = 2800, CEILING = 7000;
 // The City Planet: a dark little world with a whole city on top, ~3x as far from Earth as the black hole.
@@ -344,9 +346,10 @@ export class Space {
   }
 
   // how far you are from the nearest world (Earth, the Moon, the black hole or the City Planet)
-  voidDist(p) { return Math.min(p.distanceTo(EARTH_C) - R, p.distanceTo(MOON.c) - MOON.r, p.distanceTo(BH.c) - BH.horizon, p.distanceTo(CITY.c) - CITY.r); }
+  voidDist(p) { return Math.min(p.distanceTo(EARTH_C) - R, p.distanceTo(MOON.c) - MOON.r, p.distanceTo(BH.c) - BH.horizon, p.distanceTo(CITY.c) - CITY.r, p.distanceTo(JADE.c) - JADE.r); }
   nearCity(p) { return p.distanceTo(CITY.c) < CITY.r * 1.4 && p.y > CITY.c.y; }
-  nearBody(p) { return this.nearMoon(p) || this.nearCity(p); }
+  nearBody(p) { return this.nearMoon(p) || this.nearCity(p) || nearJade(p); }
+  jadeGround(x, z, y) { return jadeGround(x, z, y); }
   // standing on the City Planet: the sphere, the flat platform on top, and the city's streets and rooftops
   cityGround(x, z, y) {
     const C = CITY.c, dx = x - C.x, dz = z - C.z, d2 = dx * dx + dz * dz;
@@ -559,7 +562,9 @@ export class Space {
     const P = g.player;
     if (P && g.state === "play") {
       const inS = P.pos.y > SPACE_Y;
-      if (inS && !this.city) this.loadCityPlanet(); // the City Planet is heavy: only load it once someone actually goes to space
+      if (inS && !this.city) this.loadCityPlanet();
+      if (inS && !this.jade) { this.jade = buildJade(); this.group.add(this.jade); } // Jade Coil: built from code, only once someone reaches space
+      if (this.jade) { this.jade.visible = inS || P.pos.y > THIN_Y; if (this.jade.visible) tickJade(this.jade, g.time, this.sunDir); } // the City Planet is heavy: only load it once someone actually goes to space
       if (inS && !this.inSpace) { g.ui.toast("You made it to space!", "#cfd8ff", 2.2); g.fx.flash = 0.35; g.fx.flashColor = "#b8c8ff"; }
       if (!inS && this.inSpace && P.pos.y > SPACE_Y - 400) g.ui.toast("Re-entering the atmosphere", "#ffb080", 1.6);
       this.inSpace = inS;
@@ -570,6 +575,9 @@ export class Space {
       const dcity = P.pos.distanceTo(CITY.c);
       if (dcity < 40000 && !this._cityHi) { this._cityHi = true; g.ui.toast("The City Planet · land in the city!", "#ffd27a", 3.4); }
       if (db > 60000) this._bhHi = false;
+      const dj = P.pos.distanceTo(JADE.c);
+      if (dj < 30000 && !this._jadeHi) { this._jadeHi = true; g.ui.toast("Jade Coil · a sky dragon sleeps around this planet. Land on top!", "#7dffc8", 3.6); }
+      if (dj > 45000) this._jadeHi = false;
       if (db < 14000) { const k = 1 - db / 14000; g.fx.distort = Math.max(g.fx.distort, k * 0.7); g.fx.shake = Math.max(g.fx.shake, k * 0.35); }
     }
   }
