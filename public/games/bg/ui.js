@@ -367,7 +367,7 @@ export class UI {
     } else if (this.radarEl) this.radarEl.hidden = true;
     // boss raid: the boss's health and the clock
     const bb = $(".bossbar", hud), M = g.mode;
-    if (M.raid && M.boss) {
+    if ((M.raid || M.siege) && M.boss) {
       bb.hidden = false; const b = M.boss, k = Math.max(0, b.hp / b.maxHp), tl = Math.max(0, M.timeLeft);
       bb.querySelector(".bn").textContent = b.name + (M.enraged ? " · ENRAGED" : ""); bb.querySelector("i").style.width = (k * 100).toFixed(1) + "%";
       bb.querySelector(".bt").textContent = `${Math.ceil(b.hp)} / ${b.maxHp} · ${Math.floor(tl / 60)}:${String(Math.floor(tl % 60)).padStart(2, "0")}`;

@@ -8,6 +8,7 @@ import { MOON } from "./space.js";
 import { JADE } from "./jade.js";
 import { ORRIN, STATION } from "./cosmos.js";
 import { RANKS, rankOf } from "./online.js";
+import { Serpent } from "./serpent.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const esc = (s) => String(s).replace(/[<>&]/g, "");
@@ -24,12 +25,13 @@ export const MORE_MODES = [
   { id: "mirror", icon: "🪞", name: "Mirror Match", col: "#b44bff", desc: "1v1 against your shadow: same style, same moves. First to 5 KOs." },
   { id: "planetking", icon: "🪐", name: "Planet King", col: "#c8a0ff", desc: "King of the Hill in space. The hill jumps between the Moon, Jade Coil, Orrin, Nova Station and The Shards, and everyone warps with it." },
   { id: "ladder", icon: "🏅", name: "Ranked Ladder", col: "#ff3bd6", desc: "Climb from Bronze to Neon Master against bots that get tougher as you rank up. New season every month, with rewards." },
+  { id: "siege", icon: "🐍", name: "Serpent Siege", col: "#ff6a1f", desc: "Co-op boss fight: you and two allies vs Cindercoil, a giant ember serpent that burrows through the arena. Hit it when its head drops!" },
   { id: "chaos", icon: "🌀", name: "Chaos Mode", col: "#4ff0c8", desc: "Free-for-all where wild events hit every few seconds: low gravity, meteors, speed rush and more." },
 ];
 const BOSS_NAMES = ["Gravemaw", "The Ironclad", "Star Eater", "Neon Behemoth"];
 
 export class Modes2 {
-  constructor(g) { this.g = g; this.objs = []; }
+  constructor(g) { this.g = g; this.objs = []; this.serpent = new Serpent(g); }
   has(kind) { return MORE_MODES.some((m) => m.id === kind); }
   add(o) { this.g.scene.add(o); this.objs.push(o); return o; }
   clear() { for (const o of this.objs) { if (o.parent) o.parent.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); } this.objs = []; }
@@ -44,6 +46,7 @@ export class Modes2 {
   mode(kind) {
     const G = this.g, s = G.save, info = MORE_MODES.find((m) => m.id === kind);
     const base = { name: info.name, more: kind, respawn: true };
+    if (kind === "siege") return this.serpent.mode();
     if (kind === "mirror") return Object.assign(base, { goal: 5, endTitle: (w) => (w.isPlayer ? "You beat your shadow!" : "Your shadow wins…") });
     if (kind === "chaos") return Object.assign(base, { goal: s.goal || 10, tick: (dt) => this.chaosTick(dt) });
     if (kind === "koth") return Object.assign(base, { name: "King of the Hill · first to 60s", target: 60, tick: (dt) => this.kothTick(dt), goalFor: (f) => this.kothGoal(f), scoreOf: (f) => Math.floor(f.hillT || 0) + "s", scoreKey: (f) => f.hillT || 0, endTitle: (w) => (w.isPlayer ? "You're the King of the Hill!" : `${esc(w.name)} rules the hill`) });
@@ -59,6 +62,7 @@ export class Modes2 {
   setup(kind) {
     const G = this.g, s = G.save, P = G.player;
     if (kind === "mirror") return this.setupMirror();
+    if (kind === "siege") return this.serpent.setup();
     if (kind === "ctf") return this.setupCtf();
     if (kind === "bossrush") { P.team = "heroes"; this.nextBoss(); return; }
     if (kind === "gauntlet") { P.team = "heroes"; P.noRespawn = true; G.mode.breakT = 1.5; return; }

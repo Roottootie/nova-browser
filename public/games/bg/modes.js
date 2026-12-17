@@ -108,11 +108,24 @@ export class Modes {
     el.style.cssText = "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(8,10,20,.78);border:1px solid rgba(255,255,255,.18);font:600 12px system-ui;color:#dfe3f5;max-width:94vw";
     el.innerHTML = `<b style="color:#fff;letter-spacing:.12em">📷 PHOTO MODE</b>
       <span style="opacity:.75">WASD fly · hold right-click (or drag) to look · Space/C up/down · Shift fast · scroll zoom · H hide · Enter snap · Esc exit</span>
-      <button class="btn" data-ph="snap">📸 Take photo</button><button class="btn" data-ph="filter">Filter: None</button><button class="btn" data-ph="tod">Time: Now</button><button class="btn" data-ph="exit">Exit</button>`;
+      <button class="btn" data-ph="snap">📸 Take photo</button><button class="btn" data-ph="filter">Filter: None</button><button class="btn" data-ph="tod">Time: Now</button><button class="btn" data-ph="pose">Pose: None</button><button class="btn" data-ph="frame">Frame: None</button><button class="btn" data-ph="exit">Exit</button>`;
     document.body.appendChild(el); this.photoEl = el;
     el.addEventListener("click", (e) => { const b = e.target.closest("[data-ph]"); if (!b) return; e.stopPropagation(); this.photoAction(b.dataset.ph); });
     this.filters = [["None", ""], ["Black & white", "grayscale(1) contrast(1.15)"], ["Warm", "sepia(.35) saturate(1.3) hue-rotate(-10deg)"], ["Cool", "saturate(1.1) hue-rotate(18deg) brightness(1.05)"], ["Neon pop", "saturate(1.8) contrast(1.15)"], ["Dream", "blur(.6px) saturate(1.3) brightness(1.1)"]];
-    this.fi = 0; this.todI = 0;
+    this.fi = 0; this.todI = 0; this.poseI = -1; this.frameI = 0;
+    // framing guides: rule-of-thirds lines, or cinematic bars (the bars are saved in the photo too)
+    const fr = this.frameEl = document.createElement("div"); fr.hidden = true; fr.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:49"; document.body.appendChild(fr);
+  }
+  applyFrame() {
+    const n = ["None", "Thirds", "Cinematic"][this.frameI], el = this.frameEl, b = this.photoEl.querySelector('[data-ph="frame"]'); if (b) b.textContent = "Frame: " + n;
+    el.hidden = this.frameI === 0 || this.g.state !== "photo";
+    el.innerHTML = this.frameI === 1 ? ["33.33%", "66.66%"].map((x) => `<i style="position:absolute;top:0;bottom:0;left:${x};width:1px;background:rgba(255,255,255,.45)"></i><i style="position:absolute;left:0;right:0;top:${x};height:1px;background:rgba(255,255,255,.45)"></i>`).join("")
+      : this.frameI === 2 ? `<i style="position:absolute;left:0;right:0;top:0;height:11%;background:#000"></i><i style="position:absolute;left:0;right:0;bottom:0;height:11%;background:#000"></i>` : "";
+  }
+  applyPose() {
+    const P = this.g.player, b = this.photoEl.querySelector('[data-ph="pose"]'), V2 = VICTORY;
+    if (b) b.textContent = "Pose: " + (this.poseI < 0 ? "None" : V2[this.poseI][1].name || V2[this.poseI][1].id);
+    if (P && !P.ko && this.poseI >= 0) { P.action = null; P.emote(V2[this.poseI][0], true); }
   }
   enterPhoto() {
     const g = this.g; if (g.state !== "play" && g.state !== "paused") return;
@@ -120,12 +133,12 @@ export class Modes {
     for (const id of ["revhud", "cbx"]) { const e = document.getElementById(id); if (e) e.hidden = true; }
     document.body.classList.add("photo");
     const c = g.camera; this.pc = { pos: c.position.clone(), yaw: g.ctl.yaw, pitch: g.ctl.pitch, fov: c.fov }; g.ctl.keys.clear();
-    this.photoEl.hidden = false; this.fi = 0; this.applyFilter();
+    this.photoEl.hidden = false; this.fi = 0; this.applyFilter(); this.poseI = -1; this.applyPose(); this.applyFrame();
     g.unlockMouse();
   }
   exitPhoto() {
     const g = this.g; if (g.state !== "photo") return;
-    g.state = "play"; this.photoEl.hidden = true; document.body.classList.remove("photo"); g.canvas.style.filter = ""; g._imp = -1;
+    g.state = "play"; this.photoEl.hidden = true; this.frameEl.hidden = true; document.body.classList.remove("photo"); g.canvas.style.filter = ""; g._imp = -1;
     document.getElementById("hud").hidden = false; document.getElementById("touch").hidden = !g.touch;
     if (this.todSaved !== undefined) { g.save.tod = this.todSaved; this.todSaved = undefined; }
     g.camera.fov = this.pc.fov; g.camera.updateProjectionMatrix(); g.ctl.yaw = this.pc.yaw; g.ctl.pitch = clamp(this.pc.pitch, -0.9, 1.2); g.last = performance.now();
@@ -137,10 +150,12 @@ export class Modes {
     else if (a === "filter") { this.fi = (this.fi + 1) % this.filters.length; this.applyFilter(); }
     else if (a === "tod") { const opts = [["Now", null], ["Day", "day"], ["Sunset", "sunset"], ["Night", "night"]]; this.todI = (this.todI + 1) % opts.length; if (this.todSaved === undefined) this.todSaved = g.save.tod; g.save.tod = opts[this.todI][1] || this.todSaved; this.photoEl.querySelector('[data-ph="tod"]').textContent = "Time: " + opts[this.todI][0]; }
     else if (a === "snap") this.snapWanted = true;
+    else if (a === "pose") { this.poseI = this.poseI + 1 >= VICTORY.length ? -1 : this.poseI + 1; this.applyPose(); }
+    else if (a === "frame") { this.frameI = (this.frameI + 1) % 3; this.applyFrame(); }
   }
   photoKey(k) {
     if (k === "Escape") return this.exitPhoto();
-    if (k === "KeyH") this.photoEl.hidden = !this.photoEl.hidden;
+    if (k === "KeyH") { this.photoEl.hidden = !this.photoEl.hidden; if (this.frameI === 1) this.frameEl.hidden = this.photoEl.hidden; }
     if (k === "Enter" || k === "NumpadEnter") this.snapWanted = true;
   }
   // the free camera
@@ -162,7 +177,8 @@ export class Modes {
     if (!this.snapWanted) return; this.snapWanted = false;
     const g = this.g, src = g.renderer.domElement, out = document.createElement("canvas"); out.width = src.width; out.height = src.height;
     const x = out.getContext("2d"); x.filter = this.filters[this.fi][1] || "none"; x.drawImage(src, 0, 0);
-    x.filter = "none"; x.font = `700 ${Math.round(out.height * 0.022)}px system-ui`; x.fillStyle = "rgba(255,255,255,.75)"; x.textAlign = "right"; x.fillText("Neon Battlegrounds", out.width - out.height * 0.02, out.height * 0.97);
+    x.filter = "none"; if (this.frameI === 2) { x.fillStyle = "#000"; x.fillRect(0, 0, out.width, out.height * 0.11); x.fillRect(0, out.height * 0.89, out.width, out.height * 0.11); }
+    x.font = `700 ${Math.round(out.height * 0.022)}px system-ui`; x.fillStyle = "rgba(255,255,255,.75)"; x.textAlign = "right"; x.fillText("Neon Battlegrounds", out.width - out.height * 0.02, out.height * 0.97);
     out.toBlob((b) => {
       if (!b) return; const a = document.createElement("a"), d = new Date();
       a.href = URL.createObjectURL(b); a.download = `neon-battlegrounds-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}${String(d.getSeconds()).padStart(2, "0")}.png`;
