@@ -77,6 +77,7 @@ export class Fighter {
     if (this.style === "berserker") m *= 1 + (this.asc ? 0.7 : 0.5) * (1 - this.hp / this.maxHp);
     if (this.dmgBuff > 0) m *= 1.25;
     { const SH = STYLE_HOOKS[this.style]; if (SH && SH.mult) m *= SH.mult(this); }
+    if (this.game.dmgAll) m *= this.game.dmgAll; // weather: Solar Flare
     if (this.bot) m *= this.bot.dmg;
     if (this.boss) m *= this.bossDmg || 1.3;
     if (this.style === "ordinary" && this.awakened) m *= 1.25; // Getting Serious

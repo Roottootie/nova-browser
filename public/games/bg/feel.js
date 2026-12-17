@@ -111,7 +111,7 @@ export class Feel {
   add(o) { this.g.scene.add(o); this.objs.push(o); return o; }
   clear() {
     for (const o of this.objs) { if (o.parent) o.parent.remove(o); o.traverse((x) => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); }
-    this.objs = []; this.props = []; this.hz = []; this.seq = []; this.laser = null; this.walls = [];
+    this.objs = []; this.props = []; this.hz = []; this.seq = []; this.laser = null; this.walls = []; this.wells = [];
     if (this.trialEl) this.trialEl.hidden = true;
   }
   matchStart(kind) {
@@ -207,6 +207,13 @@ export class Feel {
       mesh.position.copy(home); this.add(mesh);
       this.props.push({ barrel, home, mesh, state: "ground", respawn: 0 });
     }
+    for (let k = 0; k < 2; k++) { // gravity grenades: throw one and it pulls everyone nearby into a swirling well
+      const a = k * Math.PI + rand(0.4, 1.2), home = G.world.flatSpot(ARENA.x + Math.cos(a) * 20, ARENA.z + Math.sin(a) * 20, 3);
+      const mesh = new THREE.Group(), core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 18, 12), glow(0xb45bff, 0.95)), shell = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.08, 8, 28), glow(0xe0b0ff, 0.9));
+      core.position.y = 1.1; shell.position.y = 1.1; mesh.add(core, shell); mesh.userData.shell = shell; mesh.position.copy(home); this.add(mesh);
+      this.props.push({ grav: true, home, mesh, state: "ground", respawn: 0 });
+    }
+    this.wells = [];
     if (G.player && !G.save.seenProps) { G.save.seenProps = true; G.persist(); setTimeout(() => G.state === "play" && G.ui.toast(G.touch ? "Tip: tap Grab near a crate or barrel to pick it up, tap again to throw" : "Tip: press V near a crate or barrel to pick it up, then V or click to throw", "#ffd23b", 3.2), 2400); }
   }
   nearProp(f, r = 3.6) { let best = null, bd = r; for (const p of this.props) if (p.state === "ground") { const d = Math.hypot(p.mesh.position.x - f.pos.x, p.mesh.position.z - f.pos.z); if (d < bd && Math.abs(p.mesh.position.y - f.pos.y) < 4) { bd = d; best = p; } } return best; }
@@ -227,17 +234,47 @@ export class Feel {
   }
   smash(p, at) {
     const G = this.g, f = p.by, c = at.clone();
+    if (p.grav) { this.gravWell(c, f); p.state = "gone"; p.mesh.visible = false; p.respawn = 16; p.by = null; return; }
     if (p.barrel) { G.fx.flip("explosion2", c, { size: 10, tint: 0xff6a1f }); G.sfx3("boom", c); G.fx.shake = Math.max(G.fx.shake, 0.5); if (f && !f.remote) for (const e of f.enemies()) if (e.chestV(V()).distanceTo(c) < 5.5) f.applyHit(e, { dmg: 15, heavy: true, stun: 1.1, kb: away(c, e.pos).multiplyScalar(26).setY(22), color: 0xff6a1f }); }
     else { G.fx.burst({ pos: c, n: 18, cell: "spark4", color: 0xffe0b0, color2: 0x8a5a32, radius: 0.8, speed: [6, 14], size: [1.6, 0.3], life: [0.3, 0.6], gravity: 20, bright: 1.4 }); G.sfx3("crumble", c); }
     p.state = "gone"; p.mesh.visible = false; p.respawn = 10; p.by = null;
   }
+  gravWell(c, by) {
+    const G = this.g; c.y = Math.max(c.y, G.world.height(c.x, c.z) + 1.5);
+    const vis = new THREE.Group(), ringA = new THREE.Mesh(new THREE.TorusGeometry(6, 0.25, 8, 48), glow(0xb45bff, 0.8)), ringB = new THREE.Mesh(new THREE.TorusGeometry(10, 0.18, 8, 48), glow(0xe0b0ff, 0.5)), ball = new THREE.Mesh(new THREE.SphereGeometry(1.6, 18, 12), glow(0x2a0a4a, 0.95));
+    ringA.rotation.x = ringB.rotation.x = Math.PI / 2; vis.add(ringA, ringB, ball); vis.position.copy(c); this.add(vis);
+    this.wells.push({ c, by, t: 0, vis, ringA, ringB });
+    G.sfx3("vortex", c); G.fx.ring(c.clone(), { color: 0xb45bff, r1: 12, dur: 0.5 });
+  }
+  wellTick(dt) {
+    const G = this.g;
+    for (let i = this.wells.length - 1; i >= 0; i--) {
+      const w = this.wells[i]; w.t += dt; const u = w.t / 2.4;
+      w.ringA.rotation.z += dt * 6; w.ringB.rotation.z -= dt * 3; w.ringA.scale.setScalar(1 - u * 0.6); w.ringB.scale.setScalar(1 - u * 0.7);
+      if (Math.random() < dt * 30) G.fx.burst({ pos: w.c.clone().add(V(rand(-9, 9), rand(-1, 4), rand(-9, 9))), n: 1, cell: "spark", color: 0xe0b0ff, speed: [0, 1], size: [1, 0.2], life: [0.2, 0.4], bright: 1.6 });
+      for (const f of G.fighters) { // pull everyone except the thrower toward the middle
+        if (f.ko || f.remote || f === w.by || (w.by && w.by.team && f.team === w.by.team)) continue;
+        const d = V().subVectors(w.c, f.chestV(V())), L = d.length(); if (L > 14 || L < 0.6) continue;
+        d.normalize(); f.vel.multiplyScalar(1 - Math.min(1, dt * 6)).addScaledVector(d, 70 * dt * 6 * (1 - L / 16)); f.stun = Math.max(f.stun, 0.15);
+      }
+      if (w.t >= 2.4) { // it pops: a small burst that throws everyone back out
+        G.fx.flip("explosion2", w.c, { size: 8, tint: 0xb45bff }); G.sfx3("boom", w.c); G.fx.shake = Math.max(G.fx.shake, 0.35);
+        for (const f of G.fighters) { if (f.ko || f.remote || f === w.by || (w.by && w.by.team && f.team === w.by.team)) continue; const L = f.chestV(V()).distanceTo(w.c); if (L > 6) continue;
+          const kb = away(w.c, f.pos).multiplyScalar(26).setY(20); if (w.by && !w.by.remote) w.by.applyHit(f, { dmg: 8, heavy: true, stun: 0.6, kb }); else { f.takeRaw(8, null); f.vel.copy(kb); } }
+        if (w.vis.parent) w.vis.parent.remove(w.vis); this.wells.splice(i, 1);
+      }
+    }
+  }
   propTick(dt) {
     const G = this.g;
+    if (this.wells && this.wells.length) this.wellTick(dt);
     for (const p of this.props) {
       if (p.state === "gone") { p.respawn -= dt; if (p.respawn <= 0) { p.state = "ground"; p.mesh.visible = true; p.mesh.position.copy(p.home); p.mesh.rotation.set(0, 0, 0); G.fx.ring(p.home.clone().setY(p.home.y + 0.3), { color: 0x4ff0c8, r1: 2.5, dur: 0.4 }); } continue; }
+      if (p.grav && p.state === "ground") { p.mesh.userData.shell.rotation.x += dt * 2; p.mesh.userData.shell.rotation.y += dt * 3; }
       if (p.state !== "flying") continue;
       p.life += dt; p.vel.y -= 30 * dt; p.mesh.position.addScaledVector(p.vel, dt); p.mesh.rotation.x += p.spin.x * dt; p.mesh.rotation.z += p.spin.z * dt;
       const pos = p.mesh.position, f = p.by, hitE = f && f.enemies().find((e) => e.chestV(V()).distanceTo(pos) < 2.6);
+      if (hitE && p.grav) { this.smash(p, pos); continue; }
       if (hitE) { if (!p.barrel && f && !f.remote) f.applyHit(hitE, { dmg: 12, heavy: true, stun: 1, kb: p.vel.clone().setY(0).normalize().multiplyScalar(24).setY(14) }); this.smash(p, pos); continue; }
       if (pos.y < G.world.height(pos.x, pos.z) + 0.3 || p.life > 3) this.smash(p, pos);
     }

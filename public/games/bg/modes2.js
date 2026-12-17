@@ -4,6 +4,10 @@ import * as THREE from "three";
 import { DIFFICULTY, randomAvatar, BOT_NAMES, DEFAULT_AVATAR } from "./config.js";
 import { ARENA } from "./world.js";
 import { temp } from "./asc3.js";
+import { MOON } from "./space.js";
+import { JADE } from "./jade.js";
+import { ORRIN, STATION } from "./cosmos.js";
+import { RANKS, rankOf } from "./online.js";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const esc = (s) => String(s).replace(/[<>&]/g, "");
@@ -18,6 +22,8 @@ export const MORE_MODES = [
   { id: "bossrush", icon: "👹", name: "Boss Rush", col: "#ff3b4e", desc: "Four bosses, one after another, just you. You get 3 lives for the whole run." },
   { id: "gauntlet", icon: "🥊", name: "Gauntlet", col: "#ff9f3b", desc: "Six 1v1 fights in a row, each one tougher. One life. Health carries over." },
   { id: "mirror", icon: "🪞", name: "Mirror Match", col: "#b44bff", desc: "1v1 against your shadow: same style, same moves. First to 5 KOs." },
+  { id: "planetking", icon: "🪐", name: "Planet King", col: "#c8a0ff", desc: "King of the Hill in space. The hill jumps between the Moon, Jade Coil, Orrin, Nova Station and The Shards, and everyone warps with it." },
+  { id: "ladder", icon: "🏅", name: "Ranked Ladder", col: "#ff3bd6", desc: "Climb from Bronze to Neon Master against bots that get tougher as you rank up. New season every month, with rewards." },
   { id: "chaos", icon: "🌀", name: "Chaos Mode", col: "#4ff0c8", desc: "Free-for-all where wild events hit every few seconds: low gravity, meteors, speed rush and more." },
 ];
 const BOSS_NAMES = ["Gravemaw", "The Ironclad", "Star Eater", "Neon Behemoth"];
@@ -30,7 +36,7 @@ export class Modes2 {
 
   renderMenu(el) {
     if (!el) return;
-    el.innerHTML = MORE_MODES.map((m) => `<button class="btn mcard" data-mode="${m.id}" style="--mc:${m.col}"><b>${m.icon} ${m.name}</b><small>${m.desc}</small>${this.g.save.stats && this.g.save.stats["best_" + m.id] ? `<em>Best: ${this.g.save.stats["best_" + m.id]}</em>` : ""}</button>`).join("");
+    el.innerHTML = MORE_MODES.map((m) => `<button class="btn mcard" data-mode="${m.id}" style="--mc:${m.col}"><b>${m.icon} ${m.name}</b><small>${m.desc}${m.id === "ladder" ? this.ladderLine() : ""}</small>${this.g.save.stats && this.g.save.stats["best_" + m.id] ? `<em>Best: ${this.g.save.stats["best_" + m.id]}</em>` : ""}</button>`).join("");
     el.onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b) return; this.g.sfx.play("ui"); this.g.startMatch(b.dataset.mode); };
   }
 
@@ -41,6 +47,8 @@ export class Modes2 {
     if (kind === "mirror") return Object.assign(base, { goal: 5, endTitle: (w) => (w.isPlayer ? "You beat your shadow!" : "Your shadow wins…") });
     if (kind === "chaos") return Object.assign(base, { goal: s.goal || 10, tick: (dt) => this.chaosTick(dt) });
     if (kind === "koth") return Object.assign(base, { name: "King of the Hill · first to 60s", target: 60, tick: (dt) => this.kothTick(dt), goalFor: (f) => this.kothGoal(f), scoreOf: (f) => Math.floor(f.hillT || 0) + "s", scoreKey: (f) => f.hillT || 0, endTitle: (w) => (w.isPlayer ? "You're the King of the Hill!" : `${esc(w.name)} rules the hill`) });
+    if (kind === "planetking") return Object.assign(base, { name: "Planet King · first to 60s", planet: true, target: 60, tick: (dt) => this.kothTick(dt), goalFor: (f) => this.kothGoal(f), spawnFor: (f) => this.pkSpawn(f), scoreOf: (f) => Math.floor(f.hillT || 0) + "s", scoreKey: (f) => f.hillT || 0, endTitle: (w) => (w.isPlayer ? "You're the Planet King! 🪐" : `${esc(w.name)} rules the planets`) });
+    if (kind === "ladder") { const L = this.ladder(), r = rankOf(L.rp); return Object.assign(base, { name: `Ranked Ladder · ${RANKS[r].icon} ${RANKS[r].name} · first to 7`, ladder: true, goal: 7 }); }
     if (kind === "ctf") return Object.assign(base, { name: "Capture the Flag · first to 3", teams: true, teamSize: 3, caps: { blue: 0, red: 0 }, tick: (dt) => this.ctfTick(dt), goalFor: (f) => this.ctfGoal(f), spawnFor: (f) => this.ctfSpawn(f), onKO: (f) => this.ctfKO(f), head: () => this.ctfHead(), scoreOf: (f) => `${f.caps || 0}⚑ ${f.kills}/${f.deaths}`, endTitle: (w) => (w.team === "blue" ? "Your team wins! 🚩" : "Red team wins") });
     if (kind === "lfs") return Object.assign(base, { name: "Last Fighter Standing", onKO: (f, k) => this.lfsKO(f, k), scoreOf: (f) => (f.lives > 0 ? "❤".repeat(f.lives) : "OUT"), scoreKey: (f) => (f.lives || 0) * 100 + f.kills, endTitle: (w) => (w.isPlayer ? "Last one standing. You win!" : `${esc(w.name)} is the last fighter standing`), tick: (dt) => this.lfsTick(dt) });
     if (kind === "bossrush") return Object.assign(base, { name: "Boss Rush", stage: 0, lives: 3, timeLeft: 1e9, K: { easy: 0.7, normal: 1, hard: 1.4 }[s.diff] || 1, tick: (dt) => this.rushTick(dt), onKO: (f) => this.rushKO(f), endTitle: () => (this.g.mode.won ? "Boss Rush cleared! 👑" : `Boss Rush: beaten by ${esc(this.g.mode.boss ? this.g.mode.boss.name : "the boss")} (boss ${this.g.mode.stage}/4)`) });
@@ -54,7 +62,9 @@ export class Modes2 {
     if (kind === "ctf") return this.setupCtf();
     if (kind === "bossrush") { P.team = "heroes"; this.nextBoss(); return; }
     if (kind === "gauntlet") { P.team = "heroes"; P.noRespawn = true; G.mode.breakT = 1.5; return; }
+    if (kind === "ladder") { const r = rankOf(this.ladder().rp); G.botSet(3, r <= 1 ? "easy" : r <= 3 ? "normal" : "hard", false); setTimeout(() => G.state === "play" && G.ui.toast(`Ranked Ladder · ${RANKS[r].icon} ${RANKS[r].name} · first to 7 KOs`, RANKS[r].col, 2.6), 1300); return; }
     G.botSet(Math.max(kind === "lfs" ? 3 : 2, Math.min(7, s.bots || 3)), s.diff, false);
+    if (kind === "planetking") { G.space.cosmos.build(); this.moveHill(true); setTimeout(() => G.state === "play" && G.ui.toast("Planet King: hold the hill alone to score. It jumps planets every 25s!", "#c8a0ff", 3), 1300); }
     if (kind === "koth") { this.moveHill(true); setTimeout(() => G.state === "play" && G.ui.toast("Stand in the glowing zone alone to score!", "#ffd23b", 2.6), 1300); }
     if (kind === "lfs") { G.fighters.forEach((f) => (f.lives = 3)); setTimeout(() => G.state === "play" && G.ui.toast("3 lives each. Last one standing wins!", "#ff5a6e", 2.6), 1300); }
     if (kind === "chaos") { G.mode.eventT = 5; G.mode.ev = null; setTimeout(() => G.state === "play" && G.ui.toast("CHAOS MODE: expect anything", "#4ff0c8", 2.4), 1300); }
@@ -64,7 +74,14 @@ export class Modes2 {
   // ================================================================ KING OF THE HILL
   moveHill(first) {
     const G = this.g, M = G.mode, a = Math.random() * Math.PI * 2, r = first ? 0 : 18 + Math.random() * 26;
-    const c = G.world.flatSpot(ARENA.x + Math.cos(a) * r, ARENA.z + Math.sin(a) * r, 10);
+    let c;
+    if (M.planet) {
+      const spots = this.pkSpots(), list = spots.filter((x) => x.name !== M.spot); const pick = first ? spots[0] : list[(Math.random() * list.length) | 0];
+      M.spot = pick.name; c = pick.p.clone();
+      const gy = G.player.groundAt(c.x, c.z, c.y + 60); if (gy > -1e8) c.y = gy;
+      for (const f of G.fighters) if (!f.remote) this.pkWarp(f, c);
+      if (!first) { G.ui.toast("The hill jumped to " + pick.name + "!", "#c8a0ff", 2.2); G.fx.flash = 0.5; G.fx.flashColor = "#c8a0ff"; G.sfx.play("teleport"); }
+    } else c = G.world.flatSpot(ARENA.x + Math.cos(a) * r, ARENA.z + Math.sin(a) * r, 10);
     if (!M.hill) {
       const grp = new THREE.Group(), R = 9;
       const ring = new THREE.Mesh(new THREE.RingGeometry(R - 0.7, R, 48), glow(0xffffff, 0.9)); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15;
@@ -74,12 +91,13 @@ export class Modes2 {
       grp.add(ring, fill, wall, beam); this.add(grp); M.hill = { grp, R, mats: [ring.material, fill.material, wall.material, beam.material] };
     }
     M.hill.c = c; M.hill.grp.position.copy(c); M.moveT = 25;
-    if (!first) { G.ui.toast("The hill moved!", "#ffd23b", 1.6); G.fx.beam(c, 0xffd23b, { r: 4, height: 200, dur: 1 }); G.sfx.play("ding"); }
+    if (!first && !M.planet) { G.ui.toast("The hill moved!", "#ffd23b", 1.6); G.fx.beam(c, 0xffd23b, { r: 4, height: 200, dur: 1 }); G.sfx.play("ding"); }
   }
   kothGoal(f) { const h = this.g.mode.hill; if (!h) return null; const d = Math.hypot(f.pos.x - h.c.x, f.pos.z - h.c.z); return { p: h.c, r: h.R * 0.55, urgent: d > h.R * 0.8 }; }
   kothTick(dt) {
     const G = this.g, M = G.mode, h = M.hill; if (!h || G.state !== "play") return;
     M.moveT -= dt; if (M.moveT <= 0) this.moveHill(false);
+    if (M.planet) for (const f of G.fighters) if (!f.remote && !f.ko && f.pos.distanceTo(h.c) > 650) { this.pkWarp(f, h.c); if (f.isPlayer) G.ui.toast("Lost in space! Warped back to the hill", "#c8a0ff", 1.6); }
     const inside = G.fighters.filter((f) => !f.ko && Math.hypot(f.pos.x - h.c.x, f.pos.z - h.c.z) < h.R && Math.abs(f.pos.y - h.c.y) < 7);
     let col = 0xffffff;
     if (inside.length === 1) {
@@ -88,7 +106,43 @@ export class Modes2 {
       if (f.hillT >= M.target) { M.tick = null; G.endMatch(f); return; }
     } else if (inside.length > 1) col = Math.sin(G.time * 12) > 0 ? 0xff3b4e : 0x661020;
     h.mats.forEach((m) => m.color.setHex(col));
-    M.name = `King of the Hill · ${inside.length > 1 ? "CONTESTED" : inside.length ? (inside[0].isPlayer ? "You hold it" : esc(inside[0].name) + " holds it") : "nobody holds it"} · moves in ${Math.ceil(M.moveT)}`;
+    M.name = `${M.planet ? "Planet King · " + M.spot : "King of the Hill"} · ${inside.length > 1 ? "CONTESTED" : inside.length ? (inside[0].isPlayer ? "You hold it" : esc(inside[0].name) + " holds it") : "nobody holds it"} · moves in ${Math.ceil(M.moveT)}`;
+  }
+
+  // ================================================================ PLANET KING
+  pkSpots() {
+    const C = this.g.space.cosmos, r = C.bigRock;
+    return [
+      { name: "the Moon", p: V(MOON.c.x, MOON.c.y + MOON.r, MOON.c.z) },
+      { name: "Jade Coil", p: V(JADE.c.x, JADE.c.y + JADE.r, JADE.c.z) },
+      { name: "Orrin's ring", p: V(ORRIN.c.x + 6200, ORRIN.c.y, ORRIN.c.z) },
+      { name: "Nova Station", p: V(STATION.c.x + 480, STATION.c.y, STATION.c.z) },
+      { name: "The Shards", p: r ? V(r.p.x, r.p.y + r.s * 0.84, r.p.z) : V(MOON.c.x, MOON.c.y + MOON.r, MOON.c.z) },
+    ];
+  }
+  pkWarp(f, c) { const a = Math.random() * Math.PI * 2, d = 14 + Math.random() * 16; f.pos.set(c.x + Math.cos(a) * d, c.y + 12, c.z + Math.sin(a) * d); f.vel.set(0, 0, 0); f.flying = false; f._zeroG = false; f.cometRide = null; f.dragonRide = null; f.tumble = false; }
+  pkSpawn(f) { const h = this.g.mode.hill; if (!h) return null; const a = Math.random() * Math.PI * 2, d = 16 + Math.random() * 14; return V(h.c.x + Math.cos(a) * d, h.c.y + 12, h.c.z + Math.sin(a) * d); }
+
+  // ================================================================ RANKED LADDER (vs bots, saved on this device)
+  season() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+  ladder() {
+    const s = this.g.save; let L = s.ladder; if (!L || typeof L !== "object") L = s.ladder = { rp: 0, season: this.season(), best: 0, claimed: [], played: 0, wins: 0 };
+    if (!Array.isArray(L.claimed)) L.claimed = [];
+    if (L.season !== this.season()) { L.season = this.season(); L.rp = Math.floor(L.rp / 2); L.claimed = []; L.best = rankOf(L.rp); } // new season: half your RP carries over
+    return L;
+  }
+  ladderLine() { const L = this.ladder(), r = rankOf(L.rp), next = RANKS[r + 1]; return `<br><b style="color:${RANKS[r].col}">${RANKS[r].icon} ${RANKS[r].name} · ${L.rp} RP</b>${next ? ` · ${next.rp - L.rp} to ${next.name}` : ""} · Season ${L.season}`; }
+  ladderEnd(winner) {
+    const G = this.g, P = G.player; if (!P) return; const L = this.ladder(), before = rankOf(L.rp);
+    const list = [...G.fighters].sort((a, b) => b.kills - a.kills), place = list.indexOf(P) + 1;
+    const gain = (winner === P ? 30 : place === 2 ? 10 : place === 3 ? -4 : -12) + Math.min(10, P.kills);
+    L.rp = Math.max(0, L.rp + gain); L.played++; if (winner === P) L.wins++;
+    const after = rankOf(L.rp); L.best = Math.max(L.best || 0, after);
+    const REWARD = { 2: 150, 4: 400, 5: 1000 }; let bonus = 0; // Gold, Diamond, Neon Master: once per season
+    for (const [k, c] of Object.entries(REWARD)) if (after >= +k && !L.claimed.includes(+k)) { L.claimed.push(+k); bonus += c; }
+    if (bonus) G.progress.addCoins(bonus);
+    G.persist();
+    setTimeout(() => G.ui.toast(`${gain >= 0 ? "+" : ""}${gain} RP · ${RANKS[after].icon} ${RANKS[after].name} (${L.rp} RP)${after > before ? " · RANK UP!" : ""}${bonus ? ` · Season reward +${bonus} coins` : ""}`, RANKS[after].col, 3.6), 1500);
   }
 
   // ================================================================ CAPTURE THE FLAG

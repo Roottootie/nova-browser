@@ -35,6 +35,7 @@ import { MusicUI } from "./songmaker.js"; // My Songs, Song Maker, Workshop
 import { KillCam } from "./killcam.js"; // weather + day/night, ult skins, combo counter + finishers, Tournament
 import { Modes, TEAM_NAME } from "./modes.js"; // Team Battles, Survival, victory poses, Photo mode
 import { Story } from "./story.js"; // Story Mode: The Blackout
+import { Weather } from "./weather.js"; // weather events in matches vs bots
 import { Modes2 } from "./modes2.js"; // King of the Hill, Capture the Flag, Last Fighter Standing, Boss Rush, Gauntlet, Mirror Match, Chaos
 import { STYLE_HOOKS, A3 } from "./combat.js";
 A3.gunSkin = (f, rv) => applyGunSkin(f, rv);
@@ -98,7 +99,7 @@ class Game {
     this.space = new Space(this);
     this.extras = new Extras(this); // cutscenes, beam clashes, trails, Free Roam cars + guns
     this.fun = new Fun(this);
-    this.modes = new Modes(this); this.modes2 = new Modes2(this); this.story = new Story(this);
+    this.modes = new Modes(this); this.modes2 = new Modes2(this); this.weather = new Weather(this); this.story = new Story(this);
     this.killcam = new KillCam(this); // after the ult-skin wrappers, so replays keep their colours
     this.net = null; this.netApplying = false; this.simRemote = false;
     this.fx.skipCrater = () => this.simRemote;
@@ -355,6 +356,7 @@ class Game {
   clearMatch() {
     if (this.net) { this.net.close(); this.net = null; }
     this.fighters.forEach((f) => f.dispose()); this.fighters = []; this.projectiles = [];
+    this.weather.stop(); this.gravMul = 1; this.dmgAll = 1;
     this.extras.clear(); if (A3.clear) A3.clear(this); if (A3.sfClear) A3.sfClear(); if (A3.umClear) A3.umClear(this); for (const k in STYLE_HOOKS) if (STYLE_HOOKS[k].clear) STYLE_HOOKS[k].clear(this); this.killcam.clear(); this.modes.labClose(); this.modes2.clear(); this.story.clear(); this.feel.clear(); this.fighters.forEach((f) => (f.held = null)); this.online.toggleWheel(false); { const b = document.querySelector("#hud .bottom"); if (b) b.hidden = false; } this.gravMul = 1; this.speedAll = 1;
     this.fx.clear(); this.player = null; this.lockTarget = null; this.mood = 0; this.timeStop = 0;
     this.world.resetTerrain();
@@ -424,6 +426,7 @@ class Game {
     else if (this.mode.more) this.modes2.setup(kind);
     else if (this.mode.teams) this.modes.setupTeams(this.mode.teamSize);
     else this.botSet(s.bots, s.diff, false);
+    this.weather.start(kind, this.mode);
     this.ctl.yaw = this.player.yaw; this.ctl.pitch = 0.3;
     this.ui.setupHud(this.player);
     this.ui.hideAll(); $("#hud").hidden = false; $("#touch").hidden = !this.touch;
@@ -792,6 +795,7 @@ class Game {
         setTimeout(() => { w.style.opacity = "0"; }, 3200);
       }
     }
+    if (M.ladder) this.modes2.ladderEnd(winner);
     this.fun.onEnd(winner); if (this.mode.tourney) this.fun.tourneyEnd(winner);
     { const rb = e.querySelector('[data-a="replay"]'); if (rb) rb.hidden = !this.killcam.snapshot(); } // 🎬 Watch replay
     this.levels.matchEnd(winner); this.levels.renderEnd(e.querySelector(".xp")); this.progress.matchEnd(winner); this.progress.renderEnd(e.querySelector(".prog")); this.ui.refreshMe(); // XP for the fight
@@ -1135,6 +1139,7 @@ class Game {
       if (this.mode.survival) this.modes.survivalTick(gdt);
       if (this.mode.tick) this.mode.tick(gdt); // More Modes (modes2.js)
       this.feel.tick(gdt); // hazards, props, combo trials
+      this.weather.tick(gdt);
       if (this.mode.online) this.online.tick(gdt); // rounds + ranked
       if (this.mode.training) this.modes.labTick(gdt);
       this.killcam.record(gdt);
@@ -1148,7 +1153,7 @@ class Game {
     this.moodV += ((this.mood || (this.player && this.player.awakened && this.player.style === "powerhouse" ? 0.5 : 0)) - this.moodV) * Math.min(1, dt * 3);
     this.fun.update(dt); // day/night + weather set the sky before the world applies its mood
     this.world.update(dt, this.moodV);
-    this.space.update(dt);
+    this.space.update(dt); this.weather.post();
     this.fun.late();
     const far = this.camera.position.y > 1500 ? 60000 : 11000; if (this.camera.far !== far) { this.camera.far = far; this.camera.updateProjectionMatrix(); }
     if (this.mode.freeRoam && this.player && !this.player.awakened) this.player.awaken = Math.min(100, this.player.awaken + dt * 15);
